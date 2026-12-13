@@ -1,0 +1,2451 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scion — Registre du MJ</title>
+<script>
+// Même thème que le Codex et le Journal (réglage partagé sur le site), appliqué dès l'ouverture.
+try {
+  var savedTheme = localStorage.getItem('codexScionTheme');
+  if (savedTheme && /^(medievale|psychedelique|olympe|titan|neon-urbain)$/.test(savedTheme)) document.documentElement.setAttribute('data-theme', savedTheme);
+} catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Bungee&family=Marcellus&family=Metal+Mania&family=Monoton&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Jetons de thème : les mêmes que le Codex et le Journal. */
+:root{
+  color-scheme:dark;
+  --bg:#14121a;--panel-raised:#262232;--parchment:#ece3ce;--gold:#96832f;--gold-bright:#bfa84f;--danger:#c65f72;
+  --frame:#6b5a36;--frame-soft:#3d3524;--page:#1a1720;--ink-soft:#cfc6e0;
+  --glow-a:rgba(198,161,91,0.08);--glow-b:rgba(166,72,90,0.07);
+  --font-display:'Fraunces',serif;--font-text:'Fraunces',Georgia,'Times New Roman',serif;--font-body:'Work Sans',system-ui,sans-serif;
+}
+:root[data-theme="medievale"]{--bg:#1c140d;--panel-raised:#3a2a1a;--parchment:#ecdfc0;--gold:#b8860b;--gold-bright:#d4a017;--danger:#d4737d;--frame:#6b4f30;--frame-soft:#4a3620;--page:#2b1f14;--ink-soft:#b8a179;--glow-a:rgba(184,134,11,0.10);--glow-b:rgba(122,31,43,0.09);--font-display:'Cinzel','Fraunces',serif}
+:root[data-theme="psychedelique"]{--bg:#170026;--panel-raised:#3d1470;--parchment:#f5eeff;--gold:#ff8c00;--gold-bright:#ffc93c;--danger:#ff6ec7;--frame:#ff2fb0;--frame-soft:#7a2bd6;--page:#2c0a4d;--ink-soft:#d3a6ff;--glow-a:rgba(255,140,0,0.30);--glow-b:rgba(255,30,142,0.28);--font-display:'Bungee','Fraunces',serif}
+:root[data-theme="olympe"]{--bg:#0f1a2e;--panel-raised:#24365a;--parchment:#f0e8d8;--gold:#c9a544;--gold-bright:#e8c869;--danger:#e07560;--frame:#8a6d3b;--frame-soft:#5c4a2a;--page:#1a2740;--ink-soft:#b8ab8f;--glow-a:rgba(201,165,68,0.10);--glow-b:rgba(90,133,119,0.08);--font-display:'Marcellus','Fraunces',serif}
+:root[data-theme="titan"]{--bg:#0d0806;--panel-raised:#2a1c18;--parchment:#e8ddd5;--gold:#d4560f;--gold-bright:#f0813a;--danger:#e0525f;--frame:#8a3a1e;--frame-soft:#5c2814;--page:#1c1210;--ink-soft:#a89286;--glow-a:rgba(212,86,15,0.14);--glow-b:rgba(138,21,32,0.12);--font-display:'Metal Mania','Fraunces',serif}
+:root[data-theme="neon-urbain"]{--bg:#0a0a12;--panel-raised:#1c1c2c;--parchment:#e8ecf5;--gold:#ff2e88;--gold-bright:#ff6bb0;--danger:#ff4569;--frame:#2de2e6;--frame-soft:#1a8a8f;--page:#14141f;--ink-soft:#8f9ab5;--glow-a:rgba(255,46,136,0.14);--glow-b:rgba(45,226,230,0.12);--font-display:'Monoton','Fraunces',serif}
+:root{
+  --panel:var(--page);--panel2:var(--panel-raised);--line:var(--frame-soft);--text:var(--parchment);--muted:var(--ink-soft);--accent:var(--gold-bright);
+  --secret:var(--danger);--secret-bg:color-mix(in srgb,var(--danger) 9%,transparent);
+  --ok:#6cc58a;--info:#7fa6e6;--warn:#e7a24e;
+  --c-pj:#e2b04e;--c-pnj:#c387dc;--c-lieux:#40b8a9;--c-quetes:#ee7d5e;--c-seances:#7fa6e6;--c-gen:#e0675c;
+  --shadow:0 14px 34px rgba(0,0,0,.45);--chrome-h:120px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--font-body);min-height:100vh;
+  background-image:radial-gradient(ellipse 900px 500px at 15% -10%,var(--glow-a),transparent 60%),radial-gradient(ellipse 700px 500px at 100% 0%,var(--glow-b),transparent 55%);background-attachment:fixed}
+h1,h2,h3,.brand-title,.card-title,.list-title{font-family:var(--font-display)}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+::selection{background:var(--gold);color:#14121a}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.t-pj{--tc:var(--c-pj)}.t-pnj{--tc:var(--c-pnj)}.t-lieux{--tc:var(--c-lieux)}.t-quetes{--tc:var(--c-quetes)}.t-seances{--tc:var(--c-seances)}.t-gen{--tc:var(--c-gen)}
+
+/* ---------- porte d'entrée ---------- */
+#screen-gate{max-width:560px;margin:90px auto;padding:0 20px;text-align:center}
+#screen-gate h1{font-size:34px;color:var(--accent);margin:0 0 6px}
+#gate-message{font-family:var(--font-text);font-style:italic;font-size:17px;color:var(--muted);margin:10px 0 18px}
+.gate-tables{display:flex;flex-direction:column;gap:8px;margin:0 0 18px}
+
+/* ---------- bandeau ---------- */
+.chrome{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line)}
+.top{display:flex;gap:12px;align-items:center;padding:10px 18px;flex-wrap:wrap}
+.brand{cursor:pointer;line-height:1.15;min-width:0}
+.brand-title{font-size:21px;color:var(--accent);letter-spacing:.06em;font-weight:600}
+.brand-sub{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px}
+.search-wrap{position:relative;flex:1 1 240px;max-width:440px;margin-left:auto}
+.search-wrap input{width:100%}
+.tools{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.chip-st{font-size:12px;color:var(--muted);white-space:nowrap;border:1px solid transparent;background:none;padding:3px 6px;border-radius:6px}
+.chip-st.bad{color:var(--secret)}
+button.chip-st:hover{border-color:var(--line)}
+.pool-chip b{color:var(--accent)}
+.tabs{display:flex;gap:2px;padding:0 12px;overflow-x:auto;scrollbar-width:thin}
+.tab{padding:9px 13px 10px;border:0;background:none;color:var(--muted);border-bottom:2px solid transparent;font-size:14px;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--text);border-bottom-color:var(--tc,var(--accent))}
+.tab .count{font-size:11px;background:var(--panel2);border-radius:10px;padding:1px 7px;margin-left:6px;color:var(--muted)}
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 18px;border-top:1px solid var(--line);font-size:13.5px;background:var(--panel)}
+.banner.warn{background:color-mix(in srgb,var(--warn) 12%,var(--bg));border-top-color:var(--warn)}
+.banner.bad{background:var(--secret-bg);border-top-color:var(--secret)}
+.banner .grow{flex:1 1 300px}
+
+input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--frame);border-radius:6px;padding:7px 10px;min-width:0}
+textarea{width:100%;resize:vertical;line-height:1.45}
+input[type=number]{width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+select option,select optgroup{background:var(--panel-raised);color:var(--text)}
+.btn{background:transparent;border:1px solid var(--frame);color:var(--text);border-radius:6px;padding:6px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--gold);color:#14121a;border-color:var(--gold);font-weight:600}
+.btn.primary:hover{background:var(--gold-bright);color:#14121a}
+.btn.danger{color:var(--secret)}
+.btn.danger:hover{border-color:var(--secret);color:var(--secret)}
+.btn.small{padding:3px 9px;font-size:13px}
+.btn.icon{padding:2px 8px;min-width:30px;justify-content:center}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+
+.menu{position:relative}
+.menu-pop{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel-raised);border:1px solid var(--frame);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:250px;z-index:60}
+.menu-pop button,.menu-pop a{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:8px 10px;border-radius:6px;text-decoration:none;font-size:14px}
+.menu-pop button:hover,.menu-pop a:hover{background:color-mix(in srgb,var(--gold) 14%,transparent)}
+.menu-pop .danger{color:var(--secret)}
+.menu-pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu-pop .check{visibility:hidden;color:var(--accent)}
+.menu-pop .active .check{visibility:visible}
+
+.gresults{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--panel-raised);border:1px solid var(--frame);border-radius:10px;box-shadow:var(--shadow);max-height:60vh;overflow:auto;z-index:60;padding:4px}
+.gr{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border-radius:7px;cursor:pointer;text-decoration:none}
+.gr:hover,.gr.on{background:var(--panel)}
+.gr .kind{font-size:11px;color:var(--tc);text-transform:uppercase;letter-spacing:.08em;min-width:54px}
+.gr .gsub{font-size:12.5px;color:var(--muted)}
+.gempty{padding:10px;color:var(--muted);font-size:13px}
+
+/* ---------- liste + détail ---------- */
+.split{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:calc(100vh - var(--chrome-h))}
+.list{border-right:1px solid var(--line);background:color-mix(in srgb,var(--page) 70%,transparent);position:sticky;top:var(--chrome-h);height:calc(100vh - var(--chrome-h));display:flex;flex-direction:column}
+.list-head{display:flex;justify-content:space-between;align-items:center;padding:14px 14px 8px;gap:8px;flex-wrap:wrap}
+.list-title{font-size:18px;color:var(--tc)}
+.list-head .acts{display:flex;gap:6px;flex-wrap:wrap}
+.list-filters{display:flex;gap:6px;padding:0 14px 10px}
+.list-filters input{flex:1}
+.list-filters select{max-width:140px}
+.list-pools{padding:0 14px 10px}
+.items{overflow:auto;flex:1;padding-bottom:30px}
+.item{display:block;padding:10px 14px 10px 13px;border-left:3px solid transparent;cursor:pointer;text-decoration:none;border-bottom:1px solid var(--line)}
+.item:hover{background:var(--panel)}
+.item.on{background:var(--panel);border-left-color:var(--tc)}
+.item-title{font-weight:600}
+.item-sub{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item-badges{margin-top:4px;display:flex;flex-wrap:wrap;gap:4px}
+.list-empty{padding:18px 14px;color:var(--muted);font-size:13.5px}
+.list-note{padding:8px 14px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line)}
+
+.detail{padding:22px 30px 80px;max-width:1080px;min-width:0}
+.back-row{display:none;margin-bottom:12px}
+.empty{color:var(--muted);padding:50px 10px;text-align:center}
+.empty .big{font-size:40px;color:var(--tc);opacity:.6}
+.detail-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:20px}
+.dh-kicker{font-size:11.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--tc);display:flex;align-items:center;gap:7px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--tc);display:inline-block}
+.dh-title{font-size:30px;margin:4px 0 2px;line-height:1.15;font-weight:600}
+.dh-sub{color:var(--muted)}
+.dh-badges{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.badge{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.unk{border-color:var(--secret);color:var(--secret);border-style:dashed}
+.badge.gold{border-color:var(--accent);color:var(--accent)}
+.badge.ok{border-color:var(--ok);color:var(--ok)}
+.badge.warn{border-color:var(--warn);color:var(--warn)}
+.st-active{color:var(--ok);border-color:var(--ok)}
+.st-idee{color:var(--accent);border-color:var(--accent)}
+.st-terminee{color:var(--info);border-color:var(--info)}
+.st-echouee{color:var(--secret);border-color:var(--secret)}
+.att-alliee,.att-amicale{color:var(--ok);border-color:var(--ok)}
+.att-mefiante{color:var(--warn);border-color:var(--warn)}
+.att-hostile{color:var(--secret);border-color:var(--secret)}
+.etat-off{color:var(--muted);text-decoration:line-through}
+
+.sec{margin:0 0 24px}
+.sec h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);margin:0 0 10px;padding-bottom:5px;border-bottom:1px dashed var(--line);font-family:var(--font-body);font-weight:600}
+.sec-mj h3{color:var(--secret);border-bottom-color:var(--secret)}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 24px}
+.field{min-width:0}
+.field.wide{grid-column:1/-1}
+.flabel{font-size:12px;color:var(--muted);margin-bottom:2px}
+.fval{overflow-wrap:anywhere}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere}
+.field.mj{background:var(--secret-bg);border:1px solid var(--secret);border-radius:9px;padding:10px 13px}
+.field.mj .flabel{color:var(--secret)}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;margin:2px 5px 2px 0}
+.chip.sph{border-color:var(--accent);color:var(--accent)}
+.chip.tag::before{content:"#";opacity:.55}
+.chip.off{opacity:.55;text-decoration:line-through}
+.ref{color:var(--tc);text-decoration:none;border-bottom:1px dotted var(--tc);cursor:pointer}
+.ref:hover{border-bottom-style:solid}
+.ref-ghost{border-bottom:1px dotted var(--muted);color:var(--muted)}
+.hint{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.mini{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:5px}
+.box{border:1px solid var(--line);border-radius:10px;padding:10px 13px;background:var(--panel)}
+.box+.box{margin-top:8px}
+.codexbox{border-left:3px solid var(--accent);margin-top:6px;max-width:760px}
+
+.links-block{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 28px}
+.lgroup-title{font-size:12px;color:var(--muted);margin-bottom:5px}
+.lnk-list{display:flex;flex-direction:column;gap:6px}
+.lnk-item{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.lk{display:inline-flex;align-items:center;gap:7px;padding:2px 11px 2px 9px;border-radius:999px;border:1px solid var(--tc);background:var(--panel);text-decoration:none;cursor:pointer;font-size:13.5px}
+.lk::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tc);flex:none}
+.lk:hover{background:var(--panel2)}
+.lnote{color:var(--muted);font-size:12.5px}
+.lnk-item.secret-link .lk{border-style:dashed}
+.lnk-item.secret-link .lnote::after{content:" · inconnu des PJ";color:var(--secret)}
+
+.prog{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:4px 0 8px;max-width:360px}
+.prog>i{display:block;height:100%;background:var(--ok)}
+.objs{list-style:none;margin:0;padding:0}
+.objs li{padding:3px 0}
+.objs label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
+.objs input{margin-top:4px;accent-color:var(--ok)}
+.objs li.done .otxt{color:var(--muted);text-decoration:line-through}
+.cards2{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.c2{border:1px solid var(--line);border-left:3px solid var(--tc,var(--c-quetes));border-radius:9px;padding:10px 13px;background:var(--panel)}
+.c2-head{display:flex;gap:8px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.c2>div{margin-top:3px}
+.xpbox{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.xpbox .big{font-family:var(--font-display);font-size:26px;color:var(--accent)}
+.xp-table,.tbl{border-collapse:collapse;width:100%;font-size:14px}
+.xp-table th,.xp-table td,.tbl td,.tbl th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.xp-table th,.tbl th{font-size:12px;color:var(--muted);font-weight:600}
+.xp-table td.num,.xp-table th.num{text-align:center}
+.xp-table input[type=number]{width:70px}
+
+/* fiche PJ en lecture */
+.attr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 18px;max-width:560px}
+.attr-grid .a{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:2px 0}
+.pips{display:inline-flex;gap:3px;flex-wrap:wrap;vertical-align:middle}
+.pip{width:10px;height:10px;border-radius:50%;border:1px solid var(--accent)}
+.pip.on{background:var(--accent)}
+.comp-list{columns:2 230px;column-gap:24px}
+.comp-list div{break-inside:avoid;display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:2px 0}
+.comp-list .spec{font-size:12px;color:var(--muted);font-style:italic}
+.voc{margin:4px 0}
+.voc b{margin-right:6px}
+.seg{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:3px 0}
+.seg .st{font-size:12px;color:var(--muted)}
+.hb{display:inline-block;width:13px;height:13px;border:1.5px solid var(--secret);border-radius:3px;vertical-align:-2px;margin-right:2px}
+.hb.on{background:var(--secret)}
+.hb.armor{border-color:var(--info)}
+.hb.armor.on{background:var(--info)}
+
+/* bloc d'antagoniste */
+.statblock{border:1px solid var(--line);border-left:3px solid var(--c-pnj);border-radius:11px;padding:12px 15px;background:var(--panel)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 16px;margin-bottom:10px}
+.stat .sl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.stat .sv{font-size:19px;font-family:var(--font-display)}
+.stat .su{font-size:12.5px;color:var(--muted)}
+.htrack{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0 10px}
+.htrack .who{font-size:12px;color:var(--muted);min-width:90px}
+.hbox{width:22px;height:22px;border:1.5px solid var(--secret);border-radius:5px;background:none;padding:0}
+.hbox.on{background:var(--secret)}
+details.cat{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0;background:var(--panel2)}
+details.cat summary{cursor:pointer;font-weight:600}
+details.cat summary .badge{margin-left:6px;font-weight:400}
+details.cat .cmeta{font-size:12.5px;color:var(--muted);margin:6px 0 4px}
+details.cat .cdesc{white-space:pre-wrap;font-size:14px}
+
+/* ---------- formulaires ---------- */
+.edit fieldset{border:1px solid var(--line);border-radius:11px;padding:12px 15px 15px;margin:0 0 16px;min-width:0}
+.edit fieldset.fs-mj{border-color:var(--secret);background:var(--secret-bg)}
+.edit legend{padding:0 7px;color:var(--accent);font-family:var(--font-display);font-size:15px}
+.edit fieldset.fs-mj legend{color:var(--secret)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 16px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}
+.fld.wide{grid-column:1/-1}
+.fld input,.fld select,.fld textarea{font-size:14.5px}
+.fld .row{display:flex;gap:6px}
+.fld .row input{flex:1}
+.chk{display:flex;gap:7px;align-items:center;font-size:13.5px;color:var(--text);cursor:pointer}
+.chk input{flex:none;width:auto;margin:0}
+.chk.wide{grid-column:1/-1}
+.chk.small{font-size:12.5px;color:var(--muted)}
+.li-rows{display:flex;flex-direction:column;gap:7px;margin-bottom:8px}
+.li-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.li-row>*{flex:1 1 140px}
+.li-row>.grow{flex:3 1 220px}
+.li-row>.chk,.li-row>.btn,.li-row>.shrink{flex:0 0 auto}
+.li-card{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:9px;padding:10px 12px;background:var(--panel)}
+.li-card .btn{margin-top:8px}
+.cat-edit .chips{margin-bottom:6px}
+.cat-edit .chip button{background:none;border:0;color:var(--muted);padding:0 0 0 5px}
+.cat-edit .row{display:flex;gap:6px}
+.cat-edit .row input{flex:1}
+.form-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+
+/* ---------- accueil ---------- */
+.dash{padding:26px 30px 80px;max-width:1240px;margin:0 auto}
+.hero{border:1px solid var(--frame-soft);border-radius:14px;padding:22px 24px;background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--gold) 16%,transparent),transparent 55%),radial-gradient(120% 140% at 100% 100%,rgba(64,184,169,.10),transparent 55%),var(--panel);position:relative}
+.hero h1{margin:0;font-size:34px;letter-spacing:.06em;color:var(--accent)}
+.hero .pitch{margin:6px 0 0;max-width:760px;white-space:pre-wrap}
+.hero .next{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);white-space:pre-wrap}
+.hero .next b{color:var(--accent);font-weight:600}
+.hero .hero-edit{position:absolute;top:14px;right:14px}
+.dh3{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:30px 0 12px;font-family:var(--font-body);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:12px}
+.card{display:block;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--tc);border-radius:11px;padding:13px 15px;cursor:pointer;text-decoration:none;transition:transform .12s,border-color .12s}
+.card:hover{transform:translateY(-2px);border-color:var(--tc)}
+.card-kicker{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;min-height:15px}
+.card-title{font-size:20px;margin:1px 0 2px}
+.card-sub{font-size:13px;color:var(--muted)}
+.card-line{font-size:13px;margin:6px 0 4px;color:var(--tc)}
+.card-foot{font-size:12px;color:var(--muted);margin-top:6px}
+.qlist{display:flex;flex-direction:column;gap:8px}
+.qrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--tc);border-radius:10px;padding:10px 14px;text-decoration:none;cursor:pointer}
+.qrow:hover{border-color:var(--tc)}
+.qrow .qt{font-weight:600}
+.qrow .qmeta{font-size:12.5px;color:var(--muted)}
+.qrow .prog{margin:4px 0 0;width:140px}
+.dash-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 30px}
+.chipnav{display:flex;flex-wrap:wrap;gap:6px}
+.meta-form{display:grid;gap:10px;margin-top:6px}
+
+/* réserves */
+.pools{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.pool{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 15px}
+.pool .plabel{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.pool .prow{display:flex;align-items:center;gap:10px;margin:4px 0}
+.pool .pv{font-size:32px;font-family:var(--font-display);color:var(--accent);min-width:48px}
+.pool .pmax{font-size:16px;color:var(--muted)}
+.pool .pbtns{display:flex;gap:6px;margin-left:auto}
+.pool .pfull{font-size:13px;color:var(--ok);margin-top:4px}
+.pool .pfull .btn{white-space:normal;text-align:left;margin-top:4px}
+.pool details{font-size:13px;color:var(--muted);margin-top:6px}
+.pool details summary{cursor:pointer}
+.pool details ul{margin:6px 0 0;padding-left:18px}
+
+/* ---------- carte des lieux ---------- */
+.map-pane{display:flex;flex-direction:column;height:calc(100vh - var(--chrome-h) - 40px);min-height:420px}
+.map-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:13.5px}
+.map-tools select{max-width:280px}
+#lmap{flex:1;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:360px;background:var(--panel)}
+.lpin{background:none;border:0}
+.lpin span{display:block;width:100%;height:100%;box-sizing:border-box;border-radius:50%;background:var(--c-lieux);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.lpin.unk span{border-color:var(--danger);border-style:dashed}
+.lpin.on span{background:var(--gold-bright);transform:scale(1.25)}
+.lpin b{position:absolute;left:22px;top:0;white-space:nowrap;font:600 12px var(--font-body);color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+.leaflet-popup-content{font-family:var(--font-body)}
+.leaflet-popup-content .pop-t{font-weight:600;font-size:14px}
+.leaflet-popup-content .btn{color:#222;border-color:#999;margin-top:6px}
+
+/* ---------- générateur ---------- */
+.gen{padding:22px 30px 80px;max-width:1280px;margin:0 auto}
+.gen-cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+.gen h2{font-size:26px;margin:0 0 4px;color:var(--c-gen)}
+.gen-side{position:sticky;top:calc(var(--chrome-h) + 12px)}
+.picks{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.pick{border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:6px 9px}
+.pick.auto{border-style:dashed}
+.pick-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pick-head .nm{font-weight:600;flex:1 1 auto}
+.pick-head .btn{padding:1px 7px}
+.pick details{font-size:13.5px}
+.pick details summary{cursor:pointer;color:var(--muted);font-size:12.5px}
+.pick .cdesc{white-space:pre-wrap;margin-top:4px}
+.pick input.prec{margin-top:5px;width:100%;font-size:13.5px;padding:4px 8px}
+.enc-lines{margin:6px 0 0;padding-left:18px}
+.enc-lines li{margin:3px 0}
+.copyarea{position:fixed;left:-9999px;top:0}
+
+/* ---------- toile ---------- */
+.graph-wrap{display:flex;flex-direction:column;height:calc(100vh - var(--chrome-h))}
+.graph-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line);font-size:13.5px}
+.graph-tools .ghint{color:var(--muted);font-size:12.5px;margin-left:auto}
+#graph{flex:1;width:100%;min-height:360px;touch-action:none;user-select:none;-webkit-user-select:none}
+.gedge{stroke:var(--muted);stroke-opacity:.45;stroke-width:1.4}
+.gedge.secret{stroke-dasharray:5 4}
+.gedge.destin{stroke:var(--accent);stroke-opacity:.9;stroke-width:2.4}
+.gnode{cursor:pointer}
+.gnode circle{fill:var(--tc);stroke:var(--bg);stroke-width:2.5}
+.gnode.unk circle{stroke:var(--secret);stroke-dasharray:3 2}
+.gnode text{font-size:12.5px;fill:var(--text);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.gnode:hover circle{stroke:var(--text)}
+.gempty-t{fill:var(--muted)}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel-raised);border:1px solid var(--accent);color:var(--text);padding:9px 16px;border-radius:10px;box-shadow:var(--shadow);z-index:900;font-size:14px;max-width:90vw}
+pre.sql{white-space:pre-wrap;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:300px;overflow:auto}
+
+@media (max-width:1000px){
+  .gen-cols{grid-template-columns:1fr}
+  .gen-side{position:static}
+}
+@media (max-width:880px){
+  .top{padding:8px 12px;gap:8px}
+  .search-wrap{order:3;flex-basis:100%;max-width:none}
+  .split{grid-template-columns:1fr}
+  .list{position:static;height:auto;border-right:0}
+  .items{overflow:visible}
+  .split.has-sel .list{display:none}
+  .split:not(.has-sel) .detail{display:none}
+  .back-row{display:block}
+  .detail{padding:16px 16px 70px}
+  .detail-head{flex-direction:column}
+  .dh-title{font-size:25px}
+  .dash,.gen{padding:18px 14px 70px}
+  .hero h1{font-size:26px}
+  .graph-tools .ghint{margin-left:0;flex-basis:100%}
+  .xp-wrap{overflow-x:auto}
+  .attr-grid{grid-template-columns:1fr 1fr}
+}
+@media print{
+  .chrome,.list,.actions,.back-row{display:none!important}
+  .split{display:block}
+  body{background:#fff;color:#000}
+}
+</style>
+</head>
+<body>
+<div id="screen-gate">
+  <h1>Registre du MJ</h1>
+  <p id="gate-message">Chargement…</p>
+  <div id="gate-tables" class="gate-tables"></div>
+  <a href="index.html" class="btn">← Retour à l'accueil</a>
+</div>
+
+<div id="app" hidden>
+  <div class="chrome" id="chrome">
+    <header class="top">
+      <div class="brand" data-nav="accueil" title="Accueil du registre">
+        <div class="brand-title">Registre du MJ</div>
+        <div class="brand-sub" id="brandSub"></div>
+      </div>
+      <div class="search-wrap">
+        <input id="gsearch" type="search" placeholder="Rechercher dans tout le registre…" autocomplete="off" aria-label="Recherche globale">
+        <div id="gresults" class="gresults" hidden></div>
+      </div>
+      <div class="tools">
+        <span id="saveState" class="chip-st"></span>
+        <button id="codexChip" class="chip-st" data-act="codex-sync" title="Données du Codex (Data Scion) — cliquer pour resynchroniser"></button>
+        <button class="btn small pool-chip" id="poolChip" data-nav="seances" title="Réserves de la table (onglet Séances)"></button>
+        <div class="menu">
+          <button class="btn small" data-act="theme-menu" aria-haspopup="true">Thème ▾</button>
+          <div class="menu-pop" id="themePop" hidden></div>
+        </div>
+        <div class="menu">
+          <button class="btn small" data-act="menu" title="Plus d'actions" aria-haspopup="true">⋯</button>
+          <div class="menu-pop" id="menuPop" hidden>
+            <a id="lnkTable" href="index.html">🗂 Retour à la table</a>
+            <a href="codex.html" target="scion-codex">📖 Ouvrir le Codex</a>
+            <a id="lnkJournal" href="journal.html" target="_blank" rel="noopener">📓 Ouvrir le Journal</a>
+            <hr>
+            <button data-act="reload-chars">↻ Recharger les fiches des joueurs</button>
+            <button data-act="codex-sync">📖 Resynchroniser le Codex</button>
+            <hr>
+            <button data-act="export">⬇ Exporter le registre (JSON)</button>
+            <button data-act="import">⬆ Importer un registre (JSON)…</button>
+            <button data-act="print">🖶 Imprimer la fiche affichée</button>
+            <button data-act="show-sql">🗄 Script SQL du registre</button>
+            <hr>
+            <button data-act="reset" class="danger">Vider le registre…</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div id="banners"></div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+  <main id="main"></main>
+</div>
+<div id="datalists" hidden></div>
+<input type="file" id="fileImport" accept="application/json,.json" hidden>
+<div id="toast" class="toast" hidden></div>
+
+<script type="module">
+'use strict';
+/* =========================================================
+   Connexion à la plateforme (mêmes réglages que la Fiche et le Journal)
+   ========================================================= */
+const SUPABASE_LIB_URL = 'https://esm.sh/@supabase/supabase-js@2.119.0';
+const SUPABASE_URL = 'https://nlskjszxwipbgosxvjkq.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5sc2tqc3p4d2lwYmdvc3h2amtxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3ODE0NjEsImV4cCI6MjEwNDM1NzQ2MX0.VFjq8YaaCpVG8OK4DY9lDJw0JkQtBeOoEZhPeCbpz0c';
+const SHEET_ID = '1n5erL3ZFH5LtyVcD11EyndUFvQ_KWc78h-_NmVPnaxM'; // Data Scion
+const THEME_KEY = 'codexScionTheme';   // réglage partagé avec le Codex et le Journal
+const REG_TABLE = 'registres_mj';
+const VERSION = 3;
+const PREFS_KEY = 'registreMJ:prefs:v1';
+const CODEX_KEY = 'registreMJ:codex:v1';
+const GEN_KEY = 'registreMJ:gen:v1';
+const LEAFLET_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
+const LEAFLET_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css';
+const MAP_HOME = { lat: 43.6109, lng: 3.8772, zoom: 11 }; // Montpellier
+const TKEYS = ['pj', 'pnj', 'lieux', 'quetes', 'seances'];
+const THEMES = [['classique', 'Classique'], ['medievale', 'Médiévale'], ['psychedelique', 'Psychédélique'], ['olympe', 'Olympe'], ['titan', 'Titan'], ['neon-urbain', 'Néon Urbain']];
+
+const SQL_SETUP = `-- Registre du MJ : une ligne par table de jeu, que seule la personne
+-- qui a créé la table peut lire et modifier. Le script peut être relancé sans risque.
+do $$
+declare id_type text;
+begin
+  select format_type(a.atttypid, a.atttypmod) into id_type
+    from pg_attribute a
+   where a.attrelid = 'public.tables'::regclass and a.attname = 'id' and not a.attisdropped;
+  execute format($f$
+    create table if not exists public.registres_mj (
+      table_id %s primary key references public.tables(id) on delete cascade,
+      data jsonb not null default '{}'::jsonb,
+      rev integer not null default 0,
+      updated_at timestamptz not null default now()
+    )$f$, id_type);
+end $$;
+
+alter table public.registres_mj enable row level security;
+
+drop policy if exists "registre_mj_lecture" on public.registres_mj;
+drop policy if exists "registre_mj_creation" on public.registres_mj;
+drop policy if exists "registre_mj_modification" on public.registres_mj;
+drop policy if exists "registre_mj_suppression" on public.registres_mj;
+
+create policy "registre_mj_lecture" on public.registres_mj for select to authenticated
+  using (exists (select 1 from public.tables t where t.id = registres_mj.table_id and t.created_by = auth.uid()));
+create policy "registre_mj_creation" on public.registres_mj for insert to authenticated
+  with check (exists (select 1 from public.tables t where t.id = registres_mj.table_id and t.created_by = auth.uid()));
+create policy "registre_mj_modification" on public.registres_mj for update to authenticated
+  using (exists (select 1 from public.tables t where t.id = registres_mj.table_id and t.created_by = auth.uid()))
+  with check (exists (select 1 from public.tables t where t.id = registres_mj.table_id and t.created_by = auth.uid()));
+create policy "registre_mj_suppression" on public.registres_mj for delete to authenticated
+  using (exists (select 1 from public.tables t where t.id = registres_mj.table_id and t.created_by = auth.uid()));
+
+grant select, insert, update, delete on public.registres_mj to authenticated;
+-- Les visiteurs non connectés n'ont aucun droit sur le registre.
+revoke all on public.registres_mj from anon;
+
+-- Le créateur d'une table ne peut plus être changé : personne ne peut se l'attribuer
+-- pour obtenir l'accès au registre. (Pour transférer une table un jour, supprimer ce déclencheur.)
+create or replace function public.empeche_changement_createur()
+returns trigger language plpgsql as $$
+begin
+  if new.created_by is distinct from old.created_by then
+    raise exception 'Le créateur d''une table ne peut pas être changé.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists tables_createur_fige on public.tables;
+create trigger tables_createur_fige before update of created_by on public.tables
+  for each row execute function public.empeche_changement_createur();
+
+notify pgrst, 'reload schema';
+`;
+
+/* =========================================================
+   Règles et listes
+   ========================================================= */
+const RANGS = { '': '', mortel: 'Mortel', heros: 'Héros', 'demi-dieu': 'Demi-Dieu', dieu: 'Dieu', alliance: 'Alliance', sorcier: 'Sorcier' };
+const ATTRS = [['intellect', 'Intellect'], ['force', 'Force'], ['presence', 'Présence'], ['ruse', 'Ruse'], ['dexterite', 'Dextérité'], ['manipulation', 'Manipulation'], ['resolution', 'Résolution'], ['endurance', 'Endurance'], ['calme', 'Calme']];
+const COMPS = [['academiques', 'Académisme'], ['armes-a-feu', 'Armes à feu'], ['athletisme', 'Athlétisme'], ['combat-rapproche', 'Combat Rapproché'], ['commandement', 'Commandement'], ['culture', 'Culture'], ['empathie', 'Empathie'], ['integrite', 'Intégrité'], ['medecine', 'Médecine'], ['occulte', 'Occulte'], ['persuasion', 'Persuasion'], ['pilotage', 'Pilotage'], ['science', 'Science'], ['subterfuge', 'Subterfuge'], ['survie', 'Survie'], ['technologie', 'Technologie']];
+const APPROCHES = { puissance: 'Puissance', finesse: 'Finesse', resistance: 'Résistance' };
+const ACTES_FICHE = [['acteCourt1', 'Court terme'], ['acteCourt2', 'Court terme'], ['acteCourt3', 'Court terme'], ['acteLong', 'Long terme'], ['acteGroupe', 'De groupe'], ['acteMythos', 'Mythos'], ['acteCouvee', 'Couvée'], ['acteMemoriel', 'Mémoriel'], ['acteDraconique', 'Draconique']];
+const PRIV_FICHE = [['reliques', 'Relique'], ['guides', 'Guide'], ['disciples', 'Disciples'], ['creatures', 'Créature'], ['sectes', 'Secte'], ['sanctuaires', 'Sanctuaire'], ['royaumes', 'Royaume']];
+const SEG_TYPES = ['Sain', 'Contusion', 'Meurtri', 'Mutilé', 'Hors-Jeu'];
+const SEG_LABELS = { 'Sain': 'Armure Dure' };
+
+const TYPES_PNJ = ['À préciser', 'Mortel', 'Scion', 'Divinité', 'Titan', 'Dragon', 'Mythos', 'Créature', 'Esprit / âme', 'Autre'];
+const ATTITUDES = ['Inconnue', 'Alliée', 'Amicale', 'Neutre', 'Méfiante', 'Hostile'];
+const ETATS_PNJ = ['—', 'Vivant', 'Décédé', 'Disparu'];
+const TYPES_LIEU = ['Lieu du Monde', 'Terra Incognita', 'Outre-Monde', 'Enfer', 'Sanctuaire', 'Royaume', 'Autre'];
+const TYPES_QUETE = ['Principale', 'Personnelle', 'Annexe', 'Accroche'];
+const STATUTS_QUETE = ['Idée', 'Active', 'En pause', 'Terminée', 'Échouée'];
+const ORDRE_STATUT = { 'Active': 0, 'Idée': 1, 'En pause': 2, 'Terminée': 3, 'Échouée': 4 };
+const TYPES_DEFI = ['Action simple', 'Action mixte', 'Action complexe', 'Combat', 'Intrigue', 'Procédurale', 'Autre'];
+const DEFAUTS = new Set(['—', 'À préciser', 'Inconnue']);
+const POOL_SUGG = ['Combat', 'Combat rapproché', 'Tir', 'Athlétisme', 'Discrétion', 'Traque', 'Survie', 'Vigilance', 'Intimidation', 'Persuasion', 'Tromperie', 'Commandement', 'Enquête', 'Occulte', 'Sorcellerie', 'Érudition', 'Technologie', 'Pilotage', 'Médecine', 'Exploits de Force'];
+
+/* Barème d'XP (onglet Experience de Data Scion) */
+const XP_BAREME = {
+  Hero: { presence: 1, ct: 1, tousCT: 2, lt: 3, moitie: 1, pleine: 1, jalon: 1, histoire: 5, label: 'Scion Hero (p. 189)' },
+  Origin: { presence: 1, ct: 1, tousCT: 2, lt: 2, moitie: 1, pleine: 1, jalon: 1, histoire: 3, label: 'Scion Origin (p. 113)' }
+};
+function palier(leg) {
+  const n = parseInt(leg, 10); if (isNaN(n)) return null;
+  if (n <= 0) return { p: 1, nom: 'Mortel', seuil: 8 };
+  if (n <= 4) return { p: 2, nom: 'Héroïque', seuil: 8 };
+  if (n <= 8) return { p: 3, nom: 'Demi-dieu', seuil: 7 };
+  return { p: 4, nom: 'Divin', seuil: 7 };
+}
+
+/* Archétypes d'Antagonistes. Remplacés par l'onglet « Archétypes » de Data Scion s'il existe.
+   Rang : ordre utilisé pour vérifier les prérequis « Archétype X ou supérieur » des Qualités et
+   Éclats (équivalences Titanomachy p. 97 : Adversaire ≈ Professionnel, Rival ≈ Vilain, Némésis ≈ Monstre). */
+const ARCH_DEFAUT = [
+  { ref: 'Scion Origin - p.145', livre: 'Origin', nom: 'Sbire', prim: 5, sec: 4, des: 2, sante: 1, def: 1, init: 3, rang: 1, extras: '' },
+  { ref: 'Scion Origin - p.145', livre: 'Origin', nom: 'Professionnel', prim: 7, sec: 5, des: 3, sante: 2, def: 2, init: 5, rang: 2, extras: 'Un Cran au-dessus : Amélioration +1 (au choix du MJ).' },
+  { ref: 'Scion Origin - p.145', livre: 'Origin', nom: 'Vilain', prim: 9, sec: 7, des: 5, sante: 4, def: 3, init: 7, rang: 3, extras: "Joker : tant que le Vilain meurt hors champ ou dans des circonstances douteuses, il peut révéler plus tard avoir miraculeusement survécu. Coûte 1 Tension. Recharge : un arc." },
+  { ref: 'Scion Origin - p.145', livre: 'Origin', nom: 'Monstre', prim: 11, sec: 9, des: 5, sante: 6, def: 4, init: 9, rang: 4, extras: "Certains Monstres utilisent les règles de Segments ou de Taille ; au Palier Mortel, peu devraient avoir plus de 2 Segments ou une Taille supérieure à 1 (2 si les PJ sont armés jusqu'aux dents)." },
+  { ref: 'Scion Hero - p.286', livre: 'Hero', nom: 'Adversaire', prim: 7, sec: 5, des: 3, sante: 1, def: 1, init: 4, rang: 2, extras: 'Amélioration +1 (au choix du MJ).' },
+  { ref: 'Scion Hero - p.286', livre: 'Hero', nom: 'Rival', prim: 9, sec: 7, des: 5, sante: 3, def: 3, init: 6, rang: 3, extras: "Amélioration +2 aux Cascades autres qu'Infliger des Dommages." },
+  { ref: 'Scion Hero - p.286-287', livre: 'Hero', nom: 'Némésis', prim: 11, sec: 9, des: 6, sante: 5, def: 4, init: 9, rang: 4, extras: 'Arsenal Mystique (si approprié).' },
+  { ref: 'Scion Hero - p.287', livre: 'Hero', nom: 'Rejeton Titanesque', prim: 13, sec: 11, des: 7, sante: 10, def: 4, init: 10, rang: 5, extras: 'Présence Apocalyptique ; la plupart des Rejetons Titanesques utilisent les règles de Segments ou de Taille.' },
+  { ref: 'Titanomachy - p.101', livre: 'Titanomachy', nom: 'Rejeton', prim: 6, sec: 4, des: 2, sante: 1, def: 0, init: 1, rang: 1, extras: "Tous les Rejetons ont la Qualité Tactiques de Groupe. Ils partagent les Qualités du Rejeton Titanesque qui les a engendrés, mais n'ont pas d'Éclats." },
+  { ref: 'Titanomachy - p.101', livre: 'Titanomachy', nom: 'Serviteur Titanesque', prim: 11, sec: 9, des: 6, sante: 5, def: 2, init: 7, rang: 4, extras: "Amélioration +1 (au choix du MJ). Les Serviteurs Titanesques gagnent comme Qualité un Talent d'une des Vocations de leur Titan." },
+  { ref: 'Scion Demigod - p.209', livre: 'Demigod', nom: 'Parangon', prim: 8, sec: 6, des: 5, sante: 1, def: 3, init: 4, rang: 3, extras: 'Les Parangons sont de Palier 1 : ils lancent contre un seuil de 8 et non de 7.' },
+  { ref: 'Scion Demigod - p.209', livre: 'Demigod', nom: 'Mythique', prim: 8, sec: 6, des: 5, sante: 4, def: 4, init: 5, rang: 5, extras: 'Les antagonistes Mythiques ont généralement diverses Qualités et divers Éclats qui reproduisent certains Dons.' },
+  { ref: 'Scion Demigod - p.209-210', livre: 'Demigod', nom: 'Transcendant', prim: 9, sec: 7, des: 5, sante: 5, def: 5, init: 6, rang: 5, extras: 'Comme les antagonistes Mythiques ; ils sont aussi généralement accompagnés de Privilèges.' },
+  { ref: 'Scion Demigod - p.210', livre: 'Demigod', nom: 'Avatar', prim: 10, sec: 8, des: 6, sante: 6, def: 5, init: 5, rang: 6, extras: 'Comme les antagonistes Transcendants, plus ce que le MJ juge approprié pour un Dieu manifesté.' },
+  { ref: 'Scion God - p.235', livre: 'God', nom: 'Primordial', prim: 15, sec: 12, des: 7, sante: 8, def: 7, init: 7, rang: 7, extras: "Pour toute comparaison de Paliers, compte toujours un Palier au-dessus de ses adversaires (sauf face à d'autres Primordiaux, dont il peut égaler le Palier). Un pouvoir qui abaisse son Palier ne peut pas le faire descendre sous « un Palier au-dessus de l'adversaire de plus haut Palier »." },
+  { ref: 'Scion God - p.235-236', livre: 'God', nom: 'Essence Divine', prim: 14, sec: 12, des: 8, sante: 10, def: 8, init: 8, rang: 7, extras: "Dans son Royaume natal, compte toujours un Palier au-dessus de ses adversaires, sauf face à un Primordial ; même plancher que le Primordial. Hors de son Royaume, cette règle ne s'applique pas (si un pouvoir désigne un autre Royaume comme le sien, elle s'applique dès le début du tour suivant)." }
+];
+const LIVRES = ['Origin', 'Hero', 'Titanomachy', 'Demigod', 'God'];
+const LIVRE_TIER = { Origin: 1, Hero: 2, Titanomachy: 2, Demigod: 3, God: 4 };
+
+/* Repères de rencontre (Titanomachy p. 97-99, « Designing Titanic Fights ») */
+const RENCONTRE_GENERAL = "La plupart des Antagonistes ne devraient avoir que quelques Qualités ou Éclats, peut-être un de chaque. Les Sbires n'en ont pas. Choisir l'archétype d'après la Légende des PJ, et les Qualités et Éclats d'après leurs capacités (Talents, Sphères, Privilèges). — Titanomachy p. 97-98";
+const RENCONTRES = [
+  { min: -99, max: 0, titre: 'Pré-Visitation (Légende 0)', ref: 'Titanomachy p. 97-98', lignes: [
+    "Plutôt les archétypes de Scion Origin. Adversaire, Rival et Némésis (Hero) correspondent à peu près à Professionnel, Vilain et Monstre : mêmes réserves, moins de Défense et de Santé, mais une Amélioration de plus sur une ou plusieurs actions.",
+    "Sbires / Adversaires : tombent en un coup. Seuls : 2 Sbires ou 1 Adversaire par PJ. Avec un autre Antagoniste : 1 Sbire ou Adversaire pour 2 PJ.",
+    "Professionnel : 1 Professionnel avec plusieurs Sbires, ou 2 à 3 Professionnels. Avec des Adversaires, en réduire le nombre.",
+    "Vilain / Rival : généralement seul ; quelques Sbires en renfort, au plus 1 pour 3 PJ.",
+    "Monstre / Némésis : redoutable avant la Visitation ; seul uniquement."] },
+  { min: 1, max: 2, titre: 'Légende 1-2', ref: 'Titanomachy p. 98', lignes: [
+    "Surtout des archétypes de Scion Hero. Professionnels et Vilains restent possibles en opposants mineurs : on peut en mettre un de plus que leur équivalent Hero.",
+    "Tous les Antagonistes ont quelques Qualités et Éclats ; même un Adversaire peut avoir une ou deux Qualités. Un groupe sur un même thème peut partager Qualités ou Éclats.",
+    "Adversaires : seuls, 1 par PJ ; avec un Antagoniste plus fort, 1 pour 2 PJ.",
+    "Rival : seul ou par 2-3 ; un Rival seul est souvent accompagné d'Adversaires.",
+    "Némésis : généralement seul, éventuellement avec 1 Rival ou quelques Adversaires pour corser le combat.",
+    "Rejeton Titanesque : très redoutable à ce niveau. À réserver à un boss de fin d'arc, combattu seul, sans Échelle ; retirer des Qualités et Éclats pour l'adoucir."] },
+  { min: 3, max: 4, titre: 'Légende 3-4', ref: 'Titanomachy p. 98-99', lignes: [
+    "Les PJ ont plus de Sphères, de Privilèges et de Talents et dépensent plus de Légende : ils encaissent des combats plus vastes et plus fréquents.",
+    "Adversaires : seuls, 2 par PJ ; avec un Antagoniste plus fort, 1 par PJ.",
+    "Rival : rarement seul, toujours avec des Adversaires ou d'autres Rivaux.",
+    "Némésis : peut combattre seul ; lui donner plus de Qualités ou d'Éclats face à un groupe bien équipé. Souvent appuyé par des Adversaires ou des Rivaux.",
+    "Rejeton Titanesque : toujours redoutable, mais les PJ s'en sortent mieux. Peut avoir un archétype inférieur ou quelques Adversaires avec lui. Lui donner de l'Échelle, sans dépasser 2 dans un même domaine."] },
+  { min: 5, max: 99, titre: 'Légende 5 et plus', ref: 'Titanomachy p. 99', lignes: [
+    "Les Paliers montent des deux côtés : les conseils des tranches 1-2 et 3-4 valent pour les archétypes Demi-dieu (Légende 5-6 et 6-7) et Dieu (Légende 8-9 et 10-11).",
+    "Les très grandes menaces (Goliaths, Titans) se réservent aux combats contre un seul Antagoniste plutôt qu'à un ensemble."] }
+];
+
+const AIDES = {
+  antag: "Anatomie : Archétype, réserves primaire / secondaire / de désespoir, Santé, Défense, Initiative, Qualités (passives) et Éclats (actifs, avec recharge, souvent payés en Tension). Les Antagonistes n'ont pas de Conditions de Blessure : ils sont Hors Combat quand la dernière case est cochée (Origin p. 144).",
+  jalons: "Chaque jalon d'histoire atteint rapporte 1 XP de groupe ; terminer une histoire de groupe, 5 XP (3 avec Origin). À cocher dans la séance.",
+  defis: "Storypath : Difficulté (succès à racheter), Complications (à racheter ou subies), Améliorations. Un échec donne une Consolation (généralement +1 Momentum). Action complexe : jalons et intervalles (3 Momentum ajoutent un intervalle).",
+  xpSeance: "Présence 1 · Acte à court terme 1 · tous les Actes à court terme 2 (groupe) · Acte à long terme 3 (Origin : 2) · plus de la moitié du Momentum dépensée en une scène 1 (groupe) · réserve de Momentum pleine 1 (groupe) · jalon d'histoire 1 (groupe) · histoire de groupe complétée 5 (Origin : 3). L'XP de groupe va aux PJ présents. Les joueurs la reportent ensuite sur leur fiche.",
+  pjNotes: "La fiche elle-même appartient au joueur : le registre n'y écrit rien. Ici, tu ajoutes ce que toi seul sais du personnage."
+};
+
+/* =========================================================
+   Utilitaires
+   ========================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const unesc = s => String(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’`]/g, "'").trim();
+const clone = o => JSON.parse(JSON.stringify(o));
+const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+const baseName = s => String(s || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const pick1 = arr => arr[Math.floor(Math.random() * arr.length)];
+function slug(s) { return norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function newId(t) { return t + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function splitTags(v) { if (Array.isArray(v)) return v.map(String).map(s => s.trim()).filter(Boolean); return String(v || '').split(',').map(s => s.trim()).filter(Boolean).filter((t, i, a) => a.indexOf(t) === i); }
+function dateFr(d) { if (!d) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); if (!m) return d; try { return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } }
+function todayIso() { const d = new Date(); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function hhmm(d) { return (d || new Date()).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+function dots(n, max) { let s = ''; for (let i = 0; i < max; i++) s += `<span class="pip ${i < n ? 'on' : ''}"></span>`; return `<span class="pips">${s}</span>`; }
+function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+/* =========================================================
+   État de la page
+   ========================================================= */
+let sb = null, user = null, table = null;
+let members = {};          // user_id -> pseudo
+let chars = [];            // lignes « characters » lisibles (fiches visibles + les miennes)
+let charsAt = 0;           // date du dernier chargement des fiches
+let journal = [];          // articles du Journal de la table
+let PJS = [];              // PJ prêts à afficher (fiche + notes du MJ)
+let state = emptyRegistre();
+const store = { mode: 'remote', rev: 0, exists: false, dirty: false, inflight: false, conflict: false, retry: 0, timer: null, localTimer: null, recovery: null, lastError: '' };
+let prefs = Object.assign({ lieuxView: 'liste' }, lsGet(PREFS_KEY) || {});
+const ui = {
+  tab: 'accueil', sel: { pj: null, pnj: null, lieux: null, quetes: null, seances: null }, editing: false, draft: null, isNew: false,
+  filter: { pj: '', pnj: '', lieux: '', quetes: '', seances: '' }, cat: { pj: '', pnj: '', lieux: '', quetes: '', seances: '' },
+  graphTypes: { pj: true, pnj: true, lieux: true, quetes: true, seances: false }, gpos: {}, metaEdit: false, lastHash: location.hash, gsel: 0,
+  mapFocus: null, mapView: null, sqlOpen: false
+};
+
+function emptyRegistre() {
+  return { version: VERSION, meta: { titre: '', pitch: '', prochaine: '', bareme: 'Hero', collat: false }, pools: { momentum: 0, tension: 0, collat: 0 }, pjNotes: {}, pnj: [], lieux: [], quetes: [], seances: [] };
+}
+
+/* =========================================================
+   Codex (Data Scion, lu en direct comme le Codex et la Fiche)
+   ========================================================= */
+const CX = { qualites: [], eclats: [], divinites: [], titans: [], dragons: [], pantheons: [], vocations: [], spheres: [], talents: [], archetypes: [] };
+const CXI = { q: new Map(), e: new Map(), div: new Map(), tit: new Map(), dra: new Map(), pan: new Map(), sph: new Map() };
+const codexState = { at: '', syncing: false, errors: [], live: false };
+const trim = v => (v == null ? '' : String(v)).trim();
+const cols = (r, prefix, n) => { const out = []; for (let i = 1; i <= n; i++) { const v = trim(r[prefix + ' ' + i]); if (v) out.push(v); } return out; };
+const CODEX_TABS = {
+  qualites: { sheet: 'Qualités', need: 'Nom', parse: r => ({ ref: trim(r['Référence']), livre: trim(r['Livre']), category: trim(r['Catégorie']), nom: trim(r['Nom']), prerequis: trim(r['Prérequis']), description: trim(r['Description']) }) },
+  eclats: { sheet: 'Eclats', need: 'Nom', parse: r => ({ ref: trim(r['Référence']), livre: trim(r['Livre']), category: trim(r['Catégorie']), nom: trim(r['Nom']), cout: trim(r['Coût']), duree: trim(r['Durée']), cible: trim(r['Cible']), distance: trim(r['Distance']), action: trim(r['Action']), recharge: trim(r['Recharge']), description: trim(r['Description']) }) },
+  divinites: { sheet: 'Divinités', need: 'Divinité', parse: r => ({ ref: trim(r['Référence']), pantheon: trim(r['Panthéon']), nom: trim(r['Divinité']), titre: trim(r['Titre / Domaine']), vocations: cols(r, 'Vocation', 5), spheres: cols(r, 'Sphère', 12) }) },
+  titans: { sheet: 'Titans', need: 'Titan', parse: r => ({ ref: trim(r['Référence']), pantheon: trim(r['Panthéon']), nom: trim(r['Titan']), titre: trim(r['Titre / Domaine']), vocations: cols(r, 'Vocation', 4), spheres: cols(r, 'Sphère', 10) }) },
+  dragons: { sheet: 'Dragons', need: 'Dragon', parse: r => ({ ref: trim(r['Référence']), envolee: trim(r['Envolée']), nom: trim(r['Dragon']), titre: trim(r['Titre / Alias']), vocations: cols(r, 'Vocation', 3), magies: cols(r, 'Magie', 5) }) },
+  pantheons: { sheet: 'Panthéons', need: 'Nom du Panthéon', parse: r => ({ ref: trim(r['Référence']), nom: trim(r['Nom du Panthéon']), region: trim(r["Région d'origine"]), sphere: trim(r['Sphère de Panthéon']), vertus: [trim(r['Vertu 1']), trim(r['Vertu 2'])].filter(Boolean), competences: [trim(r['Compétence 1']), trim(r['Compétence 2'])].filter(Boolean) }) },
+  vocations: { sheet: 'Vocations', need: 'Vocation', parse: r => ({ ref: trim(r['Référence']), nom: trim(r['Vocation']), motsCles: trim(r["Mots-Clés d'Exemple"]) }) },
+  spheres: { sheet: 'Sphères', need: 'Nom', parse: r => ({ ref: trim(r['Référence']), pantheon: trim(r['Panthéon']), nom: trim(r['Nom']), theme: trim(r['Thème (Motif)']) }) },
+  talents: { sheet: 'Talents', need: 'Nom', parse: r => ({ ref: trim(r['Référence']), vocation: trim(r['Vocation']), niveau: trim(r['Niveau']), nom: trim(r['Nom']), cout: trim(r['Coût']), description: trim(r['Description']) }) },
+  archetypes: { sheet: 'Archétypes', need: 'Archétype', optional: true, parse: r => ({ ref: trim(r['Référence']), livre: trim(r['Livre']), nom: trim(r['Archétype']), prim: num(r['Réserve Primaire']), sec: num(r['Réserve Secondaire']), des: num(r['Réserve de Désespoir']), sante: num(r['Santé']), def: num(r['Défense']), init: num(r['Initiative']), rang: num(r['Rang']), extras: trim(r['Extras']) }) }
+};
+function indexCodex() {
+  CXI.q = new Map(CX.qualites.map(x => [norm(x.nom), x]));
+  CXI.e = new Map(CX.eclats.map(x => [norm(x.nom), x]));
+  CXI.div = new Map(CX.divinites.map(x => [norm(x.nom), x]));
+  CXI.tit = new Map(CX.titans.map(x => [norm(x.nom), x]));
+  CXI.dra = new Map(CX.dragons.map(x => [norm(x.nom), x]));
+  CXI.pan = new Map(CX.pantheons.map(x => [norm(x.nom), x]));
+  CXI.sph = new Map(CX.spheres.map(x => [norm(x.nom), x]));
+}
+function cxQ(name) { return CXI.q.get(norm(name)) || CXI.q.get(norm(baseName(name))) || null; }
+function cxE(name) { return CXI.e.get(norm(name)) || CXI.e.get(norm(baseName(name))) || null; }
+function ARCHS() { return CX.archetypes.length >= 3 ? CX.archetypes : ARCH_DEFAUT; }
+function archByName(n) { const k = norm(n); return ARCHS().find(a => norm(a.nom) === k) || null; }
+
+let _gvizN = 0;
+function fetchTab(sheetName) {
+  return new Promise((resolve, reject) => {
+    const cb = '__regMJGviz' + (++_gvizN) + '_' + Date.now();
+    const u = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(SHEET_ID) + '/gviz/tq?tqx=out:json;responseHandler:' + cb + '&sheet=' + encodeURIComponent(sheetName) + '&headers=1&_=' + Date.now();
+    const s = document.createElement('script');
+    let done = false;
+    const t = setTimeout(() => finish(new Error('délai dépassé')), 20000);
+    function finish(err, val) { if (done) return; done = true; clearTimeout(t); delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); err ? reject(err) : resolve(val); }
+    window[cb] = resp => {
+      if (!resp || resp.status === 'error' || !resp.table) { finish(new Error((resp && resp.errors && resp.errors[0] && resp.errors[0].detailed_message) || 'onglet introuvable')); return; }
+      try {
+        let headers = (resp.table.cols || []).map(c => trim(c.label));
+        const rows = (resp.table.rows || []).map(r => (r.c || []).map(c => !c ? '' : String(c.v != null ? c.v : (c.f || ''))));
+        if (headers.every(h => !h) && rows.length) headers = rows.shift().map(trim);
+        const objs = [];
+        rows.forEach(row => { const o = {}; let has = false; headers.forEach((h, i) => { if (!h) return; o[h] = row[i] == null ? '' : row[i]; if (String(o[h]).trim()) has = true; }); if (has) objs.push(o); });
+        finish(null, { headers, rows: objs });
+      } catch (e) { finish(new Error('réponse inattendue')); }
+    };
+    s.onerror = () => finish(new Error('chargement impossible'));
+    s.src = u;
+    document.head.appendChild(s);
+  });
+}
+function loadCodexCache() {
+  const c = lsGet(CODEX_KEY);
+  if (!c || !c.data) return false;
+  Object.keys(CX).forEach(k => { if (Array.isArray(c.data[k])) CX[k] = c.data[k]; });
+  codexState.at = c.t || '';
+  indexCodex();
+  return true;
+}
+async function syncCodex(manual) {
+  if (codexState.syncing) return;
+  codexState.syncing = true; codexState.errors = []; updateCodexChip();
+  const keys = Object.keys(CODEX_TABS);
+  const fresh = {};
+  let next = 0;
+  async function worker() {
+    while (next < keys.length) {
+      const k = keys[next++]; const def = CODEX_TABS[k];
+      try {
+        const { headers, rows } = await fetchTab(def.sheet);
+        // Google renvoie parfois le premier onglet quand le nom demandé n'existe pas : on vérifie la colonne clé.
+        if (!headers.includes(def.need)) throw new Error('colonne « ' + def.need + ' » absente');
+        const parsed = rows.map(def.parse).filter(x => x.nom);
+        if (!parsed.length) throw new Error('aucune ligne');
+        fresh[k] = parsed;
+      } catch (e) { if (!def.optional) codexState.errors.push(def.sheet + ' : ' + e.message); else if (k === 'archetypes') fresh.archetypes = []; }
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  let got = 0;
+  Object.keys(fresh).forEach(k => { CX[k] = fresh[k]; if (fresh[k].length) got++; });
+  codexState.syncing = false;
+  if (got) {
+    codexState.at = new Date().toISOString(); codexState.live = true;
+    indexCodex();
+    const data = {}; Object.keys(CX).forEach(k => data[k] = CX[k]);
+    lsSet(CODEX_KEY, { t: codexState.at, data });
+    buildDatalists();
+    if (!ui.editing) render(); else updateCodexChip();
+  } else updateCodexChip();
+  if (manual) toast(codexState.errors.length ? 'Codex : ' + codexState.errors.length + ' onglet(s) en erreur (survole le bouton Codex).' : 'Codex resynchronisé.');
+}
+function updateCodexChip() {
+  const el = $('#codexChip'); if (!el) return;
+  const n = CX.qualites.length + CX.eclats.length;
+  let txt;
+  if (codexState.syncing) txt = '📖 Codex · lecture…';
+  else if (!n && !CX.divinites.length) txt = '📖 Codex indisponible';
+  else txt = '📖 Codex · ' + (codexState.at ? new Date(codexState.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + hhmm(new Date(codexState.at)) : '—');
+  if (codexState.errors.length) txt += ' ⚠';
+  el.textContent = txt;
+  el.classList.toggle('bad', !!codexState.errors.length || (!n && !codexState.syncing));
+  el.title = (codexState.errors.length ? 'Onglets en erreur :\n' + codexState.errors.join('\n') + '\n\n' : '') +
+    `${CX.qualites.length} Qualités · ${CX.eclats.length} Éclats · ${CX.divinites.length} Divinités · ${CX.titans.length} Titans · ${CX.dragons.length} Dragons · ${CX.talents.length} Talents` +
+    (CX.archetypes.length >= 3 ? ` · ${CX.archetypes.length} Archétypes (onglet Data Scion)` : ' · Archétypes intégrés') + '\nCliquer pour relire Data Scion.';
+}
+
+/* =========================================================
+   Types de fiches
+   ========================================================= */
+const LIST_DEFS = {
+  objectifs: { blank: () => ({ texte: '', fait: false }), add: '+ Jalon', layout: 'row',
+    cols: [{ k: 'fait', kind: 'check', title: 'Atteint' }, { k: 'texte', ph: "Jalon d'histoire", cls: 'grow' }] },
+  defis: { blank: () => ({ titre: '', type: 'Action simple', difficulte: '', complication: '', structure: '', description: '', pouvoirs: '' }), add: '+ Défi', layout: 'card',
+    cols: [{ k: 'titre', l: 'Titre' }, { k: 'type', l: "Type d'action", kind: 'select', opts: TYPES_DEFI }, { k: 'difficulte', l: 'Difficulté', ph: 'ex. 2' }, { k: 'complication', l: 'Complication', ph: 'ex. 1 : la vision revient' },
+      { k: 'structure', l: "Action complexe : jalons, intervalle, nombre d'intervalles", ph: 'ex. 3 jalons, intervalle 1 h, 5 intervalles', wide: 1 },
+      { k: 'description', l: 'Description', kind: 'area', wide: 1 }, { k: 'pouvoirs', l: 'Pouvoirs utiles (Sphères, Dons, Talents…)', kind: 'area', wide: 1 }] },
+  liens: { blank: () => ({ id: '', note: '', secret: false }), add: '+ Relation', layout: 'row',
+    cols: [{ k: 'id', kind: 'entity' }, { k: 'note', ph: 'Nature de la relation (facultatif)', cls: 'grow' }, { k: 'secret', kind: 'check', l: 'inconnue des PJ' }] }
+};
+const NOTES_MJ = { t: 'Notes MJ', mj: 1, f: [{ k: 'secrets', l: 'Ce que les PJ ignorent', a: 1, mj: 1 }, { k: 'pistes', l: 'Pistes & idées', a: 1, mj: 1 }] };
+
+const TYPES = {
+  pj: { one: 'Personnage joueur', plural: 'Personnages joueurs', tab: 'PJ', short: 'PJ', cat: null,
+    title: e => e.nom, sub: e => [e.joueur ? 'Joué par ' + e.joueur : '', e.concept].filter(Boolean).join(' · '),
+    badges: e => [e.legende || e.rang ? { t: (e.rang ? RANGS[e.rang] || e.rang : 'Légende') + (e.legende ? ' · Légende ' + e.legende : ''), c: 'gold' } : null, e.ascendance ? { t: e.ascendance } : null, !e.visible ? { t: 'fiche masquée', c: 'warn' } : null].filter(Boolean),
+    sections: [{ t: 'Notes du MJ', f: [{ k: 'notes', l: 'Notes', a: 1, rows: 3 }] }, NOTES_MJ] },
+  pnj: { one: 'Personnage non joueur', plural: 'Personnages non joueurs', tab: 'PNJ', short: 'PNJ', cat: 'type',
+    title: e => e.nom || 'Sans nom', sub: e => e.role || '',
+    badges: e => [e.type && e.type !== 'À préciser' ? { t: e.type } : null, e.pantheon && e.pantheon !== e.type ? { t: e.pantheon } : null,
+      e.antArch ? { t: e.antArch + (num(e.antNombre) > 1 ? ' ×' + num(e.antNombre) : ''), c: 'gold' } : null,
+      e.attitude && e.attitude !== 'Inconnue' ? { t: e.attitude + (e.attVal !== '' && e.attVal != null ? ' (' + e.attVal + ')' : ''), c: 'att-' + slug(e.attitude) } : null,
+      (e.etat === 'Décédé' || e.etat === 'Disparu') ? { t: e.etat, c: 'etat-off' } : null].filter(Boolean),
+    need: e => (e.nom || '').trim(), needMsg: 'Donne un nom à ce PNJ.',
+    sections: [
+      { t: 'Identité', f: [{ k: 'nom', l: 'Nom', hideView: 1 }, { k: 'role', l: 'Rôle / titre' }, { k: 'type', l: 'Nature', s: TYPES_PNJ }, { k: 'pantheon', l: 'Panthéon', dl: 'dl-pantheons' }, { k: 'attitude', l: 'Attitude envers les PJ', s: ATTITUDES }, { k: 'attVal', l: "Attitude (valeur d'Intrigue)", n: 1 }, { k: 'etat', l: 'État', s: ETATS_PNJ }, { k: 'codexRef', l: 'Fiche du Codex', codex: 1 }] },
+      { t: 'Portrait', f: [{ k: 'description', l: 'Description', a: 1 }, { k: 'motivations', l: 'Motivations', a: 1, rows: 3 }, { k: 'pouvoirs', l: 'Pouvoirs & capacités', a: 1, rows: 3 }, { k: 'notes', l: 'Notes', a: 1, rows: 3 }] },
+      { t: "Profil d'antagoniste", custom: 'antag', help: 'antag', f: [
+        { k: 'antArch', l: 'Archétype', arch: 1 }, { k: 'antNombre', l: "Nombre d'exemplaires", n: 1, ph: '1' }, { k: 'antLeg', l: 'Légende / Palier' }, { k: 'antDrive', l: 'Motivation (en une phrase)' },
+        { k: 'antPrim', l: 'Réserve primaire', n: 1 }, { k: 'antPrimUse', l: 'Réserve primaire : pour quoi ?', ph: 'ex. attaque, intimidation', dl: 'dl-pool' },
+        { k: 'antSec', l: 'Réserve secondaire', n: 1 }, { k: 'antSecUse', l: 'Réserve secondaire : pour quoi ?', dl: 'dl-pool' }, { k: 'antDes', l: 'Réserve de désespoir', n: 1 },
+        { k: 'antSante', l: 'Santé (cases)', n: 1 }, { k: 'antDef', l: 'Défense', n: 1 }, { k: 'antInit', l: 'Initiative', n: 1 },
+        { k: 'antQual', l: 'Qualités', catalog: 'qualites' }, { k: 'antEcl', l: 'Éclats', catalog: 'eclats' }, { k: 'antNotes', l: 'Notes de combat / tactique', a: 1, rows: 3 }] },
+      NOTES_MJ] },
+  lieux: { one: 'Lieu', plural: 'Lieux', tab: 'Lieux', short: 'Lieu', cat: 'zone',
+    title: e => e.nom || 'Sans nom', sub: e => e.zone || '',
+    badges: e => [e.type ? { t: e.type } : null, hasCoords(e) ? { t: '📍 sur la carte' } : null].filter(Boolean),
+    need: e => (e.nom || '').trim(), needMsg: 'Donne un nom à ce lieu.',
+    sections: [
+      { t: 'Identité', f: [{ k: 'nom', l: 'Nom', hideView: 1 }, { k: 'zone', l: 'Zone / ville' }, { k: 'type', l: 'Type', s: TYPES_LIEU }] },
+      { t: 'Description', f: [{ k: 'description', l: 'Description', a: 1 }, { k: 'ambiance', l: 'Ambiance (sons, odeurs, détails)', a: 1, rows: 3 }, { k: 'mythique', l: 'Résonance mythique', a: 1, rows: 3 }, { k: 'notes', l: 'Notes', a: 1, rows: 3 }] },
+      { t: 'En jeu', f: [{ k: 'atmosphere', l: 'Atmosphère de la scène', ph: 'ex. +1, oppressante' }, { k: 'champ', l: 'Champ : zones, couverture, dangers, éléments du décor', a: 1, rows: 3 }] },
+      { t: 'Carte', custom: 'coords', f: [{ k: 'lat', l: 'Latitude', n: 1, step: 'any', ph: 'ex. 43.6109' }, { k: 'lng', l: 'Longitude', n: 1, step: 'any', ph: 'ex. 3.8772' }] },
+      NOTES_MJ] },
+  quetes: { one: 'Quête', plural: 'Quêtes', tab: 'Quêtes', short: 'Quête', cat: 'statut',
+    title: e => e.titre || 'Sans titre', sub: e => e.type || '',
+    badges: e => { const b = [{ t: e.statut, c: 'st-' + slug(e.statut) }]; const n = (e.objectifs || []).length; if (n) b.push({ t: e.objectifs.filter(o => o.fait).length + '/' + n + ' jalons' }); return b; },
+    need: e => (e.titre || '').trim(), needMsg: 'Donne un titre à cette quête.',
+    sections: [
+      { t: 'Quête', f: [{ k: 'titre', l: 'Titre', hideView: 1 }, { k: 'type', l: 'Type', s: TYPES_QUETE }, { k: 'statut', l: 'Statut', s: STATUTS_QUETE }, { k: 'resume', l: 'Résumé', a: 1 }, { k: 'accroche', l: 'Accroche', a: 1, rows: 3 }] },
+      { t: 'Progression', f: [{ k: 'objectifs', l: "Jalons d'histoire", list: 1 }, { k: 'recompenses', l: 'Récompenses (Légende, Actes, Privilèges…)', a: 1, rows: 2 }, { k: 'notes', l: 'Notes', a: 1, rows: 3 }], help: 'jalons' },
+      { t: 'Défis Storypath', f: [{ k: 'defis', l: 'Défis', list: 1 }], help: 'defis' },
+      NOTES_MJ] },
+  seances: { one: 'Séance', plural: 'Séances', tab: 'Séances', short: 'Séance', cat: null,
+    title: e => 'Séance ' + (e.numero || '?') + (e.titre ? ' · ' + e.titre : ''), sub: e => dateFr(e.date),
+    badges: e => { const n = presentPJ(e).length; return n ? [{ t: n + ' PJ présent' + (n > 1 ? 's' : '') }] : []; },
+    need: e => String(e.numero || e.titre || e.date || '').trim(), needMsg: 'Indique au moins un numéro, une date ou un titre.',
+    sections: [
+      { t: 'Séance', f: [{ k: 'numero', l: 'Numéro', n: 1, hideView: 1 }, { k: 'date', l: 'Date', date: 1 }, { k: 'titre', l: 'Titre', hideView: 1 }, { k: 'resume', l: 'Résumé', a: 1, rows: 5 }, { k: 'notes', l: 'Faits marquants, révélations, à reprendre', a: 1, rows: 3 }] },
+      { t: 'Expérience', f: [{ k: 'xp', l: 'XP', xp: 1 }], custom: 'xpSeance', help: 'xpSeance' },
+      NOTES_MJ] }
+};
+
+/* =========================================================
+   Modèle du registre
+   ========================================================= */
+function blank(type, id) {
+  const base = { id: id || newId(type), tags: [], cache: false, liens: [], notes: '', secrets: '', pistes: '' };
+  switch (type) {
+    case 'pnj': return Object.assign(base, { nom: '', role: '', type: 'À préciser', pantheon: '', attitude: 'Inconnue', attVal: '', etat: '—', description: '', motivations: '', pouvoirs: '', codexRef: '',
+      antArch: '', antNombre: '', antLeg: '', antDrive: '', antPrim: '', antPrimUse: '', antSec: '', antSecUse: '', antDes: '', antSante: '', antDef: '', antInit: '', antQual: [], antEcl: [], antNotes: '', antDegs: [] });
+    case 'lieux': return Object.assign(base, { nom: '', zone: '', type: 'Lieu du Monde', description: '', ambiance: '', mythique: '', atmosphere: '', champ: '', lat: '', lng: '' });
+    case 'quetes': return Object.assign(base, { titre: '', type: 'Annexe', statut: 'Idée', resume: '', accroche: '', objectifs: [], defis: [], recompenses: '' });
+    case 'seances': return Object.assign(base, { numero: '', date: '', titre: '', resume: '', xp: { solo: {}, groupe: {} } });
+  }
+  return base;
+}
+function normList(key, arr) {
+  const def = LIST_DEFS[key];
+  return (Array.isArray(arr) ? arr : []).filter(x => x && typeof x === 'object').map(x => {
+    const o = Object.assign(def.blank(), x);
+    def.cols.forEach(c => { if (c.kind === 'check') o[c.k] = !!o[c.k]; else if (o[c.k] == null) o[c.k] = ''; else if (typeof o[c.k] !== 'string') o[c.k] = String(o[c.k]); });
+    return o;
+  });
+}
+function normalize(type, e) {
+  const src = Object.assign({}, e || {});
+  const o = Object.assign(blank(type, src.id), src);
+  o.id = String(o.id);
+  o.tags = splitTags(o.tags);
+  o.liens = normList('liens', o.liens).filter(l => l.id);
+  o.cache = !!o.cache;
+  if (type === 'pnj') {
+    o.antQual = splitTags(o.antQual); o.antEcl = splitTags(o.antEcl);
+    let degs = Array.isArray(o.antDegs) ? o.antDegs : [];
+    if (!degs.length && o.antDeg != null) degs = [o.antDeg];
+    o.antDegs = degs.map(v => Math.max(0, parseInt(v, 10) || 0));
+    delete o.antDeg;
+    if (o.type === 'Lieu mythique (Terra Incognita)') o.type = 'Autre';
+  }
+  if (type === 'lieux') { if (o.type === 'Lieu mythique (Terra Incognita)' || o.type === 'Monde mythique') o.type = 'Terra Incognita'; }
+  if (type === 'quetes') { o.objectifs = normList('objectifs', o.objectifs); o.defis = normList('defis', o.defis); }
+  if (type === 'seances') {
+    const x = o.xp && typeof o.xp === 'object' ? o.xp : {};
+    o.xp = { solo: x.solo && typeof x.solo === 'object' ? x.solo : {}, groupe: Object.assign({ tousCT: false, moitie: 0, pleine: 0, jalons: 0, histoire: false, autre: 0 }, x.groupe || {}) };
+  }
+  return o;
+}
+function normNote(n) {
+  n = n && typeof n === 'object' ? n : {};
+  return { tags: splitTags(n.tags), liens: normList('liens', n.liens).filter(l => l.id), notes: String(n.notes || ''), secrets: String(n.secrets || ''), pistes: String(n.pistes || '') };
+}
+function migrate(raw) {
+  const s = emptyRegistre();
+  if (!raw || typeof raw !== 'object') return s;
+  s.meta = Object.assign(s.meta, raw.meta || {});
+  s.pools = Object.assign(s.pools, raw.pools || {});
+  const pn = raw.pjNotes && typeof raw.pjNotes === 'object' ? raw.pjNotes : {};
+  Object.keys(pn).forEach(k => s.pjNotes[k] = normNote(pn[k]));
+  ['pnj', 'lieux', 'quetes', 'seances'].forEach(t => s[t] = (Array.isArray(raw[t]) ? raw[t] : []).map(e => normalize(t, e)));
+  return s;
+}
+
+/* ---------- PJ : lus dans les fiches de la plateforme ---------- */
+function dotVal(arr) { return Array.isArray(arr) ? arr.filter(v => v > 0).length : Math.max(0, Math.min(5, num(arr))); }
+function buildPJ(row) {
+  const d = row.data && typeof row.data === 'object' ? row.data : {};
+  const n = state.pjNotes[row.id] || normNote(null);
+  const ownerName = members[row.owner_id] || '';
+  const asc = [d.diviniteNom, d.divinitePantheon].filter(Boolean).join(' · ') || [d.titanNom, d.titanPantheon].filter(Boolean).join(' · ') || d.seigneurMythos || d.ancetreDraconique || '';
+  return {
+    id: row.id, _row: row, d,
+    nom: String(d.personnage || '').trim() || (row.name && row.name !== '(Sans nom)' ? String(row.name).trim() : '') || 'Sans nom',
+    joueur: String(d.joueur || '').trim() || ownerName, ownerName,
+    concept: '', visible: !!row.visible, mine: row.owner_id === (user && user.id),
+    legende: num(d.legendTotal), rang: d.rangTier || '', ascendance: asc,
+    tags: n.tags, liens: n.liens, notes: n.notes, secrets: n.secrets, pistes: n.pistes, cache: false
+  };
+}
+function rebuildPJS() { PJS = chars.map(buildPJ); }
+function list(t) { return t === 'pj' ? PJS : state[t]; }
+
+/* =========================================================
+   Sauvegarde : Supabase (table registres_mj) + copie locale
+   ========================================================= */
+const localKey = () => 'registreMJ:' + table.id;
+function isMissingTable(err) { return !!err && (err.code === '42P01' || err.code === 'PGRST205' || err.code === 'PGRST202' || /does not exist|schema cache|Could not find the table/i.test(err.message || '')); }
+function writeLocal(synced) {
+  clearTimeout(store.localTimer); store.localTimer = null;
+  const ok = lsSet(localKey(), { t: new Date().toISOString(), rev: store.rev, synced: !!synced, data: state });
+  if (!ok && store.mode === 'local') setSaveState('⚠ Stockage du navigateur plein : exporte en JSON', true);
+}
+function save() {
+  if (!store.localTimer) store.localTimer = setTimeout(() => writeLocal(false), 200);
+  updatePoolChip();
+  if (store.mode !== 'remote') { setSaveState('Enregistré dans ce navigateur · ' + hhmm()); return; }
+  store.dirty = true;
+  if (store.conflict) return;
+  setSaveState('Enregistrement…');
+  clearTimeout(store.timer);
+  store.timer = setTimeout(pushRemote, 1100);
+}
+async function pushRemote() {
+  clearTimeout(store.timer); store.timer = null;
+  if (store.mode !== 'remote' || store.conflict || !store.dirty || store.inflight) return;
+  store.inflight = true; store.dirty = false;
+  const payload = clone(state);
+  const now = new Date().toISOString();
+  try {
+    let res;
+    if (!store.exists) {
+      res = await sb.from(REG_TABLE).insert({ table_id: table.id, data: payload, rev: 1, updated_at: now }).select('rev');
+      if (res.error && res.error.code === '23505') { store.inflight = false; store.dirty = true; showConflict(); return; }
+    } else {
+      res = await sb.from(REG_TABLE).update({ data: payload, rev: store.rev + 1, updated_at: now }).eq('table_id', table.id).eq('rev', store.rev).select('rev');
+      if (!res.error && (!res.data || !res.data.length)) { store.inflight = false; store.dirty = true; showConflict(); return; }
+    }
+    if (res.error) throw res.error;
+    store.rev = res.data[0].rev; store.exists = true; store.retry = 0; store.inflight = false;
+    if (store.dirty) { pushRemote(); return; }
+    writeLocal(true);
+    setSaveState('Enregistré · ' + hhmm());
+  } catch (e) {
+    store.inflight = false; store.dirty = true; store.retry++;
+    store.lastError = (e && e.message) || String(e);
+    if (isMissingTable(e)) { store.mode = 'local'; store.dirty = false; writeLocal(false); setSaveState('Mode local (ce navigateur)', true); renderBanners(); return; }
+    if (e && e.code === '42501') { setSaveState('⚠ Refusé par la base (droits)', true); return; }
+    setSaveState('⚠ Non enregistré — nouvel essai…', true);
+    clearTimeout(store.timer);
+    store.timer = setTimeout(pushRemote, Math.min(30000, 3000 * store.retry));
+  }
+}
+function setSaveState(txt, bad) { const el = $('#saveState'); if (!el) return; el.textContent = txt; el.classList.toggle('bad', !!bad); el.title = bad && store.lastError ? store.lastError : ''; }
+function showConflict() {
+  store.conflict = true;
+  setSaveState('⚠ Modifié ailleurs', true);
+  renderBanners();
+}
+async function fetchRow() {
+  const r = await sb.from(REG_TABLE).select('data,rev,updated_at').eq('table_id', table.id).maybeSingle();
+  if (r.error) throw r.error;
+  return r.data;
+}
+async function resolveConflict(keepMine) {
+  try {
+    const row = await fetchRow();
+    if (keepMine) {
+      store.rev = row ? row.rev : 0; store.exists = !!row; store.conflict = false; store.dirty = true;
+      renderBanners(); pushRemote();
+    } else {
+      state = migrate(row ? row.data : null); store.rev = row ? row.rev : 0; store.exists = !!row; store.conflict = false; store.dirty = false;
+      writeLocal(true); renderBanners(); cancelEditSilently(); render(); setSaveState('Rechargé · ' + hhmm());
+    }
+  } catch (e) { toast('Impossible de joindre la plateforme : ' + (e.message || e)); }
+}
+// Au retour sur l'onglet : si le registre a été modifié depuis un autre appareil et que rien n'est en attente ici, on recharge.
+async function checkRemoteFresh() {
+  if (store.mode !== 'remote' || store.dirty || store.inflight || store.conflict || ui.editing) return;
+  try {
+    const r = await sb.from(REG_TABLE).select('rev').eq('table_id', table.id).maybeSingle();
+    if (r.error || !r.data || r.data.rev <= store.rev) return;
+    const row = await fetchRow();
+    if (!row || store.dirty || ui.editing) return;
+    state = migrate(row.data); store.rev = row.rev; store.exists = true; writeLocal(true);
+    render(); toast('Registre mis à jour depuis un autre appareil.');
+  } catch (e) {}
+}
+async function loadRegistre() {
+  const local = lsGet(localKey());
+  let row = null;
+  try { row = await fetchRow(); store.mode = 'remote'; }
+  catch (e) {
+    if (isMissingTable(e)) store.mode = 'local';
+    else { store.mode = 'remote'; store.lastError = e.message || String(e); throw e; }
+  }
+  if (store.mode === 'local') {
+    state = migrate(local && local.data);
+    setSaveState('Mode local (ce navigateur)', true);
+    return;
+  }
+  if (row) {
+    state = migrate(row.data); store.rev = row.rev || 0; store.exists = true;
+    if (local && local.data && !local.synced && local.t && (!row.updated_at || new Date(local.t) > new Date(row.updated_at)) && JSON.stringify(local.data) !== JSON.stringify(row.data)) store.recovery = local;
+    setSaveState('Chargé · ' + hhmm());
+  } else if (local && local.data) {
+    // Registre tenu en local avant la création de la table Supabase : on l'envoie.
+    state = migrate(local.data); store.exists = false; store.dirty = true;
+    setTimeout(pushRemote, 300);
+    toast('Registre local envoyé sur la plateforme.');
+  } else {
+    state = emptyRegistre(); store.exists = false;
+    setSaveState('Registre vide');
+  }
+}
+
+/* =========================================================
+   Chargements plateforme
+   ========================================================= */
+async function loadMembers() {
+  const r = await sb.from('table_members').select('user_id,display_name').eq('table_id', table.id);
+  members = {}; (r.data || []).forEach(m => members[m.user_id] = m.display_name || '');
+}
+async function loadChars() {
+  const r = await sb.from('characters').select('id,name,owner_id,visible,data,updated_at,created_at').eq('table_id', table.id).order('created_at');
+  if (r.error) throw r.error;
+  chars = (r.data || []).filter(c => c.visible || c.owner_id === user.id);
+  charsAt = Date.now();
+}
+async function loadJournal() {
+  try {
+    const r = await sb.from('journal_entries').select('id,title,body,session_number,author_id,signed_as,created_at').eq('table_id', table.id).order('created_at', { ascending: false });
+    journal = r.error ? [] : (r.data || []);
+  } catch (e) { journal = []; }
+}
+async function reloadChars(manual) {
+  try { await Promise.all([loadMembers(), loadChars(), loadJournal()]); if (!ui.editing) render(); if (manual) toast(chars.length + ' fiche(s) de joueur chargée(s).'); }
+  catch (e) { if (manual) toast('Fiches indisponibles : ' + (e.message || e)); }
+}
+
+/* =========================================================
+   Calculs de jeu
+   ========================================================= */
+function bareme() { return XP_BAREME[state.meta.bareme] || XP_BAREME.Hero; }
+function momentumMax() { return Math.max(2, 2 * (PJS.length || 0)); }
+function presentPJ(s) { const so = (s.xp && s.xp.solo) || {}; return PJS.filter(p => so[p.id] && so[p.id].p); }
+function xpGroupe(s) { const B = bareme(), g = (s.xp && s.xp.groupe) || {}; return (g.tousCT ? B.tousCT : 0) + num(g.moitie) * B.moitie + num(g.pleine) * B.pleine + num(g.jalons) * B.jalon + (g.histoire ? B.histoire : 0) + num(g.autre); }
+function xpFor(s, pjId) {
+  const B = bareme(), so = (s.xp && s.xp.solo && s.xp.solo[pjId]) || {};
+  if (!so.p) return 0;
+  return B.presence + (so.ct ? B.ct : 0) + (so.lt ? B.lt : 0) + num(so.autre) + xpGroupe(s);
+}
+function xpRegistre(id) { return state.seances.reduce((a, s) => a + xpFor(s, id), 0); }
+function lastSeance() { return state.seances.slice().sort(sortSeances)[0] || null; }
+function sortSeances(a, b) { return num(b.numero) - num(a.numero) || String(b.date).localeCompare(String(a.date)); }
+function hasCoords(e) { return e && e.lat !== '' && e.lng !== '' && e.lat != null && e.lng != null && !isNaN(parseFloat(e.lat)) && !isNaN(parseFloat(e.lng)); }
+function pjActes(p) { const d = p.d; return ACTES_FICHE.filter(([k]) => String(d[k] || '').trim()).map(([k, l]) => ({ type: l, texte: String(d[k]).trim(), fait: !!d[k + 'Done'] })); }
+function pjDestins(p) {
+  const d = p.d, out = [];
+  (Array.isArray(d.contacts) ? d.contacts : []).forEach(c => { if (c && c.lienDestin) out.push({ nom: c.nom || '(sans nom)', role: c.lienDestin, force: num(c.lienDestinNiveau), src: 'Contact' }); });
+  PRIV_FICHE.forEach(([k, l]) => (Array.isArray(d[k]) ? d[k] : []).forEach(x => { if (x && (x.lienDestinNom || num(x.lienDestin))) out.push({ nom: x.nom || l, role: x.lienDestinNom || '', force: num(x.lienDestin), src: l }); }));
+  return out;
+}
+
+/* =========================================================
+   Recherche & index des noms
+   ========================================================= */
+function find(id) { for (const t of TKEYS) { const e = list(t).find(x => x.id === id); if (e) return { type: t, e }; } return null; }
+let NAMEIDX = new Map();
+function buildNameIndex() {
+  const m = new Map();
+  for (const t of TKEYS) for (const e of list(t)) {
+    const names = [TYPES[t].title(e)];
+    if (t === 'pj') { if (e.joueur) names.push(e.joueur); if (e.ownerName) names.push(e.ownerName); }
+    for (const n of names) { const k = norm(n); if (k && !m.has(k)) m.set(k, { t, id: e.id }); }
+  }
+  NAMEIDX = m;
+}
+function rich(v) {
+  return esc(v).replace(/\[\[([^\]]+)\]\]/g, (all, name) => {
+    const hit = NAMEIDX.get(norm(unesc(name)));
+    if (hit) return `<a class="ref t-${hit.t}" data-nav="${hit.t}/${esc(hit.id)}">${name}</a>`;
+    return `<span class="ref-ghost" title="Aucune fiche ne porte ce nom">${name}</span>`;
+  });
+}
+function haystack(e, t) {
+  const parts = [];
+  const walk = v => { if (v == null) return; if (typeof v === 'string' || typeof v === 'number') parts.push(String(v)); else if (Array.isArray(v)) v.forEach(walk); else if (typeof v === 'object') Object.values(v).forEach(walk); };
+  if (t === 'pj') {
+    const d = e.d;
+    [e.nom, e.joueur, e.ownerName, e.ascendance, d.origine, d.titanNom, d.seigneurMythos, d.envolee, RANGS[e.rang], e.notes, e.secrets, e.pistes, e.tags].forEach(walk);
+    (d.spheres || []).forEach(s => walk(s && s.name)); (d.vocations || []).forEach(v => walk(v && v.name));
+    PRIV_FICHE.forEach(([k]) => (Array.isArray(d[k]) ? d[k] : []).forEach(x => walk(x && x.nom)));
+    pjActes(e).forEach(a => walk(a.texte));
+  } else for (const [k, v] of Object.entries(e)) { if (k === 'id' || k === 'liens' || k === 'cache' || k === 'xp' || k === 'antDegs') continue; walk(v); }
+  return norm(parts.join(' '));
+}
+function matches(t, e, q) {
+  const nq = norm(q); if (!nq) return true;
+  const hs = norm(TYPES[t].title(e)) + ' ' + haystack(e, t);
+  return nq.split(/\s+/).every(w => hs.includes(w));
+}
+function searchAll(q) {
+  const nq = norm(q); if (!nq) return [];
+  const out = [];
+  for (const t of TKEYS) for (const e of list(t)) {
+    if (!matches(t, e, q)) continue;
+    const title = norm(TYPES[t].title(e));
+    out.push({ t, e, score: nq.split(/\s+/).every(w => title.includes(w)) ? 0 : 1 });
+  }
+  return out.sort((a, b) => a.score - b.score || TYPES[a.t].title(a.e).localeCompare(TYPES[b.t].title(b.e), 'fr')).slice(0, 20);
+}
+const byTitle = t => (a, b) => TYPES[t].title(a).localeCompare(TYPES[t].title(b), 'fr', { sensitivity: 'base' });
+
+/* =========================================================
+   Navigation
+   ========================================================= */
+function parseHash() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  const i = h.indexOf('/'); const a = i < 0 ? h : h.slice(0, i); const b = i < 0 ? '' : h.slice(i + 1);
+  if (TKEYS.includes(a)) { ui.tab = a; ui.sel[a] = b || null; }
+  else if (a === 'toile' || a === 'generateur') ui.tab = a;
+  else ui.tab = 'accueil';
+}
+function go(hash) {
+  if (hash === '#accueil') hash = '#';
+  if (location.hash === hash || (hash === '#' && location.hash === '')) onHash();
+  else location.hash = hash;
+}
+function onHash() {
+  if (ui.editing) {
+    if (!confirm('Abandonner les modifications en cours ?')) { history.replaceState(null, '', ui.lastHash || '#'); return; }
+    ui.editing = false; ui.draft = null; ui.isNew = false;
+  }
+  ui.metaEdit = false;
+  parseHash(); ui.lastHash = location.hash;
+  if (ui.tab === 'lieux' && prefs.lieuxView === 'carte' && ui.sel.lieux) ui.mapFocus = ui.sel.lieux;
+  render(); window.scrollTo(0, 0);
+}
+
+/* =========================================================
+   Rendu général
+   ========================================================= */
+function render() {
+  rebuildPJS(); buildNameIndex();
+  renderTabs(); updatePoolChip(); updateCodexChip(); renderBanners();
+  const m = $('#main');
+  if (ui.tab === 'accueil') safeSet(m, renderDash());
+  else if (ui.tab === 'toile') { safeSet(m, renderGraphShell()); drawGraph(); }
+  else if (ui.tab === 'generateur') { safeSet(m, renderGen()); }
+  else { safeSet(m, renderSplit(ui.tab)); if (ui.tab === 'lieux' && mapMode()) drawMap(); }
+  setChromeH();
+}
+// Remplace le contenu d'un bloc sans heurt : un champ modifié qui perd le focus déclenche « change »
+// pendant son retrait du DOM ; on le fait perdre le focus avant, pour que ce « change » passe d'abord.
+function safeSet(el, html) { const a = document.activeElement; if (a && a !== document.body && el.contains(a)) a.blur(); el.innerHTML = html; }
+function setChromeH() { document.documentElement.style.setProperty('--chrome-h', $('#chrome').offsetHeight + 'px'); }
+function renderTabs() {
+  const tabs = [['accueil', 'Accueil', null, '']].concat(TKEYS.map(t => [t, TYPES[t].tab, list(t).length, 't-' + t]), [['generateur', 'Générateur', null, 't-gen'], ['toile', 'Toile des relations', null, '']]);
+  $('#tabs').innerHTML = tabs.map(([k, l, n, c]) => `<button class="tab ${c} ${ui.tab === k ? 'on' : ''}" data-nav="${k}">${esc(l)}${n != null ? `<span class="count">${n}</span>` : ''}</button>`).join('');
+}
+function updatePoolChip() {
+  const p = state.pools;
+  $('#poolChip').innerHTML = `Momentum <b>${p.momentum}/${momentumMax()}</b> · Tension <b>${p.tension}</b>${state.meta.collat ? ` · Collat. <b>${p.collat}</b>` : ''}`;
+}
+function renderBanners() {
+  const b = [];
+  if (store.mode === 'local') b.push(`<div class="banner warn"><span class="grow"><b>Mode local.</b> La table <code>${REG_TABLE}</code> n'existe pas encore sur Supabase : le registre est gardé dans ce navigateur seulement. Lance le script SQL une fois dans Supabase (SQL Editor), puis recharge la page : le contenu sera envoyé automatiquement.</span><button class="btn small" data-act="show-sql">Voir le script SQL</button></div>`);
+  if (store.conflict) b.push(`<div class="banner bad"><span class="grow"><b>Le registre a été modifié ailleurs</b> (autre onglet ou appareil) depuis que tu l'as ouvert. Tes dernières modifications ne sont pas encore enregistrées.</span><button class="btn small" data-act="conflict-load">Charger la version enregistrée</button><button class="btn small danger" data-act="conflict-keep">Garder la mienne (écraser)</button></div>`);
+  if (store.recovery) b.push(`<div class="banner warn"><span class="grow">Des modifications du ${esc(new Date(store.recovery.t).toLocaleString('fr-FR'))} n'avaient pas pu être envoyées sur la plateforme.</span><button class="btn small" data-act="recover-yes">Les récupérer</button><button class="btn small" data-act="recover-no">Les ignorer</button></div>`);
+  if (ui.sqlOpen) b.push(`<div class="banner"><div class="grow"><p class="hint">À coller dans Supabase → SQL Editor → New query, puis « Run ». Il crée la table du registre et la réserve au créateur de chaque table.</p><pre class="sql">${esc(SQL_SETUP)}</pre></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn small" data-act="copy-sql">Copier</button><button class="btn small" data-act="hide-sql">Fermer</button></div></div>`);
+  const el = $('#banners'); const html = b.join('');
+  if (el.innerHTML !== html) { el.innerHTML = html; setChromeH(); }
+}
+function badgeHtml(b) { return `<span class="badge ${b.c || ''}">${esc(b.t)}</span>`; }
+function unkBadge(e) { return e.cache ? '<span class="badge unk">inconnu des PJ</span>' : ''; }
+
+/* ---------- liste + détail ---------- */
+function mapMode() { return ui.tab === 'lieux' && prefs.lieuxView === 'carte' && !ui.editing; }
+function renderSplit(t) {
+  const show = !!ui.sel[t] || ui.editing || (t === 'lieux' && mapMode());
+  return `<div class="split t-${t} ${show ? 'has-sel' : ''}"><aside class="list">${renderListHead(t)}<div class="items" id="items">${renderItems(t)}</div>${t === 'pj' ? `<div class="list-note">Fiches visibles de la table « ${esc(table.name)} ». Un joueur rend sa fiche visible depuis l'accueil de la table.</div>` : ''}</aside><section class="detail" id="detail">${t === 'lieux' && mapMode() ? renderMapPane() : renderDetail(t)}</section></div>`;
+}
+function renderListHead(t) {
+  const T = TYPES[t];
+  let sel = '';
+  if (T.cat || t === 'pj') {
+    const vals = new Set(), tags = new Set();
+    list(t).forEach(e => { const v = T.cat ? e[T.cat] : ''; if (v) vals.add(v); (e.tags || []).forEach(x => tags.add(x)); });
+    const cur = ui.cat[t];
+    const opt = (v, l) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`;
+    sel = opt('', 'Tout');
+    if (vals.size) sel += `<optgroup label="${t === 'lieux' ? 'Zone' : t === 'pnj' ? 'Nature' : 'Statut'}">${[...vals].sort((a, b) => a.localeCompare(b, 'fr')).map(v => opt('v:' + v, v)).join('')}</optgroup>`;
+    if (tags.size) sel += `<optgroup label="Étiquettes">${[...tags].sort((a, b) => a.localeCompare(b, 'fr')).map(v => opt('tag:' + v, '#' + v)).join('')}</optgroup>`;
+    if (t === 'pnj') sel += `<optgroup label="Profil">${opt('ant', "Avec profil d'antagoniste")}</optgroup>`;
+    if (t === 'lieux') sel += `<optgroup label="Carte">${opt('geo', 'Placés sur la carte')}${opt('nogeo', 'Pas encore placés')}</optgroup>`;
+    sel = `<select class="lcat" data-type="${t}" aria-label="Catégorie">${sel}</select>`;
+  }
+  let acts = '';
+  if (t === 'pj') acts = `<button class="btn small" data-act="reload-chars" title="Relire les fiches sur la plateforme">↻ Actualiser</button>`;
+  else if (t === 'seances') acts = `<button class="btn small primary" data-act="new" data-type="${t}">+ Nouvelle séance</button>`;
+  else if (t === 'pnj') acts = `<button class="btn small" data-act="new-codex" title="Créer un PNJ depuis une Divinité, un Titan ou un Dragon du Codex">📖 Depuis le Codex</button><button class="btn small primary" data-act="new" data-type="${t}">+ Nouveau</button>`;
+  else if (t === 'lieux') acts = `<button class="btn small ${prefs.lieuxView !== 'carte' ? 'on' : ''}" data-act="lieux-view" data-v="liste">Liste</button><button class="btn small ${prefs.lieuxView === 'carte' ? 'on' : ''}" data-act="lieux-view" data-v="carte">🗺 Carte</button><button class="btn small primary" data-act="new" data-type="${t}">+ Nouveau</button>`;
+  else acts = `<button class="btn small primary" data-act="new" data-type="${t}">+ Nouveau</button>`;
+  return `<div class="list-head"><div class="list-title">${esc(T.plural)}</div><div class="acts">${acts}</div></div>
+  ${t === 'seances' ? `<div class="list-pools">${poolsHtml(true)}</div>` : ''}
+  <div class="list-filters"><input type="search" class="lfilter" data-type="${t}" placeholder="Filtrer…" value="${esc(ui.filter[t])}" aria-label="Filtrer la liste">${sel}</div>`;
+}
+function hasAntag(e) { return ['antArch', 'antLeg', 'antDrive', 'antPrim', 'antPrimUse', 'antSec', 'antSecUse', 'antDes', 'antSante', 'antDef', 'antInit', 'antNotes'].some(k => String(e[k] || '').trim()) || (e.antQual && e.antQual.length) || (e.antEcl && e.antEcl.length); }
+function sortList(t, arr) {
+  if (t === 'pj') return arr;
+  if (t === 'seances') return arr.slice().sort(sortSeances);
+  if (t === 'quetes') return arr.slice().sort((a, b) => (ORDRE_STATUT[a.statut] ?? 9) - (ORDRE_STATUT[b.statut] ?? 9) || byTitle(t)(a, b));
+  return arr.slice().sort(byTitle(t));
+}
+function filtered(t) {
+  const T = TYPES[t]; const cat = ui.cat[t];
+  let arr = list(t).filter(e => matches(t, e, ui.filter[t]));
+  if (cat.startsWith('v:')) arr = arr.filter(e => e[T.cat] === cat.slice(2));
+  else if (cat.startsWith('tag:')) arr = arr.filter(e => (e.tags || []).includes(cat.slice(4)));
+  else if (cat === 'ant') arr = arr.filter(hasAntag);
+  else if (cat === 'geo') arr = arr.filter(hasCoords);
+  else if (cat === 'nogeo') arr = arr.filter(e => !hasCoords(e));
+  return sortList(t, arr);
+}
+function renderItems(t) {
+  const T = TYPES[t];
+  const arr = filtered(t);
+  if (!arr.length) {
+    let msg = 'Aucune fiche ne correspond au filtre.';
+    if (!list(t).length) msg = t === 'pj' ? "Aucune fiche visible sur cette table pour l'instant. Les joueurs cochent « Visible » à côté de leur personnage, dans l'accueil de la table." : t === 'seances' ? "Aucune séance pour l'instant. Crée la première après ta partie (ou avant, pour la préparer)." : "Aucune fiche pour l'instant.";
+    return `<div class="list-empty">${esc(msg)}</div>`;
+  }
+  return arr.map(e => {
+    const sub = T.sub(e); const b = T.badges(e);
+    return `<a class="item ${ui.sel[t] === e.id ? 'on' : ''}" data-nav="${t}/${esc(e.id)}"><div class="item-title">${esc(T.title(e))}</div>${sub ? `<div class="item-sub">${esc(sub)}</div>` : ''}<div class="item-badges">${b.map(badgeHtml).join('')}${unkBadge(e)}</div></a>`;
+  }).join('');
+}
+function renderDetail(t) {
+  const T = TYPES[t];
+  if (ui.editing) return renderForm(t, ui.draft);
+  const id = ui.sel[t];
+  if (!id) return `<div class="empty"><div class="big">◈</div>${t === 'pj' ? 'Choisis un personnage dans la liste.' : 'Choisis une fiche dans la liste ou crée-en une nouvelle.'}</div>`;
+  const e = list(t).find(x => x.id === id);
+  if (!e) return `<div class="back-row"><a class="btn small" data-nav="${t}">← ${esc(T.plural)}</a></div><div class="empty">Fiche introuvable (supprimée, ou masquée par son joueur ?).</div>`;
+  if (t === 'pj') return viewPJ(e);
+  let h = `<div class="back-row"><a class="btn small" data-nav="${t}">← ${esc(T.plural)}</a></div>`;
+  const sub = T.sub(e);
+  h += `<div class="detail-head"><div><div class="dh-kicker"><span class="dot"></span>${esc(T.one)}</div><h2 class="dh-title">${esc(T.title(e))}</h2>${sub ? `<div class="dh-sub">${esc(sub)}</div>` : ''}<div class="dh-badges">${T.badges(e).map(badgeHtml).join('')}${unkBadge(e)}</div></div>`;
+  h += `<div class="actions">${t === 'pnj' && hasAntag(e) ? '<button class="btn" data-act="copy-pnj" title="Copier le bloc de statistiques en texte">⧉ Copier</button>' : ''}<button class="btn" data-act="edit">✎ Modifier</button><button class="btn danger" data-act="delete">Supprimer</button></div></div>`;
+  for (const s of T.sections) {
+    let inner = '';
+    if (s.custom === 'antag') { inner = viewAntag(e, true); if (inner) h += `<section class="sec"><h3>${esc(s.t)}</h3>${inner}</section>`; continue; }
+    if (s.custom === 'xpSeance') { h += `<section class="sec"><h3>${esc(s.t)}</h3>${viewXpSeance(e)}</section>`; continue; }
+    if (s.custom === 'coords') { if (hasCoords(e)) h += `<section class="sec"><h3>Carte</h3><div class="fields"><div class="field"><div class="flabel">Coordonnées</div><div class="fval">${esc(num(e.lat).toFixed(5))}, ${esc(num(e.lng).toFixed(5))}</div></div><div class="field"><button class="btn small" data-act="lieu-map" data-id="${esc(e.id)}">📍 Voir sur la carte</button></div></div></section>`; continue; }
+    for (const f of s.f) inner += viewField(f, e);
+    if (inner) h += `<section class="sec ${s.mj ? 'sec-mj' : ''}"><h3>${esc(s.t)}</h3><div class="fields">${inner}</div></section>`;
+  }
+  if (t === 'pnj') h += viewCodexRef(e);
+  if (t === 'seances') h += viewJournal(e);
+  h += viewLinks(e, t);
+  if (e.tags && e.tags.length) h += `<section class="sec"><h3>Étiquettes</h3>${e.tags.map(x => `<span class="chip tag">${esc(x)}</span>`).join('')}</section>`;
+  return h;
+}
+function viewField(f, e) {
+  if (f.hideView || f.codex) return '';
+  const v = e[f.k];
+  if (f.list) return viewList(f.k, e);
+  if (v == null || String(v).trim() === '' || (f.s && DEFAUTS.has(v))) return '';
+  return `<div class="field ${f.a ? 'wide' : ''} ${f.mj ? 'mj' : ''}"><div class="flabel">${esc(f.l)}</div><div class="${f.a ? 'txt' : 'fval'}">${f.date ? esc(dateFr(v)) : rich(v)}</div></div>`;
+}
+function viewList(k, e) {
+  const arr = e[k] || []; if (!arr.length) return '';
+  if (k === 'objectifs') {
+    const done = arr.filter(o => o.fait).length;
+    return `<div class="field wide"><div class="flabel">Jalons d'histoire · ${done}/${arr.length}</div><div class="prog"><i style="width:${Math.round(done / arr.length * 100)}%"></i></div><ul class="objs">${arr.map((o, i) => `<li class="${o.fait ? 'done' : ''}"><label><input type="checkbox" data-act="toggle-li" data-key="objectifs" data-fk="fait" data-i="${i}" ${o.fait ? 'checked' : ''}><span class="otxt">${rich(o.texte)}</span></label></li>`).join('')}</ul></div>`;
+  }
+  if (k === 'defis') return `<div class="field wide"><div class="cards2 t-quetes">${arr.map(d => `<div class="c2"><div class="c2-head"><span class="badge">${esc(d.type)}</span><b>${esc(d.titre || 'Défi')}</b></div>${d.description ? `<div class="txt">${rich(d.description)}</div>` : ''}${d.structure ? `<div><span class="mini">Structure</span>${rich(d.structure)}</div>` : ''}${d.difficulte ? `<div><span class="mini">Difficulté</span>${rich(d.difficulte)}</div>` : ''}${d.complication ? `<div><span class="mini">Complication</span>${rich(d.complication)}</div>` : ''}${d.pouvoirs ? `<div><span class="mini">Pouvoirs utiles</span>${rich(d.pouvoirs)}</div>` : ''}</div>`).join('')}</div></div>`;
+  return '';
+}
+
+/* ---------- fiche PJ (lecture de la fiche du joueur) ---------- */
+function codexEntityBox(kind, nom) {
+  if (!nom) return '';
+  const idx = kind === 'div' ? CXI.div : kind === 'tit' ? CXI.tit : CXI.dra;
+  const it = idx.get(norm(nom));
+  if (!it) return CX.divinites.length ? '<div class="hint">(absent du Codex)</div>' : '';
+  const pan = it.pantheon ? CXI.pan.get(norm(it.pantheon)) : null;
+  return `<div class="box codexbox"><div class="mini">Codex</div>${it.titre ? `<div><i>${esc(it.titre)}</i></div>` : ''}
+    ${it.vocations && it.vocations.length ? `<div><span class="mini">Vocations</span>${it.vocations.map(v => `<span class="chip">${esc(v)}</span>`).join('')}</div>` : ''}
+    ${it.spheres && it.spheres.length ? `<div><span class="mini">Sphères</span>${it.spheres.map(v => `<span class="chip sph">${esc(v)}</span>`).join('')}</div>` : ''}
+    ${it.magies && it.magies.length ? `<div><span class="mini">Magies</span>${it.magies.map(v => `<span class="chip">${esc(v)}</span>`).join('')}</div>` : ''}
+    ${pan ? `<div class="hint" style="margin-top:6px">Panthéon ${esc(pan.nom)}${pan.region ? ' (' + esc(pan.region) + ')' : ''} · Sphère ${esc(pan.sphere)} · Vertus ${esc(pan.vertus.join(' / '))} · Compétences ${esc(pan.competences.join(', '))}</div>` : ''}</div>`;
+}
+function santeHtml(d) {
+  const formes = Array.isArray(d.formes) ? d.formes : [];
+  let h = '';
+  formes.forEach(f => {
+    if (!f) return;
+    const def = f.segmentDefinition || {};
+    const segs = Array.isArray(f.segments) ? f.segments : [];
+    let fh = '';
+    segs.forEach((s, si) => {
+      let row = '';
+      SEG_TYPES.forEach(t => {
+        const total = num(def[t] && def[t].count) + num(def[t] && def[t].casesBonus);
+        if (!total) return;
+        const marks = (s && s.marks && Array.isArray(s.marks[t])) ? s.marks[t] : [];
+        let boxes = '';
+        for (let i = 0; i < total; i++) { const m = marks[i]; const on = m === true || (m && m.checked); boxes += `<span class="hb ${t === 'Sain' ? 'armor' : ''} ${on ? 'on' : ''}"></span>`; }
+        row += `<span><span class="st">${esc(SEG_LABELS[t] || t)}</span> ${boxes}</span>`;
+      });
+      if (row) fh += `<div class="seg">${segs.length > 1 ? `<b style="font-size:12.5px">${esc((s && s.nom) || 'Segment ' + (si + 1))}</b>` : ''}${row}</div>`;
+    });
+    if (fh) h += `<div class="box"><div class="mini">${esc(f.nom || 'Forme')}</div>${fh}</div>`;
+  });
+  return h;
+}
+function viewPJ(e) {
+  const d = e.d, T = TYPES.pj;
+  const link = `fiche.html?table=${encodeURIComponent(table.code)}&char=${encodeURIComponent(e.id)}`;
+  let h = `<div class="back-row"><a class="btn small" data-nav="pj">← ${esc(T.plural)}</a></div>`;
+  h += `<div class="detail-head"><div><div class="dh-kicker"><span class="dot"></span>${esc(T.one)}${e.visible ? '' : ' · ta fiche (masquée aux autres)'}</div><h2 class="dh-title">${esc(e.nom)}</h2>${e.joueur ? `<div class="dh-sub">Joué par ${esc(e.joueur)}${e.ownerName && e.ownerName !== e.joueur ? ' (' + esc(e.ownerName) + ')' : ''}</div>` : ''}<div class="dh-badges">${T.badges(e).map(badgeHtml).join('')}</div></div>`;
+  h += `<div class="actions"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">↗ Ouvrir la fiche</a><button class="btn" data-act="edit">✎ Notes MJ</button></div></div>`;
+  const F = (l, v, wide) => v === '' || v == null ? '' : `<div class="field ${wide ? 'wide' : ''}"><div class="flabel">${esc(l)}</div><div class="${wide ? 'txt' : 'fval'}">${esc(v)}</div></div>`;
+  // Identité
+  const p = palier(d.legendTotal);
+  let inner = F('Rang', RANGS[d.rangTier] || '') + F('Légende', d.legendTotal || d.legendSpent ? `${num(d.legendTotal)} (dépensée ${num(d.legendSpent)})` : '') +
+    (p && (d.legendTotal || d.rangTier) ? F('Palier', `Palier ${p.p} · ${p.nom} · seuil ${p.seuil}`) : '') + F('Approche favorite', APPROCHES[d.approche] || '') +
+    F('Défense', num(d.defense) || '') + F('Initiative', num(d.initiative) || '') + F('Mouvement', num(d.mouvement) || '') +
+    F('Momentum (fiche)', num(d.momentum) || '') + F('Dés divins', num(d.desDivins) || '') + F('Origine', d.origine || '', true);
+  if (inner) h += `<section class="sec"><h3>Identité</h3><div class="fields">${inner}</div></section>`;
+  // Ascendance
+  let asc = '';
+  if (d.diviniteNom || d.divinitePantheon) asc += `<div class="field wide"><div class="flabel">Parent divin</div><div class="fval">${esc([d.diviniteNom, d.divinitePantheon].filter(Boolean).join(' · '))}</div>${codexEntityBox('div', d.diviniteNom)}</div>`;
+  if (d.titanNom || d.titanPantheon) asc += `<div class="field wide"><div class="flabel">Titan</div><div class="fval">${esc([d.titanNom, d.titanPantheon].filter(Boolean).join(' · '))}</div>${codexEntityBox('tit', d.titanNom)}</div>`;
+  if (d.seigneurMythos) asc += F('Seigneur du Mythos', d.seigneurMythos);
+  if (d.ancetreDraconique || d.envolee) asc += `<div class="field wide"><div class="flabel">Héritage draconique</div><div class="fval">${esc([d.ancetreDraconique, d.envolee].filter(Boolean).join(' · '))}</div>${codexEntityBox('dra', d.ancetreDraconique)}</div>`;
+  if (asc) h += `<section class="sec"><h3>Ascendance</h3><div class="fields">${asc}</div></section>`;
+  // Attributs & compétences
+  const attr = d.attr || {}, comp = d.comp || {};
+  const hasAttr = ATTRS.some(([k]) => dotVal(attr[k]));
+  const comps = COMPS.map(([k, l]) => ({ l, v: dotVal(comp[k] && comp[k].v), spec: comp[k] && comp[k].spec })).filter(c => c.v || c.spec);
+  if (hasAttr || comps.length) {
+    h += `<section class="sec"><h3>Attributs & Compétences</h3>${hasAttr ? `<div class="attr-grid">${ATTRS.map(([k, l]) => `<div class="a"><span>${esc(l)}</span>${dots(dotVal(attr[k]), 5)}</div>`).join('')}</div>` : ''}
+      ${comps.length ? `<div class="comp-list" style="margin-top:12px">${comps.map(c => `<div><span>${esc(c.l)}${c.spec ? ` <span class="spec">(${esc(c.spec)})</span>` : ''}</span>${dots(c.v, 5)}</div>`).join('')}</div>` : ''}</section>`;
+  }
+  // Pouvoirs
+  const vocs = (Array.isArray(d.vocations) ? d.vocations : []).filter(v => v && v.name);
+  const sphs = (Array.isArray(d.spheres) ? d.spheres : []).filter(s => s && s.name);
+  const titres = (Array.isArray(d.titres) ? d.titres : []).map((t, i) => ({ t, i })).filter(x => String(x.t || '').trim());
+  if (vocs.length || sphs.length || titres.length) {
+    h += `<section class="sec"><h3>Pouvoirs</h3>`;
+    if (vocs.length) h += vocs.map(v => { const tal = (v.talents || []).filter(Boolean); return `<div class="voc"><b>${esc(v.name)}</b>${dots(num(v.level), 5)}${tal.length ? `<div>${tal.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}</div>`; }).join('');
+    if (sphs.length) {
+      const dons = d.sphereDons && typeof d.sphereDons === 'object' ? d.sphereDons : {};
+      h += `<div style="margin-top:8px"><span class="mini">Sphères</span>${sphs.map(s => { const n = (Array.isArray(dons[s.name]) ? dons[s.name] : []).filter(x => x && x.nom).length; return `<span class="chip sph" title="${esc((Array.isArray(dons[s.name]) ? dons[s.name] : []).map(x => x && x.nom).filter(Boolean).join(', '))}">${esc(s.name)}${n ? ' · ' + n + ' Don' + (n > 1 ? 's' : '') : ''}</span>`; }).join('')}</div>`;
+    }
+    if (titres.length) h += `<div style="margin-top:8px"><span class="mini">Titres</span>${titres.map(x => `<span class="chip">${esc(x.t)}</span>`).join('')}</div>`;
+    h += `</section>`;
+  }
+  // Privilèges
+  const privs = [];
+  PRIV_FICHE.forEach(([k, l]) => (Array.isArray(d[k]) ? d[k] : []).forEach(x => { if (x && (x.nom || num(x.niveau))) privs.push({ l, nom: x.nom || l, niveau: num(x.niveau), x }); }));
+  if (privs.length) h += `<section class="sec"><h3>Privilèges</h3><div class="cards2 t-pj">${privs.map(pv => `<div class="c2"><div class="c2-head"><span class="badge gold">${esc(pv.l)}</span><b>${esc(pv.nom)}</b>${pv.niveau ? dots(pv.niveau, 5) : ''}</div>${pv.x.spheres && pv.x.spheres.length ? `<div><span class="mini">Sphères</span>${esc((Array.isArray(pv.x.spheres) ? pv.x.spheres : [pv.x.spheres]).map(s => typeof s === 'string' ? s : (s && (s.name || s.nom)) || '').filter(Boolean).join(', '))}</div>` : ''}${pv.x.lieu ? `<div><span class="mini">Lieu</span>${esc(pv.x.lieu)}</div>` : ''}</div>`).join('')}</div></section>`;
+  // Actes
+  const actes = pjActes(e);
+  const passes = (Array.isArray(d.actesPasses) ? d.actesPasses : []).filter(a => a && a.nom);
+  if (actes.length || passes.length) h += `<section class="sec"><h3>Actes</h3><ul class="objs">${actes.map(a => `<li class="${a.fait ? 'done' : ''}"><span>${a.fait ? '✓ ' : '◇ '}<span class="badge ${a.type === 'Long terme' ? 'gold' : ''}">${esc(a.type)}</span> <span class="otxt">${esc(a.texte)}</span></span></li>`).join('')}</ul>${passes.length ? `<div class="hint" style="margin-top:6px">Actes passés : ${esc(passes.map(a => a.nom + (a.statut ? ' (' + a.statut + ')' : '')).join(' · '))}</div>` : ''}</section>`;
+  // Liens du Destin
+  const dest = pjDestins(e);
+  if (dest.length) h += `<section class="sec"><h3>Liens du Destin (fiche)</h3><table class="tbl">${dest.map(x => { const hit = NAMEIDX.get(norm(x.nom)); return `<tr><td>${hit ? `<a class="ref t-${hit.t}" data-nav="${hit.t}/${esc(hit.id)}">${esc(x.nom)}</a>` : esc(x.nom)}</td><td>${x.role ? `<span class="badge gold">${esc(x.role)}</span>` : ''}</td><td>${x.force ? 'Force <b>' + x.force + '</b>' : ''}</td><td class="hint">${esc(x.src)}</td></tr>`; }).join('')}</table></section>`;
+  // État
+  const sante = santeHtml(d);
+  const conds = (Array.isArray(d.conditions) ? d.conditions : []).filter(c => c && c.name);
+  if (sante || conds.length) h += `<section class="sec"><h3>Santé & Conditions</h3>${sante}${conds.length ? `<div style="margin-top:8px">${conds.map(c => `<span class="chip ${c.check ? 'off' : ''}" title="${esc([c.effet, c.resolution ? 'Résolution : ' + c.resolution : ''].filter(Boolean).join('\n'))}">${esc(c.name)}</span>`).join('')}</div>` : ''}</section>`;
+  // Expérience
+  const xr = xpRegistre(e.id);
+  h += `<section class="sec"><h3>Expérience</h3><div class="xpbox"><div><div class="flabel">Sur la fiche</div><div class="big">${num(d.xpTotale)}</div><div class="hint">dépensée ${num(d.xpDepensee)} · reste ${num(d.xpTotale) - num(d.xpDepensee)}</div></div><div><div class="flabel">Attribuée en séance (registre)</div><div class="big">${xr}</div><div class="hint">${state.seances.length} séance(s) notée(s)</div></div></div></section>`;
+  if (String(d.notes || '').trim()) h += `<section class="sec"><details><summary class="mini" style="cursor:pointer">Notes du joueur (sur sa fiche)</summary><div class="txt" style="margin-top:6px">${esc(d.notes)}</div></details></section>`;
+  // Notes du MJ
+  let mj = '';
+  if (e.notes) mj += `<div class="field wide"><div class="flabel">Notes</div><div class="txt">${rich(e.notes)}</div></div>`;
+  if (e.secrets) mj += `<div class="field wide mj"><div class="flabel">Ce que les PJ ignorent</div><div class="txt">${rich(e.secrets)}</div></div>`;
+  if (e.pistes) mj += `<div class="field wide mj"><div class="flabel">Pistes & idées</div><div class="txt">${rich(e.pistes)}</div></div>`;
+  h += `<section class="sec sec-mj"><h3>Notes du MJ</h3>${mj ? `<div class="fields">${mj}</div>` : `<p class="hint">Rien pour l'instant. « ✎ Notes MJ » pour ajouter secrets, pistes et relations.</p>`}</section>`;
+  h += viewLinks(e, 'pj');
+  if (e.tags.length) h += `<section class="sec"><h3>Étiquettes</h3>${e.tags.map(x => `<span class="chip tag">${esc(x)}</span>`).join('')}</section>`;
+  if (e._row.updated_at) h += `<p class="hint">Fiche modifiée par son joueur le ${esc(new Date(e._row.updated_at).toLocaleString('fr-FR'))}.</p>`;
+  return h;
+}
+
+/* ---------- séance : XP et Journal ---------- */
+function viewXpSeance(s) {
+  const B = bareme(), g = s.xp.groupe;
+  const known = new Set(PJS.map(p => p.id));
+  const rows = PJS.map(p => { const so = s.xp.solo[p.id] || {}; return `<tr><td><a class="ref t-pj" data-nav="pj/${esc(p.id)}">${esc(p.nom)}</a></td><td class="num">${so.p ? '✓' : '—'}</td><td class="num">${so.ct ? '✓' : ''}</td><td class="num">${so.lt ? '✓' : ''}</td><td class="num">${num(so.autre) || ''}</td><td class="num"><b>${xpFor(s, p.id)}</b></td></tr>`; }).join('');
+  const gone = Object.keys(s.xp.solo).filter(id => !known.has(id) && s.xp.solo[id] && s.xp.solo[id].p).length;
+  const gl = [];
+  if (g.tousCT) gl.push(`Tous les Actes à court terme (+${B.tousCT})`);
+  if (num(g.moitie)) gl.push(`Moitié du Momentum dépensée ×${num(g.moitie)}`);
+  if (num(g.pleine)) gl.push(`Réserve de Momentum pleine ×${num(g.pleine)}`);
+  if (num(g.jalons)) gl.push(`Jalons d'histoire ×${num(g.jalons)}`);
+  if (g.histoire) gl.push(`Histoire de groupe complétée (+${B.histoire})`);
+  if (num(g.autre)) gl.push(`Autre ${num(g.autre) > 0 ? '+' : ''}${num(g.autre)}`);
+  return `<div class="xp-wrap"><table class="xp-table"><tr><th>PJ</th><th class="num">Présent</th><th class="num">Acte CT</th><th class="num">Acte LT</th><th class="num">Autre</th><th class="num">XP</th></tr>${rows || '<tr><td colspan="6" class="hint">Aucune fiche visible.</td></tr>'}</table></div>
+  <p class="hint"><b>XP de groupe : ${xpGroupe(s)}</b>${gl.length ? ' — ' + esc(gl.join(' · ')) : ''} · barème ${esc(B.label)}${gone ? ` · ${gone} PJ présent(s) dont la fiche n'est plus visible` : ''}</p>`;
+}
+function viewJournal(s) {
+  const n = parseInt(s.numero, 10);
+  if (!n) return '';
+  const arts = journal.filter(a => a.session_number === n);
+  const url = `journal.html?table=${encodeURIComponent(table.code)}`;
+  return `<section class="sec"><h3>Journal de bord · séance ${n}</h3>${arts.length ? arts.map(a => `<div class="box"><b>${esc(a.title || 'Sans titre')}</b> <span class="hint">· ${esc(a.signed_as || members[a.author_id] || '')}</span><div class="hint" style="margin:4px 0 0">${esc(String(a.body || '').replace(/[*_]/g, '').slice(0, 260))}${String(a.body || '').length > 260 ? '…' : ''}</div></div>`).join('') : '<p class="hint">Aucun article du Journal pour cette séance.</p>'}<p><a class="btn small" href="${esc(url)}" target="_blank" rel="noopener">📓 Ouvrir le Journal</a></p></section>`;
+}
+
+/* ---------- antagonistes ---------- */
+function catItemHtml(kind, name) {
+  const it = kind === 'qualites' ? cxQ(name) : cxE(name);
+  if (!it) return `<details class="cat"><summary>${esc(name)} <span class="badge">${CX[kind].length ? 'hors catalogue' : 'Codex non chargé'}</span></summary></details>`;
+  const meta = kind === 'eclats' ? [['Coût', it.cout], ['Durée', it.duree], ['Cible', it.cible], ['Distance', it.distance], ['Action', it.action], ['Recharge', it.recharge]].filter(x => x[1] && x[1] !== '—').map(x => `<b>${x[0]}</b> ${esc(x[1])}`).join(' · ') : (it.prerequis && it.prerequis !== '—' ? `<b>Prérequis</b> ${esc(it.prerequis)}` : '');
+  const shown = name !== it.nom ? name : it.nom;
+  return `<details class="cat"><summary>${esc(shown)}<span class="badge">${esc(it.category)}</span></summary><div class="cmeta">${meta ? meta + ' · ' : ''}${esc(it.ref)}</div><div class="cdesc">${esc(it.description)}</div></details>`;
+}
+function statBlockHtml(e, interactive) {
+  const stat = (l, v, u) => v !== '' && v != null ? `<div class="stat"><div class="sl">${esc(l)}</div><div class="sv">${esc(v)}</div>${u ? `<div class="su">${esc(u)}</div>` : ''}</div>` : '';
+  let h = `<div class="statblock">`;
+  const nb = Math.max(1, Math.min(40, parseInt(e.antNombre, 10) || 1));
+  if (e.antArch || e.antLeg || e.antDrive || nb > 1) h += `<div style="margin-bottom:8px">${e.antArch ? `<span class="badge gold">${esc(e.antArch)}</span> ` : ''}${nb > 1 ? `<span class="badge">×${nb}</span> ` : ''}${e.antLeg ? `<span class="badge">${esc(e.antLeg)}</span> ` : ''}${e.antDrive ? `<i>« ${esc(e.antDrive)} »</i>` : ''}</div>`;
+  h += `<div class="stats">${stat('Réserve primaire', e.antPrim, e.antPrimUse)}${stat('Réserve secondaire', e.antSec, e.antSecUse)}${stat('Désespoir', e.antDes)}${stat('Défense', e.antDef)}${stat('Initiative', e.antInit)}${!interactive ? stat('Santé', e.antSante) : ''}</div>`;
+  const n = Math.max(0, Math.min(40, parseInt(e.antSante, 10) || 0));
+  if (n && interactive) {
+    const degs = e.antDegs || [];
+    for (let k = 0; k < nb; k++) {
+      const dg = degs[k] || 0;
+      let boxes = ''; for (let i = 0; i < n; i++) boxes += `<button class="hbox ${i < dg ? 'on' : ''}" data-act="hp" data-k="${k}" data-i="${i}" title="Case ${i + 1}"></button>`;
+      h += `<div class="htrack"><span class="who">${nb > 1 ? 'N° ' + (k + 1) + ' · ' : ''}Santé ${Math.max(0, n - dg)}/${n}${dg >= n ? ' · <b style="color:var(--secret)">Hors combat</b>' : ''}</span>${boxes}</div>`;
+    }
+    if (degs.some(x => x)) h += `<button class="btn small" data-act="hp-reset">Tout soigner</button>`;
+  }
+  if (e.antQual && e.antQual.length) h += `<div class="mini" style="margin-top:8px">Qualités</div>${e.antQual.map(q => catItemHtml('qualites', q)).join('')}`;
+  if (e.antEcl && e.antEcl.length) h += `<div class="mini" style="margin-top:8px">Éclats</div>${e.antEcl.map(q => catItemHtml('eclats', q)).join('')}`;
+  if (e.antNotes) h += `<div class="txt" style="margin-top:8px">${rich(e.antNotes)}</div>`;
+  return h + `</div>`;
+}
+function viewAntag(e, interactive) { return hasAntag(e) ? statBlockHtml(e, interactive) : ''; }
+function antagText(e) {
+  const L = [];
+  L.push((e.nom || e.antArch || 'Antagoniste') + (e.antArch ? ' — ' + e.antArch : '') + (num(e.antNombre) > 1 ? ' ×' + num(e.antNombre) : ''));
+  if (e.antDrive) L.push('Motivation : ' + e.antDrive);
+  if (e.antPrim !== '') L.push(`Réserve primaire (${e.antPrim})${e.antPrimUse ? ' : ' + e.antPrimUse : ''}`);
+  if (e.antSec !== '') L.push(`Réserve secondaire (${e.antSec})${e.antSecUse ? ' : ' + e.antSecUse : ''}`);
+  if (e.antDes !== '') L.push('Réserve de désespoir : ' + e.antDes);
+  L.push(['Santé : ' + e.antSante, 'Défense : ' + e.antDef, 'Initiative : ' + e.antInit].join(' · '));
+  if (e.antQual && e.antQual.length) L.push('Qualités : ' + e.antQual.join(', '));
+  if (e.antEcl && e.antEcl.length) L.push('Éclats : ' + e.antEcl.join(', '));
+  if (e.antNotes) L.push(e.antNotes);
+  return L.join('\n');
+}
+function viewCodexRef(e) {
+  if (!e.codexRef) return '';
+  const [kind, nom] = String(e.codexRef).split(':');
+  const k = kind === 'titan' ? 'tit' : kind === 'dragon' ? 'dra' : 'div';
+  return `<section class="sec"><h3>Codex · ${esc(nom || '')}</h3>${codexEntityBox(k, nom) || '<p class="hint">Codex non chargé.</p>'}</section>`;
+}
+function linkItem(f, l) {
+  return `<div class="lnk-item ${l.secret ? 'secret-link' : ''}"><a class="lk t-${f.type}" data-nav="${f.type}/${esc(f.e.id)}">${esc(TYPES[f.type].title(f.e))}</a>${l.note ? `<span class="lnote">${esc(l.note)}</span>` : (l.secret ? '<span class="lnote"></span>' : '')}</div>`;
+}
+function groupHtml(groups) {
+  let h = '';
+  for (const t of TKEYS) { if (!groups[t].length) continue; h += `<div><div class="lgroup-title">${esc(TYPES[t].plural)}</div><div class="lnk-list">${groups[t].map(x => linkItem(x.f, x.l)).join('')}</div></div>`; }
+  return h;
+}
+function viewLinks(e, t) {
+  const mk = () => ({ pj: [], pnj: [], lieux: [], quetes: [], seances: [] });
+  const out = mk(), back = mk();
+  for (const l of e.liens) { const f = find(l.id); if (f) out[f.type].push({ f, l }); }
+  for (const tt of TKEYS) for (const o of list(tt)) { if (o.id === e.id) continue; const l = (o.liens || []).find(x => x.id === e.id); if (l) back[tt].push({ f: { type: tt, e: o }, l }); }
+  let h = '';
+  if (t !== 'pj') {
+    const name = norm(TYPES[t].title(e));
+    const fb = []; PJS.forEach(p => pjDestins(p).forEach(d => { if (norm(d.nom) === name) fb.push({ p, d }); }));
+    if (fb.length) h += `<section class="sec"><h3>Liés par le Destin (fiches des joueurs)</h3><div class="lnk-list">${fb.map(({ p, d }) => `<div class="lnk-item"><a class="lk t-pj" data-nav="pj/${esc(p.id)}">${esc(p.nom)}</a>${d.role ? `<span class="badge gold">${esc(d.role)}</span>` : ''}${d.force ? `<span class="lnote">Force ${d.force}</span>` : ''}</div>`).join('')}</div></section>`;
+  }
+  const a = groupHtml(out), b = groupHtml(back);
+  if (a) h += `<section class="sec"><h3>Relations</h3><div class="links-block">${a}</div></section>`;
+  if (b) h += `<section class="sec"><h3>Mentionné par</h3><div class="links-block">${b}</div></section>`;
+  return h;
+}
+
+/* ---------- formulaire ---------- */
+function codexOptions() {
+  return [].concat(CX.divinites.map(x => 'Divinité : ' + x.nom), CX.titans.map(x => 'Titan : ' + x.nom), CX.dragons.map(x => 'Dragon : ' + x.nom));
+}
+function formField(f, d) {
+  const v = d[f.k];
+  if (f.list) return `<div class="fld wide">${listEditor(f.k, d)}</div>`;
+  if (f.catalog) return `<div class="fld wide"><span>${esc(f.l)} <span class="hint">(catalogue Data Scion, ${CX[f.catalog].length} entrées)</span></span>${catEditor(f.k, f.catalog, d)}</div>`;
+  if (f.xp) return `<div class="fld wide">${xpEditor(d)}</div>`;
+  if (f.codex) {
+    const cur = v ? (v.startsWith('titan:') ? 'Titan : ' : v.startsWith('dragon:') ? 'Dragon : ' : 'Divinité : ') + v.split(':').slice(1).join(':') : '';
+    return `<label class="fld wide"><span>${esc(f.l)} — Divinité, Titan ou Dragon de Data Scion</span><span class="row"><input data-codex-ref list="dl-codex" value="${esc(cur)}" placeholder="Tape un nom (ex. Odin, Typhon…)"><button type="button" class="btn small" data-act="codex-fill">Remplir depuis le Codex</button></span></label>`;
+  }
+  if (f.arch) {
+    return `<label class="fld"><span>${esc(f.l)}</span><span class="row"><input data-f="${f.k}" value="${esc(v)}" list="dl-arch" placeholder="ex. Rival"><button type="button" class="btn small" data-act="arch-apply" title="Remplir réserves, Santé, Défense, Initiative">Appliquer</button></span></label>`;
+  }
+  let input;
+  if (f.a) input = `<textarea data-f="${f.k}" rows="${f.rows || 4}" placeholder="${esc(f.ph || '')}">${esc(v)}</textarea>`;
+  else if (f.s) input = `<select data-f="${f.k}">${f.s.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}${v && !f.s.includes(v) ? `<option selected>${esc(v)}</option>` : ''}</select>`;
+  else if (f.date) input = `<input type="date" data-f="${f.k}" value="${esc(v)}">`;
+  else if (f.n) input = `<input type="number" data-f="${f.k}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ''} placeholder="${esc(f.ph || '')}">`;
+  else input = `<input data-f="${f.k}" value="${esc(v)}" placeholder="${esc(f.ph || '')}" ${f.dl ? `list="${f.dl}"` : ''}>`;
+  return `<label class="fld ${f.a ? 'wide' : ''}"><span>${esc(f.l)}</span>${input}</label>`;
+}
+function entityOptions(selfId, selected) {
+  return TKEYS.map(t => {
+    const arr = list(t).filter(e => e.id !== selfId).slice().sort(byTitle(t));
+    if (!arr.length) return '';
+    return `<optgroup label="${esc(TYPES[t].plural)}">${arr.map(e => `<option value="${esc(e.id)}" ${e.id === selected ? 'selected' : ''}>${esc(TYPES[t].title(e))}</option>`).join('')}</optgroup>`;
+  }).join('') + (selected && !find(selected) ? `<option value="${esc(selected)}" selected>(fiche introuvable)</option>` : '');
+}
+function liInput(key, i, c, item, selfId) {
+  const v = item[c.k]; const a = `data-li="${key}|${i}|${c.k}"`;
+  const ttl = c.title ? ` title="${esc(c.title)}"` : '';
+  if (c.kind === 'check') return `<label class="chk small"${ttl}><input type="checkbox" ${a} ${v ? 'checked' : ''}>${c.l ? esc(c.l) : ''}</label>`;
+  let el;
+  if (c.kind === 'select') el = `<select ${a}>${c.opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}${v && !c.opts.includes(v) ? `<option selected>${esc(v)}</option>` : ''}</select>`;
+  else if (c.kind === 'entity') el = `<select ${a}><option value="">— choisir une fiche —</option>${entityOptions(selfId, v)}</select>`;
+  else if (c.kind === 'area') el = `<textarea rows="2" ${a} placeholder="${esc(c.ph || '')}">${esc(v)}</textarea>`;
+  else el = `<input ${a} value="${esc(v)}" placeholder="${esc(c.ph || '')}">`;
+  if (c.l && LIST_DEFS[key].layout === 'card') return `<label class="fld ${c.wide ? 'wide' : ''}"><span>${esc(c.l)}</span>${el}</label>`;
+  return c.cls ? el.replace(/^<(\w+)/, `<$1 class="${c.cls}"`) : el;
+}
+function listEditor(key, d) {
+  const def = LIST_DEFS[key]; const arr = d[key] || [];
+  let h = '';
+  if (key === 'liens') h += `<p class="hint">Une relation apparaît ici et dans « Mentionné par » sur la fiche liée. Coche « inconnue des PJ » pour t'en souvenir.</p>`;
+  h += `<div class="li-rows">`;
+  arr.forEach((item, i) => {
+    const inner = def.cols.map(c => liInput(key, i, c, item, d.id)).join('');
+    if (def.layout === 'card') h += `<div class="li-card"><div class="grid">${inner}</div><button type="button" class="btn small danger" data-act="li-rm" data-key="${key}" data-i="${i}">Retirer</button></div>`;
+    else h += `<div class="li-row">${inner}<button type="button" class="btn small icon" data-act="li-rm" data-key="${key}" data-i="${i}" title="Retirer">✕</button></div>`;
+  });
+  h += `</div><div><button type="button" class="btn small" data-act="li-add" data-key="${key}">${esc(def.add)}</button></div>`;
+  return h;
+}
+function catEditor(key, kind, d) {
+  const arr = d[key] || [];
+  const idx = n => kind === 'qualites' ? cxQ(n) : cxE(n);
+  return `<div class="cat-edit"><div class="chips">${arr.map((n, i) => `<span class="chip">${esc(n)}${idx(n) || !CX[kind].length ? '' : ' <i>(hors catalogue)</i>'}<button type="button" data-act="cat-rm" data-key="${key}" data-i="${i}" title="Retirer">✕</button></span>`).join('') || '<span class="hint">Aucun.</span>'}</div>
+  <div class="row"><input data-cat-input="${key}" list="dl-${kind}" placeholder="Tape un nom ; précision entre parenthèses, ex. Vulnérabilité (argent)"><button type="button" class="btn small" data-act="cat-add" data-key="${key}">Ajouter</button></div></div>`;
+}
+function xpEditor(d) {
+  const B = bareme(), g = d.xp.groupe;
+  const rows = PJS.map(p => { const so = d.xp.solo[p.id] || {}; const a = k => `data-xp="solo|${esc(p.id)}|${k}"`;
+    return `<tr><td>${esc(p.nom)}</td><td class="num"><input type="checkbox" ${a('p')} ${so.p ? 'checked' : ''}></td><td class="num"><input type="checkbox" ${a('ct')} ${so.ct ? 'checked' : ''}></td><td class="num"><input type="checkbox" ${a('lt')} ${so.lt ? 'checked' : ''}></td><td class="num"><input type="number" ${a('autre')} value="${esc(so.autre || '')}"></td></tr>`; }).join('');
+  const ga = k => `data-xp="groupe||${k}"`;
+  return `<p class="hint">${esc(AIDES.xpSeance)}</p>
+  <div class="xp-wrap"><table class="xp-table"><tr><th>PJ</th><th class="num">Présent (+${B.presence})</th><th class="num">Acte court terme (+${B.ct})</th><th class="num">Acte long terme (+${B.lt})</th><th class="num">Autre</th></tr>${rows || '<tr><td colspan="5" class="hint">Aucune fiche visible sur la table.</td></tr>'}</table></div>
+  <div class="grid" style="margin-top:10px">
+    <label class="chk"><input type="checkbox" ${ga('tousCT')} ${g.tousCT ? 'checked' : ''}> Tous les Actes à court terme (+${B.tousCT})</label>
+    <label class="chk"><input type="checkbox" ${ga('histoire')} ${g.histoire ? 'checked' : ''}> Histoire de groupe complétée (+${B.histoire})</label>
+    <label class="fld"><span>Scènes où plus de la moitié du Momentum a été dépensée (+${B.moitie} chacune)</span><input type="number" min="0" ${ga('moitie')} value="${esc(g.moitie || '')}"></label>
+    <label class="fld"><span>Réserve de Momentum remplie (+${B.pleine} chaque fois)</span><input type="number" min="0" ${ga('pleine')} value="${esc(g.pleine || '')}"></label>
+    <label class="fld"><span>Jalons d'histoire atteints (+${B.jalon} chacun)</span><input type="number" min="0" ${ga('jalons')} value="${esc(g.jalons || '')}"></label>
+    <label class="fld"><span>Autre XP de groupe</span><input type="number" ${ga('autre')} value="${esc(g.autre || '')}"></label>
+  </div>`;
+}
+function renderForm(t, d) {
+  const T = TYPES[t];
+  let h = `<form class="edit" id="editForm" autocomplete="off" onsubmit="return false">`;
+  const title = t === 'pj' ? 'Notes MJ · ' + esc(d.nom) : ui.isNew ? esc(T.one) : esc(T.title(d));
+  h += `<div class="detail-head"><div><div class="dh-kicker"><span class="dot"></span>${ui.isNew ? 'Nouvelle fiche' : 'Modification'}</div><h2 class="dh-title">${title}</h2></div><div class="actions"><button type="button" class="btn primary" data-act="save">Enregistrer</button><button type="button" class="btn" data-act="cancel">Annuler</button></div></div>`;
+  if (t === 'pj') h += `<p class="hint">${esc(AIDES.pjNotes)}</p>`;
+  for (const s of T.sections) {
+    const help = s.help && AIDES[s.help] && s.help !== 'xpSeance' ? `<p class="hint">${esc(AIDES[s.help])}</p>` : '';
+    h += `<fieldset class="${s.mj ? 'fs-mj' : ''}"><legend>${esc(s.t)}</legend>${help}<div class="grid">${s.f.map(f => formField(f, d)).join('')}</div>${s.custom === 'coords' ? '<p class="hint">Plus simple : onglet Lieux → 🗺 Carte, puis « Placer » et clic sur la carte.</p>' : ''}</fieldset>`;
+  }
+  h += `<fieldset><legend>Relations</legend>${listEditor('liens', d)}</fieldset>`;
+  h += `<fieldset><legend>Organisation</legend><div class="grid"><label class="fld wide"><span>Étiquettes (séparées par des virgules)</span><input data-f="tags" data-kind="tags" value="${esc((d.tags || []).join(', '))}"></label>${t !== 'pj' ? `<label class="chk wide"><input type="checkbox" data-f="cache" ${d.cache ? 'checked' : ''}> Les PJ ne connaissent pas encore cette fiche</label>` : ''}</div></fieldset>`;
+  h += `<p class="hint">Astuce : écris <b>[[Nom d'une fiche]]</b> dans n'importe quel texte pour créer un lien cliquable. Ctrl+S pour enregistrer.</p>`;
+  h += `<div class="form-foot"><button type="button" class="btn" data-act="cancel">Annuler</button><button type="button" class="btn primary" data-act="save">Enregistrer</button></div></form>`;
+  return h;
+}
+function collectForm() {
+  const f = $('#editForm'); if (!f || !ui.draft) return;
+  const d = ui.draft;
+  f.querySelectorAll('[data-f]').forEach(el => {
+    const k = el.dataset.f;
+    if (el.type === 'checkbox') d[k] = el.checked;
+    else if (el.dataset.kind === 'tags') d[k] = splitTags(el.value);
+    else d[k] = el.value;
+  });
+  f.querySelectorAll('[data-li]').forEach(el => {
+    const [key, i, k] = el.dataset.li.split('|'); const item = (d[key] || [])[+i]; if (!item) return;
+    item[k] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  f.querySelectorAll('[data-xp]').forEach(el => {
+    const [scope, pid, k] = el.dataset.xp.split('|');
+    const val = el.type === 'checkbox' ? el.checked : el.value;
+    if (scope === 'solo') { d.xp.solo[pid] = d.xp.solo[pid] || {}; d.xp.solo[pid][k] = val; }
+    else d.xp.groupe[k] = val;
+  });
+  const cr = f.querySelector('[data-codex-ref]');
+  if (cr) d.codexRef = parseCodexRef(cr.value) || (cr.value.trim() ? d.codexRef : '');
+}
+function rerenderDetail(focusSel) {
+  const y = window.scrollY;
+  const det = $('#detail'); if (!det) { render(); return; }
+  safeSet(det, ui.tab === 'lieux' && mapMode() ? renderMapPane() : renderDetail(ui.tab));
+  window.scrollTo(0, y);
+  if (focusSel) { const els = document.querySelectorAll(focusSel); const el = els[els.length - 1]; if (el) el.focus({ preventScroll: false }); }
+}
+function startEdit(isNew, t, preset) {
+  t = t || ui.tab;
+  if (isNew) {
+    ui.draft = blank(t); ui.isNew = true;
+    if (preset) Object.assign(ui.draft, preset);
+    if (t === 'seances') {
+      ui.draft.numero = String(state.seances.reduce((m, s) => Math.max(m, num(s.numero)), 0) + 1);
+      ui.draft.date = todayIso();
+      PJS.forEach(p => { ui.draft.xp.solo[p.id] = { p: true }; });
+      ui.draft.xp.groupe = { tousCT: false, moitie: 0, pleine: 0, jalons: 0, histoire: false, autre: 0 };
+    }
+  } else if (t === 'pj') {
+    const e = PJS.find(x => x.id === ui.sel.pj); if (!e) return;
+    ui.draft = { id: e.id, nom: e.nom, tags: e.tags.slice(), liens: clone(e.liens), notes: e.notes, secrets: e.secrets, pistes: e.pistes }; ui.isNew = false;
+  } else { const e = state[t].find(x => x.id === ui.sel[t]); if (!e) return; ui.draft = clone(e); ui.isNew = false; }
+  ui.editing = true;
+  if (ui.tab !== t) { ui.tab = t; history.replaceState(null, '', '#' + t); ui.lastHash = '#' + t; }
+  render();
+  const first = $('#editForm input[data-f], #editForm textarea[data-f]'); if (first && !preset) first.focus();
+}
+function commit() {
+  collectForm();
+  const t = ui.tab, d = ui.draft, T = TYPES[t];
+  if (T.need && !T.need(d)) { toast(T.needMsg); return; }
+  const seen = new Set();
+  d.liens = (d.liens || []).filter(l => { if (!l.id || l.id === d.id || seen.has(l.id)) return false; seen.add(l.id); return true; });
+  if (t === 'pj') {
+    state.pjNotes[d.id] = normNote(d);
+    ui.editing = false; ui.draft = null; ui.isNew = false;
+    save(); toast('Notes enregistrées'); go('#pj/' + d.id); return;
+  }
+  if (d.objectifs) d.objectifs = d.objectifs.filter(o => String(o.texte).trim());
+  if (d.defis) d.defis = d.defis.filter(x => Object.entries(x).some(([kk, v]) => kk !== 'type' && String(v || '').trim()));
+  if (t === 'lieux' && !hasCoords(d)) { d.lat = ''; d.lng = ''; }
+  const clean = normalize(t, d);
+  const arr = state[t]; const i = arr.findIndex(x => x.id === clean.id);
+  if (i >= 0) arr[i] = clean; else arr.push(clean);
+  ui.editing = false; ui.draft = null; ui.isNew = false;
+  save(); toast('Fiche enregistrée');
+  if (t === 'lieux' && prefs.lieuxView === 'carte') ui.mapFocus = clean.id;
+  go('#' + t + '/' + clean.id);
+}
+function cancelEdit() { ui.editing = false; ui.draft = null; ui.isNew = false; render(); }
+function cancelEditSilently() { ui.editing = false; ui.draft = null; ui.isNew = false; }
+function removeCurrent() {
+  const t = ui.tab, id = ui.sel[t]; if (t === 'pj') return;
+  const e = state[t].find(x => x.id === id); if (!e) return;
+  let n = 0; for (const tt of TKEYS) for (const o of list(tt)) if (o.id !== id && (o.liens || []).some(l => l.id === id)) n++;
+  if (!confirm(`Supprimer « ${TYPES[t].title(e)} » ?` + (n ? `\n${n} autre(s) fiche(s) pointent vers elle : ces relations seront retirées.` : '') + '\nCette action est définitive.')) return;
+  state[t] = state[t].filter(x => x.id !== id);
+  ['pnj', 'lieux', 'quetes', 'seances'].forEach(tt => state[tt].forEach(o => { o.liens = o.liens.filter(l => l.id !== id); }));
+  Object.values(state.pjNotes).forEach(n2 => { n2.liens = (n2.liens || []).filter(l => l.id !== id); });
+  delete ui.gpos[id];
+  save(); toast('Fiche supprimée'); go('#' + t);
+}
+function current() { return ui.tab === 'pj' ? null : state[ui.tab] && state[ui.tab].find(x => x.id === ui.sel[ui.tab]); }
+
+/* ---------- Codex → PNJ ---------- */
+function parseCodexRef(txt) {
+  const s = String(txt || '').trim(); if (!s) return '';
+  const m = /^(divinit[ée]|titan|dragon)\s*:\s*(.+)$/i.exec(s);
+  let kind = m ? norm(m[1]).replace('divinite', 'divinite') : '', nom = m ? m[2].trim() : s;
+  const tryK = [];
+  if (kind.startsWith('divin')) tryK.push('div'); else if (kind === 'titan') tryK.push('tit'); else if (kind === 'dragon') tryK.push('dra'); else tryK.push('div', 'tit', 'dra');
+  for (const k of tryK) {
+    const it = (k === 'div' ? CXI.div : k === 'tit' ? CXI.tit : CXI.dra).get(norm(nom));
+    if (it) return (k === 'div' ? 'divinite' : k === 'tit' ? 'titan' : 'dragon') + ':' + it.nom;
+  }
+  return '';
+}
+function codexFillDraft(ref) {
+  const d = ui.draft; if (!d) return false;
+  const [kind, nom] = ref.split(':');
+  const it = (kind === 'titan' ? CXI.tit : kind === 'dragon' ? CXI.dra : CXI.div).get(norm(nom));
+  if (!it) return false;
+  d.codexRef = ref;
+  if (!String(d.nom).trim()) d.nom = it.nom;
+  if (!String(d.role).trim()) d.role = it.titre || '';
+  if (!d.type || d.type === 'À préciser') d.type = kind === 'titan' ? 'Titan' : kind === 'dragon' ? 'Dragon' : 'Divinité';
+  if (!String(d.pantheon).trim()) d.pantheon = it.pantheon || (it.envolee ? 'Envolée ' + it.envolee : '');
+  const lines = [];
+  if (it.vocations && it.vocations.length) lines.push('Vocations : ' + it.vocations.join(', ') + '.');
+  if (it.spheres && it.spheres.length) lines.push('Sphères : ' + it.spheres.join(', ') + '.');
+  if (it.magies && it.magies.length) lines.push('Magies : ' + it.magies.join(', ') + '.');
+  if (it.ref) lines.push('(' + it.ref + ')');
+  const block = lines.join('\n');
+  if (block && !String(d.pouvoirs).includes(block)) d.pouvoirs = (String(d.pouvoirs).trim() ? String(d.pouvoirs).trim() + '\n\n' : '') + block;
+  if (kind === 'titan' && !d.tags.includes('Titan')) d.tags.push('Titan');
+  return true;
+}
+function applyArchToDraft() {
+  const d = ui.draft; const a = archByName(d.antArch);
+  if (!a) { toast('Archétype inconnu : choisis-en un dans la liste.'); return; }
+  const filled = ['antPrim', 'antSec', 'antDes', 'antSante', 'antDef', 'antInit'].some(k => String(d[k]).trim());
+  if (filled && !confirm(`Remplacer réserves, Santé, Défense et Initiative par celles de l'archétype ${a.nom} ?`)) return;
+  d.antArch = a.nom; d.antPrim = String(a.prim); d.antSec = String(a.sec); d.antDes = String(a.des); d.antSante = String(a.sante); d.antDef = String(a.def); d.antInit = String(a.init);
+  archAutoQualities(a).filter(x => !x.optional).forEach(x => { if (!d.antQual.some(q => norm(baseName(q)) === norm(x.nom))) d.antQual.push(x.nom); });
+  if (a.extras && !String(d.antNotes).includes(a.extras)) d.antNotes = (String(d.antNotes).trim() ? String(d.antNotes).trim() + '\n' : '') + a.nom + ' (' + a.ref + ') : ' + a.extras;
+  rerenderDetail(); toast('Archétype ' + a.nom + ' appliqué');
+}
+
+/* ---------- réserves ---------- */
+function poolsHtml(compact) {
+  const p = state.pools, max = momentumMax(), last = lastSeance();
+  const btns = k => `<div class="pbtns"><button class="btn small icon" data-act="pool" data-p="${k}" data-d="-1" title="−1">−</button><button class="btn small icon" data-act="pool" data-p="${k}" data-d="1" title="+1">+</button><button class="btn small" data-act="pool" data-p="${k}" data-d="0" title="Remettre à zéro">0</button></div>`;
+  let h = `<div class="pools">`;
+  h += `<div class="pool"><div class="plabel">Momentum · réserve commune</div><div class="prow"><span class="pv">${p.momentum}<span class="pmax">/${max}</span></span>${btns('momentum')}</div>${dots(p.momentum, max)}`;
+  if (p.momentum >= max) h += `<div class="pfull">Réserve pleine : 1 XP de groupe. ${last ? `<button class="btn small" data-act="xp-pleine">Noter dans « ${esc(TYPES.seances.title(last))} »</button>` : 'Crée une séance pour le noter.'}</div>`;
+  if (!compact) h += `<details><summary>Rappels Momentum</summary><ul><li>Échec : +1 · échec avec Spécialité : +1 de plus · échec critique (aucun succès et au moins un 1) : +2 de plus.</li><li>1 Momentum = 1 dé ajouté à n'importe quelle réserve (accord de la table).</li><li>3 Momentum = 1 intervalle de plus pour une action complexe.</li><li>Maximum = 2 × nombre de joueurs ; réserve pleine = 1 XP de groupe.</li><li>Invoquer une Vocation : 1 Légende + 2 Momentum pour +1 Échelle.</li></ul></details>`;
+  h += `</div><div class="pool"><div class="plabel">Tension · réserve du MJ</div><div class="prow"><span class="pv">${p.tension}</span>${btns('tension')}</div>`;
+  if (!compact) h += `<details><summary>Rappels Tension</summary><ul><li>Elle finance la plupart des Éclats d'Antagonistes (coût indiqué dans chaque Éclat).</li><li>Les Créatures de PJ utilisent du Momentum à la place.</li></ul></details>`;
+  h += `</div>`;
+  if (state.meta.collat) {
+    h += `<div class="pool"><div class="plabel">Dommages Collatéraux · Demi-dieu</div><div class="prow"><span class="pv">${p.collat}<span class="pmax">/10</span></span>${btns('collat')}</div>${dots(p.collat, 10)}`;
+    if (p.collat >= 10) h += `<div class="pfull" style="color:var(--secret)">Réserve pleine : à lancer en fin de round (ou quand tous les PJ ont agi).</div>`;
+    if (!compact) h += `<details><summary>Rappels Collatéraux</summary><ul><li>+1 dé : miracle, Exploit d'Échelle, jet avec bonus d'Échelle, jet avec dés de divinité, Complication non rachetée.</li><li>À 10 dés : le joueur qui l'a remplie lance ; le MJ choisit les Cascades. Écho 3 · Blesser 2 · Inciter 2 · Immobiliser 2 · Raser = Taille · Faille 5 · Disperser 2.</li><li>Pleine : tout dé supplémentaire devient une Amélioration.</li></ul></details>`;
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+
+/* ---------- accueil ---------- */
+function renderDash() {
+  const m = state.meta;
+  let h = `<div class="dash">`;
+  if (ui.metaEdit) {
+    h += `<div class="hero"><div class="meta-form">
+      <label class="fld"><span>Nom de la campagne</span><input id="metaTitre" value="${esc(m.titre)}" placeholder="${esc(table.name)}"></label>
+      <label class="fld"><span>Présentation</span><textarea id="metaPitch" rows="3">${esc(m.pitch)}</textarea></label>
+      <label class="fld"><span>Prochaine séance (date, objectifs, rappels)</span><textarea id="metaNext" rows="3">${esc(m.prochaine)}</textarea></label>
+      <div class="grid"><label class="fld"><span>Barème d'XP</span><select id="metaBareme">${Object.entries(XP_BAREME).map(([k, v]) => `<option value="${k}" ${m.bareme === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>
+      <label class="chk"><input type="checkbox" id="metaCollat" ${m.collat ? 'checked' : ''}> Afficher la réserve de Dommages Collatéraux (Demi-dieu)</label></div>
+      <div class="form-foot"><button class="btn" data-act="meta-cancel">Annuler</button><button class="btn primary" data-act="meta-save">Enregistrer</button></div></div></div>`;
+  } else {
+    h += `<div class="hero"><button class="btn small hero-edit" data-act="meta-edit" title="Modifier la présentation et les réglages">✎</button><h1>${esc(m.titre || table.name || 'Campagne')}</h1>${m.pitch ? `<p class="pitch">${rich(m.pitch)}</p>` : `<p class="pitch hint">Registre vide : ajoute une présentation (✎), puis tes PNJ, lieux et quêtes. Les PJ arrivent tout seuls depuis les fiches visibles de la table.</p>`}${m.prochaine ? `<div class="next"><b>Prochaine séance</b>\n${rich(m.prochaine)}</div>` : ''}</div>`;
+  }
+  h += `<h3 class="dh3">Réserves de la table</h3>${poolsHtml(false)}`;
+  h += `<h3 class="dh3">Le groupe · fiches visibles</h3>`;
+  h += PJS.length ? `<div class="cards">${PJS.map(e => {
+    const d = e.d; const actes = pjActes(e).filter(a => !a.fait).length; const sph = (Array.isArray(d.spheres) ? d.spheres : []).filter(s => s && s.name);
+    return `<a class="card t-pj" data-nav="pj/${esc(e.id)}"><div class="card-kicker">${esc(e.joueur)}</div><div class="card-title">${esc(e.nom)}</div><div class="card-sub">${esc(RANGS[e.rang] || '')}${e.legende ? ' · Légende ' + e.legende : ''}</div>${e.ascendance ? `<div class="card-line">${esc(e.ascendance)}</div>` : ''}<div>${sph.map(s => `<span class="chip sph">${esc(s.name)}</span>`).join('')}</div><div class="card-foot">XP fiche ${num(d.xpTotale)} · séances ${xpRegistre(e.id)}${actes ? ' · ' + actes + ' Acte' + (actes > 1 ? 's' : '') + ' en cours' : ''}</div></a>`;
+  }).join('')}</div>` : `<p class="hint">Aucune fiche visible. Chaque joueur coche « Visible » à côté de son personnage dans l'accueil de la table.</p>`;
+  const actes = []; PJS.forEach(p => pjActes(p).forEach(a => { if (!a.fait) actes.push({ p, a }); }));
+  const destins = []; PJS.forEach(p => pjDestins(p).forEach(d => destins.push({ p, d })));
+  h += `<div class="dash-cols"><div><h3 class="dh3">Actes en cours (fiches)</h3>${actes.length ? `<table class="tbl">${actes.map(({ p, a }) => `<tr><td><a class="ref t-pj" data-nav="pj/${esc(p.id)}">${esc(p.nom)}</a></td><td><span class="badge ${a.type === 'Long terme' ? 'gold' : ''}">${esc(a.type)}</span></td><td>${esc(a.texte)}</td></tr>`).join('')}</table>` : '<p class="hint">Aucun Acte en cours sur les fiches visibles.</p>'}</div>
+  <div><h3 class="dh3">Liens du Destin (fiches)</h3>${destins.length ? `<table class="tbl">${destins.map(({ p, d }) => { const hit = NAMEIDX.get(norm(d.nom)); return `<tr><td><a class="ref t-pj" data-nav="pj/${esc(p.id)}">${esc(p.nom)}</a></td><td>${hit ? `<a class="ref t-${hit.t}" data-nav="${hit.t}/${esc(hit.id)}">${esc(d.nom)}</a>` : esc(d.nom)}</td><td>${d.role ? `<span class="badge gold">${esc(d.role)}</span>` : ''}</td><td>${d.force ? 'Force <b>' + d.force + '</b>' : ''}</td></tr>`; }).join('')}</table>` : "<p class=\"hint\">Aucun Lien du Destin sur les fiches visibles.</p>"}</div></div>`;
+  const qs = state.quetes.filter(q => q.statut !== 'Terminée' && q.statut !== 'Échouée').sort((a, b) => (ORDRE_STATUT[a.statut] ?? 9) - (ORDRE_STATUT[b.statut] ?? 9) || byTitle('quetes')(a, b));
+  h += `<h3 class="dh3">Quêtes ouvertes</h3>`;
+  h += qs.length ? `<div class="qlist">${qs.map(q => {
+    const n = q.objectifs.length, dn = q.objectifs.filter(o => o.fait).length;
+    const who = q.liens.map(l => find(l.id)).filter(f => f && f.type === 'pj').map(f => f.e.nom);
+    return `<a class="qrow t-quetes" data-nav="quetes/${esc(q.id)}"><div><div class="qt">${esc(q.titre)} ${unkBadge(q)}</div><div class="qmeta">${esc(q.type)}${who.length ? ' · ' + esc(who.join(', ')) : ''}</div></div><div style="text-align:right">${badgeHtml({ t: q.statut, c: 'st-' + slug(q.statut) })}${n ? `<div class="prog"><i style="width:${Math.round(dn / n * 100)}%"></i></div>` : ''}</div></a>`;
+  }).join('')}</div>` : `<p class="hint">Aucune quête ouverte.</p>`;
+  const last = lastSeance();
+  h += `<h3 class="dh3">Dernière séance</h3>`;
+  h += last ? `<a class="qrow t-seances" data-nav="seances/${esc(last.id)}"><div><div class="qt">${esc(TYPES.seances.title(last))}</div><div class="qmeta">${esc(dateFr(last.date))}${last.resume ? ' · ' + esc(last.resume.slice(0, 220)) + (last.resume.length > 220 ? '…' : '') : ''}</div></div><div><span class="badge">XP de groupe ${xpGroupe(last)}</span></div></a>` : `<p class="hint">Aucune séance enregistrée. L'onglet Séances tient le journal du MJ et calcule l'XP.</p>`;
+  const chips = t => { const arr = state[t].slice().sort(byTitle(t)); return arr.length ? `<div class="chipnav">${arr.map(e => `<a class="lk t-${t}" data-nav="${t}/${esc(e.id)}">${esc(TYPES[t].title(e))}</a>`).join('')}</div>` : '<p class="hint">Aucune fiche.</p>'; };
+  h += `<div class="dash-cols"><div><h3 class="dh3">PNJ</h3>${chips('pnj')}</div><div><h3 class="dh3">Lieux</h3>${chips('lieux')}</div></div>`;
+  return h + `</div>`;
+}
+
+/* =========================================================
+   Carte des lieux (Leaflet + OpenStreetMap)
+   ========================================================= */
+let leafletP = null, LMAP = null;
+function ensureLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (leafletP) return leafletP;
+  leafletP = new Promise((resolve, reject) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = LEAFLET_CSS; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src = LEAFLET_JS;
+    s.onload = () => resolve(); s.onerror = () => { leafletP = null; reject(new Error('Leaflet indisponible')); };
+    document.head.appendChild(s);
+  });
+  return leafletP;
+}
+function renderMapPane() {
+  const placed = state.lieux.filter(hasCoords).length;
+  const opts = state.lieux.slice().sort((a, b) => (hasCoords(a) - hasCoords(b)) || byTitle('lieux')(a, b)).map(l => `<option value="${esc(l.id)}">${hasCoords(l) ? '📍 ' : ''}${esc(l.nom || 'Sans nom')}</option>`).join('');
+  return `<div class="back-row"><button class="btn small" data-act="lieux-view" data-v="liste">← Liste des lieux</button></div>
+  <div class="map-pane"><div class="map-tools"><label>Placer : <select id="mapPlace"><option value="">— clic sur la carte = nouveau lieu —</option>${opts}</select></label><span class="hint" style="margin:0">${placed}/${state.lieux.length} lieu(x) placé(s). Glisse une épingle pour la déplacer.</span><button class="btn small" data-act="map-home" style="margin-left:auto">Recentrer</button></div><div id="lmap" role="application" aria-label="Carte des lieux"><p class="hint" style="padding:14px">Chargement de la carte…</p></div></div>`;
+}
+async function drawMap() {
+  try { await ensureLeaflet(); } catch (e) { const el = $('#lmap'); if (el) el.innerHTML = '<p class="hint" style="padding:14px">La carte ne peut pas se charger (connexion ?). La liste reste disponible.</p>'; return; }
+  const el = $('#lmap'); if (!el) return;
+  if (LMAP) { try { ui.mapView = { c: LMAP.map.getCenter(), z: LMAP.map.getZoom() }; LMAP.map.remove(); } catch (e) {} LMAP = null; }
+  el.innerHTML = '';
+  const L = window.L;
+  const map = L.map(el, { zoomControl: true });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+  const layer = L.layerGroup().addTo(map);
+  LMAP = { map, layer, markers: {} };
+  const pts = [];
+  state.lieux.filter(hasCoords).forEach(l => {
+    const ll = [parseFloat(l.lat), parseFloat(l.lng)]; pts.push(ll);
+    const on = ui.mapFocus === l.id || ui.sel.lieux === l.id;
+    const mk = L.marker(ll, { draggable: true, title: l.nom, icon: L.divIcon({ className: 'lpin' + (l.cache ? ' unk' : '') + (on ? ' on' : ''), html: `<span></span><b>${esc(l.nom || 'Sans nom')}</b>`, iconSize: [18, 18], iconAnchor: [9, 9], popupAnchor: [0, -8] }) }).addTo(layer);
+    mk.bindPopup(`<div class="pop-t">${esc(l.nom || 'Sans nom')}</div><div>${esc([l.type, l.zone].filter(Boolean).join(' · '))}</div>${l.description ? `<div style="max-width:240px;margin-top:4px">${esc(l.description.slice(0, 160))}${l.description.length > 160 ? '…' : ''}</div>` : ''}<button class="btn small" data-act="lieu-open" data-id="${esc(l.id)}">Ouvrir la fiche</button>`);
+    mk.on('dragend', ev => { const p = ev.target.getLatLng(); const lieu = state.lieux.find(x => x.id === l.id); if (!lieu) return; lieu.lat = +p.lat.toFixed(6); lieu.lng = +p.lng.toFixed(6); save(); toast('« ' + (lieu.nom || 'Lieu') + ' » déplacé'); });
+    LMAP.markers[l.id] = mk;
+  });
+  map.on('click', ev => {
+    const sel = $('#mapPlace'); const id = sel && sel.value;
+    const lat = +ev.latlng.lat.toFixed(6), lng = +ev.latlng.lng.toFixed(6);
+    if (id) {
+      const lieu = state.lieux.find(x => x.id === id); if (!lieu) return;
+      lieu.lat = lat; lieu.lng = lng; ui.mapFocus = id; ui.mapView = { c: ev.latlng, z: map.getZoom() };
+      save(); toast('« ' + (lieu.nom || 'Lieu') + ' » placé sur la carte'); render();
+      return;
+    }
+    L.popup().setLatLng(ev.latlng).setContent(`<div class="pop-t">Ici</div><div class="hint" style="color:#555">${lat}, ${lng}</div><button class="btn small" data-act="lieu-new-here" data-lat="${lat}" data-lng="${lng}">＋ Nouveau lieu ici</button>`).openOn(map);
+  });
+  const focus = ui.mapFocus && state.lieux.find(x => x.id === ui.mapFocus && hasCoords(x));
+  if (focus) { map.setView([parseFloat(focus.lat), parseFloat(focus.lng)], Math.max(ui.mapView ? ui.mapView.z : 14, 14)); const mk = LMAP.markers[focus.id]; if (mk) setTimeout(() => mk.openPopup(), 50); ui.mapFocus = null; }
+  else if (ui.mapView) map.setView(ui.mapView.c, ui.mapView.z);
+  else if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
+  else if (pts.length === 1) map.setView(pts[0], 14);
+  else map.setView([MAP_HOME.lat, MAP_HOME.lng], MAP_HOME.zoom);
+  setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 60);
+}
+
+/* =========================================================
+   Générateur d'adversaires
+   ========================================================= */
+const GEN_BLANK = () => ({ arch: 'Rival', n: 1, nom: '', drive: '', primUse: '', secUse: '', patron: '', nq: 1, ne: 1, books: null, cat: '', prereq: true, q: [], e: [], talent: '', adj: {} });
+ui.gen = Object.assign(GEN_BLANK(), lsGet(GEN_KEY) || {});
+function saveGen() { lsSet(GEN_KEY, ui.gen); }
+function genArch() { return archByName(ui.gen.arch) || ARCHS()[0]; }
+function genBooks() { const a = genArch(); return ui.gen.books || LIVRES.filter(b => LIVRE_TIER[b] <= (LIVRE_TIER[a.livre] || 2)); }
+function genPatron() {
+  const ref = parseCodexRef(ui.gen.patron); if (!ref) return null;
+  const [kind, nom] = ref.split(':');
+  const it = (kind === 'titan' ? CXI.tit : kind === 'dragon' ? CXI.dra : CXI.div).get(norm(nom));
+  return it ? Object.assign({ kind }, it) : null;
+}
+function archNoEclats(a) { return /n'ont pas d'[ée]clats|sans [ée]clat/i.test((a || genArch()).extras || ''); }
+// Qualités nommées dans les « Extras » de l'archétype (ex. Présence Apocalyptique, Tactiques de Groupe).
+function archAutoQualities(a) {
+  const ex = norm(a.extras || ''); const out = [];
+  if (!ex) return out;
+  CX.qualites.forEach(q => { const k = norm(q.nom); const i = ex.indexOf(k); if (k.length > 3 && i >= 0) { const after = ex.slice(i + k.length, i + k.length + 22); out.push({ nom: q.nom, optional: /si approprie/.test(after) }); } });
+  return out;
+}
+function prereqText(kind, it) {
+  if (!it) return '';
+  if (kind === 'q') return it.prerequis && it.prerequis !== '—' ? it.prerequis : '';
+  const m = /^Pr[ée]requis\s*:\s*([^.]+)\./i.exec(it.description || ''); return m ? m[1].trim() : '';
+}
+// true = rempli, false = non rempli, null = rien à vérifier (ou texte non reconnu)
+function prereqCheck(text, arch) {
+  if (!text) return null;
+  const t = norm(text);
+  if (!/archetype/.test(t)) return null;
+  const names = ARCHS().map(a => a.nom).sort((a, b) => b.length - a.length);
+  let rest = t; const found = [];
+  names.forEach(n => { const re = new RegExp('(^|[^a-z])' + escRe(norm(n)) + '([^a-z]|$)'); if (re.test(rest)) { found.push(n); rest = rest.replace(re, '$1 $2'); } });
+  if (!found.length) return null;
+  if (/ou superieur/.test(t)) { const min = Math.min(...found.map(n => archByName(n).rang)); return num(arch.rang) >= min; }
+  return found.some(n => norm(n) === norm(arch.nom));
+}
+function needsPrecision(it) {
+  const d = (it && it.description) || '';
+  if (/Choisissez une Sph[èe]re|Dominion sur une Sph[èe]re/i.test(d)) return 'sphère';
+  if (/Choisissez une source de dommage/i.test(d)) return 'source de dommage';
+  if (/Choisissez une arme pr[ée]cise/i.test(d)) return 'arme';
+  if (/Choisissez un vecteur/i.test(d)) return 'vecteur';
+  return '';
+}
+function genEligible(kind) {
+  const g = ui.gen, a = genArch(), books = new Set(genBooks());
+  const arr = kind === 'q' ? CX.qualites : CX.eclats;
+  const taken = new Set(g[kind].map(p => norm(baseName(p.nom))));
+  return arr.filter(x => books.has(x.livre) && (!g.cat || x.category === g.cat) && !taken.has(norm(x.nom)) && (!g.prereq || prereqCheck(prereqText(kind, x), a) !== false));
+}
+function prefillPrecision(p, kind) {
+  const it = kind === 'q' ? cxQ(p.nom) : cxE(p.nom);
+  const need = needsPrecision(it); if (!need || p.prec) return;
+  const pat = genPatron();
+  if (need === 'sphère') { const pool = pat && pat.spheres && pat.spheres.length ? pat.spheres : CX.spheres.map(s => s.nom); if (pool.length) p.prec = pick1(pool); }
+}
+function genEnsureDeps() {
+  const g = ui.gen;
+  g.q = g.q.filter(p => p.auto !== 'dep');
+  const need = new Set();
+  g.q.forEach(p => { const it = cxQ(p.nom); const m = it && /doivent (?:aussi )?prendre la Qualit[ée] ([^.—;,(]+)/i.exec(it.description || ''); if (m) need.add(m[1].trim()); });
+  g.e.forEach(p => { const it = cxE(p.nom); const t = prereqText('e', it); const m = /Qualit[ée] (.+)$/i.exec(t); if (m) need.add(m[1].trim()); });
+  need.forEach(n => { const it = cxQ(n); const name = it ? it.nom : n; if (!g.q.some(p => norm(baseName(p.nom)) === norm(name))) g.q.push({ nom: name, prec: '', lock: false, auto: 'dep' }); });
+}
+function genApplyArch() {
+  const g = ui.gen, a = genArch();
+  g.q = g.q.filter(p => p.auto !== 'arch');
+  archAutoQualities(a).forEach(x => {
+    const have = g.q.find(p => norm(baseName(p.nom)) === norm(x.nom));
+    if (have) { have.auto = 'arch'; have.lock = have.lock || !x.optional; }
+    else g.q.unshift({ nom: x.nom, prec: '', lock: !x.optional, auto: 'arch' });
+  });
+  if (archNoEclats(a)) { g.e = []; g.ne = 0; }
+  else if (/^sbire$/i.test(a.nom)) { g.nq = 0; g.ne = 0; }
+  genEnsureDeps();
+}
+function genRoll(which) {
+  const g = ui.gen;
+  ['q', 'e'].forEach(k => {
+    if (which !== 'all' && which !== k) return;
+    if (k === 'e' && archNoEclats()) { g.e = []; return; }
+    g[k] = g[k].filter(p => p.lock || p.auto === 'arch');
+    const target = Math.max(0, Math.min(8, parseInt(k === 'q' ? g.nq : g.ne, 10) || 0));
+    let chosen = g[k].filter(p => !p.auto).length;
+    while (chosen < target) {
+      const pool = genEligible(k); if (!pool.length) break;
+      const it = pick1(pool); const p = { nom: it.nom, prec: '', lock: false, auto: false };
+      prefillPrecision(p, k); g[k].push(p); chosen++;
+    }
+  });
+  g.q.forEach(p => prefillPrecision(p, 'q'));
+  genEnsureDeps();
+  genRollTalent(false);
+  saveGen();
+}
+function genTalentPool() {
+  const pat = genPatron();
+  const vocs = pat && pat.vocations ? pat.vocations.map(norm) : null;
+  return CX.talents.filter(t => !vocs || vocs.includes(norm(t.vocation)));
+}
+function genRollTalent(force) {
+  const g = ui.gen, a = genArch();
+  if (!/Talent d'une des Vocations/i.test(a.extras || '')) { g.talent = ''; return; }
+  if (g.talent && !force) return;
+  const pool = genTalentPool(); g.talent = pool.length ? pick1(pool).nom : '';
+}
+function genAdjustments() {
+  const out = [];
+  ui.gen.q.forEach(p => {
+    const it = cxQ(p.nom); if (!it) return;
+    (it.description || '').split(/(?<=[.!?])\s+/).forEach((s, i) => {
+      const re = /([+\-−])\s?(\d+)\s+(Défense|Santé)(?![A-Za-zÀ-ÿ])/g; let m; const mods = {};
+      while ((m = re.exec(s))) { const v = (m[1] === '+' ? 1 : -1) * (+m[2]); mods[m[3]] = (mods[m[3]] || 0) + v; }
+      if (!Object.keys(mods).length) return;
+      const cond = /^(si|quand|lorsque|tant|pendant|s'il|une fois|chaque fois)\b/i.test(norm(s));
+      out.push({ key: it.nom + '|' + i, src: it.nom, mods, cond, text: s.trim() });
+    });
+  });
+  return out;
+}
+function genAdjOn(adj) { const v = ui.gen.adj[adj.key]; return v == null ? !adj.cond : !!v; }
+function genBuild() {
+  const g = ui.gen, a = genArch(), pat = genPatron();
+  const adjs = genAdjustments().filter(genAdjOn);
+  let sante = a.sante, def = a.def;
+  adjs.forEach(x => { sante += x.mods['Santé'] || 0; def += x.mods['Défense'] || 0; });
+  const qn = p => p.prec ? `${baseName(p.nom)} (${p.prec})` : p.nom;
+  const notes = [];
+  if (a.extras) notes.push(a.nom + ' (' + a.ref + ') : ' + a.extras);
+  if (g.talent) notes.push("Talent (comme Qualité) : " + g.talent + (pat ? ' — Vocations de ' + pat.nom + ' : ' + (pat.vocations || []).join(', ') : ''));
+  if (adjs.length) notes.push('Ajustements appliqués : ' + adjs.map(x => x.src + ' (' + Object.entries(x.mods).map(([k, v]) => (v > 0 ? '+' : '') + v + ' ' + k).join(', ') + ')').join(' ; '));
+  if (pat) notes.push('Patron : ' + (pat.kind === 'titan' ? 'Titan ' : pat.kind === 'dragon' ? 'Dragon ' : '') + pat.nom + (pat.pantheon ? ' (' + pat.pantheon + ')' : ''));
+  return {
+    nom: g.nom.trim() || (a.nom + (pat ? ' de ' + pat.nom : '')),
+    antArch: a.nom, antNombre: String(Math.max(1, parseInt(g.n, 10) || 1)), antLeg: '', antDrive: g.drive.trim(),
+    antPrim: String(a.prim), antPrimUse: g.primUse.trim(), antSec: String(a.sec), antSecUse: g.secUse.trim(), antDes: String(a.des),
+    antSante: String(Math.max(1, sante)), antDef: String(Math.max(0, def)), antInit: String(a.init),
+    antQual: g.q.map(qn), antEcl: g.e.map(qn), antNotes: notes.join('\n'), antDegs: [], pat
+  };
+}
+function genPickHtml(kind, p, i) {
+  const it = kind === 'q' ? cxQ(p.nom) : cxE(p.nom);
+  const need = needsPrecision(it);
+  const pr = prereqText(kind, it); const ok = pr ? prereqCheck(pr, genArch()) : null;
+  const meta = kind === 'e' && it ? [['Coût', it.cout], ['Action', it.action], ['Recharge', it.recharge]].filter(x => x[1] && x[1] !== '—').map(x => x[0] + ' ' + x[1]).join(' · ') : '';
+  const pat = genPatron();
+  return `<div class="pick ${p.auto ? 'auto' : ''}"><div class="pick-head"><span class="nm">${esc(p.nom)}</span>${it ? `<span class="badge">${esc(it.category)}</span><span class="badge">${esc(it.livre)}</span>` : '<span class="badge warn">hors catalogue</span>'}${p.auto === 'arch' ? '<span class="badge gold">archétype</span>' : p.auto === 'dep' ? '<span class="badge gold">requise</span>' : ''}${ok === false ? `<span class="badge unk" title="${esc(pr)}">prérequis ✗</span>` : ok ? `<span class="badge ok" title="${esc(pr)}">prérequis ✓</span>` : ''}
+    ${p.auto === 'dep' ? '' : `<button class="btn small ${p.lock ? 'on' : ''}" data-act="gen-lock" data-k="${kind}" data-i="${i}" title="${p.lock ? 'Gardée au prochain tirage' : 'Garder au prochain tirage'}">${p.lock ? '🔒' : '🔓'}</button>`}<button class="btn small" data-act="gen-rm" data-k="${kind}" data-i="${i}" title="Retirer">✕</button></div>
+    ${need ? `<input class="prec" data-gp="${kind}|${i}" value="${esc(p.prec)}" placeholder="Précision : ${esc(need)}" ${need === 'sphère' ? 'list="dl-gen-sph"' : ''}>` : ''}
+    ${it ? `<details><summary>${esc(meta ? meta + ' · ' : '')}${esc(it.ref)}${pr ? ' · Prérequis : ' + esc(pr) : ''}</summary><div class="cdesc">${esc(it.description)}</div></details>` : ''}</div>`;
+}
+function renderGen() {
+  const g = ui.gen, a = genArch(), pat = genPatron();
+  if (!g.q.length && !g.e.length && (CX.qualites.length || CX.eclats.length) && !g._seeded) { g._seeded = true; genApplyArch(); genRoll('all'); }
+  const byBook = LIVRES.map(b => { const arr = ARCHS().filter(x => x.livre === b); return arr.length ? `<optgroup label="${esc(b)}">${arr.map(x => `<option ${norm(x.nom) === norm(a.nom) ? 'selected' : ''}>${esc(x.nom)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  const cats = [...new Set(CX.qualites.map(x => x.category).concat(CX.eclats.map(x => x.category)).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
+  const books = new Set(genBooks());
+  const noE = archNoEclats(a);
+  const talentOn = /Talent d'une des Vocations/i.test(a.extras || '');
+  const adjs = genAdjustments();
+  const nbQ = CX.qualites.length, nbE = CX.eclats.length;
+  // Rencontre : PJ et Légende lus sur les fiches visibles
+  const legs = PJS.map(p => p.legende);
+  const legMax = legs.length ? Math.max(...legs) : 0;
+  const legSel = g.leg != null && g.leg !== '' ? num(g.leg) : legMax;
+  const nbPJ = g.nbpj != null && g.nbpj !== '' ? num(g.nbpj) : PJS.length;
+  const br = RENCONTRES.find(r => legSel >= r.min && legSel <= r.max) || RENCONTRES[0];
+  let h = `<div class="gen t-gen"><h2>Générateur d'adversaires</h2><p class="hint">Archétypes des livres de base${CX.archetypes.length >= 3 ? ' (onglet « Archétypes » de Data Scion)' : ''}, Qualités et Éclats tirés dans Data Scion (${nbQ} Qualités, ${nbE} Éclats). Rien n'est enregistré tant que tu ne cliques pas « Enregistrer comme PNJ ».</p>`;
+  if (!nbQ && !nbE) h += `<div class="banner warn" style="border-radius:10px;margin:8px 0"><span class="grow">Le Codex n'est pas chargé : les Qualités et Éclats ne peuvent pas être tirés.</span><button class="btn small" data-act="codex-sync">Lire Data Scion</button></div>`;
+  h += `<div class="gen-cols"><div>`;
+  h += `<fieldset class="box" style="margin-bottom:14px"><div class="grid">
+    <label class="fld"><span>Archétype</span><select data-g="arch">${byBook}</select></label>
+    <label class="fld"><span>Nombre</span><input type="number" min="1" max="40" data-g="n" value="${esc(g.n)}"></label>
+    <label class="fld"><span>Nom</span><input data-g="nom" value="${esc(g.nom)}" placeholder="${esc(a.nom + (pat ? ' de ' + pat.nom : ''))}"></label>
+    <label class="fld"><span>Patron (Divinité, Titan, Dragon) — facultatif</span><input data-g="patron" list="dl-codex" value="${esc(g.patron)}" placeholder="ex. Typhon"></label>
+    <label class="fld wide"><span>Motivation (en une phrase)</span><input data-g="drive" value="${esc(g.drive)}" placeholder="ex. Rapporter le talisman à son maître"></label>
+    <label class="fld"><span>Réserve primaire (${a.prim}) : pour quoi ?</span><input data-g="primUse" list="dl-pool" value="${esc(g.primUse)}" placeholder="2 ou 3 actions, ex. Combat, Traque"></label>
+    <label class="fld"><span>Réserve secondaire (${a.sec}) : pour quoi ?</span><input data-g="secUse" list="dl-pool" value="${esc(g.secUse)}" placeholder="ex. Discrétion, Intimidation"></label>
+  </div>
+  <p class="hint" style="margin-top:8px"><b>${esc(a.nom)}</b> · ${esc(a.ref)} · primaire ${a.prim} · secondaire ${a.sec} · désespoir ${a.des} · Santé ${a.sante} · Défense ${a.def} · Initiative ${a.init}${a.extras ? '<br>' + esc(a.extras) : ''}</p>
+  ${pat ? `<p class="hint">Patron : <b>${esc(pat.nom)}</b>${pat.titre ? ' — ' + esc(pat.titre) : ''}${pat.pantheon ? ' (' + esc(pat.pantheon) + ')' : ''}${pat.vocations && pat.vocations.length ? ' · Vocations ' + esc(pat.vocations.join(', ')) : ''}${pat.spheres && pat.spheres.length ? ' · Sphères ' + esc(pat.spheres.join(', ')) : ''}. Les Sphères à préciser (Arsenal Mystique, Sorcellerie…) sont tirées parmi les siennes.</p>` : ''}
+  </fieldset>`;
+  h += `<fieldset class="box" style="margin-bottom:14px"><div class="grid">
+    <label class="fld"><span>Qualités à tirer</span><input type="number" min="0" max="8" data-g="nq" value="${esc(g.nq)}"></label>
+    <label class="fld"><span>Éclats à tirer</span><input type="number" min="0" max="8" data-g="ne" value="${esc(noE ? 0 : g.ne)}" ${noE ? 'disabled' : ''}></label>
+    <label class="fld"><span>Catégorie</span><select data-g="cat"><option value="">Toutes</option>${cats.map(c => `<option ${g.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label class="chk"><input type="checkbox" data-g="prereq" ${g.prereq ? 'checked' : ''}> Respecter les prérequis d'archétype</label>
+  </div>
+  <div style="margin-top:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span class="mini">Livres</span>${LIVRES.map(b => `<label class="chk small"><input type="checkbox" data-gbook="${b}" ${books.has(b) ? 'checked' : ''}> ${b}</label>`).join('')}</div>
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="gen-roll" data-k="all">🎲 Tirer Qualités et Éclats</button><button class="btn" data-act="gen-roll" data-k="q">Qualités seules</button>${noE ? '' : '<button class="btn" data-act="gen-roll" data-k="e">Éclats seuls</button>'}<button class="btn" data-act="gen-reset" title="Repartir de zéro">Réinitialiser</button></div>
+  </fieldset>`;
+  h += `<h3 class="dh3" style="margin-top:6px">Qualités</h3><div class="picks">${g.q.map((p, i) => genPickHtml('q', p, i)).join('') || '<span class="hint">Aucune.</span>'}</div>
+    <div class="cat-edit"><div class="row"><input data-gen-add="q" list="dl-qualites" placeholder="Ajouter une Qualité à la main…"><button class="btn small" data-act="gen-add" data-k="q">Ajouter</button></div></div>`;
+  if (!noE) h += `<h3 class="dh3">Éclats</h3><div class="picks">${g.e.map((p, i) => genPickHtml('e', p, i)).join('') || '<span class="hint">Aucun.</span>'}</div>
+    <div class="cat-edit"><div class="row"><input data-gen-add="e" list="dl-eclats" placeholder="Ajouter un Éclat à la main…"><button class="btn small" data-act="gen-add" data-k="e">Ajouter</button></div></div>`;
+  else h += `<p class="hint">${esc(a.nom)} : pas d'Éclats (${esc(a.ref)}).</p>`;
+  if (talentOn) {
+    const pool = genTalentPool();
+    h += `<h3 class="dh3">Talent du Titan (comme Qualité)</h3><div class="cat-edit"><div class="row"><select data-g="talent"><option value="">— aucun —</option>${pool.slice().sort((x, y) => x.nom.localeCompare(y.nom, 'fr')).map(t => `<option ${t.nom === g.talent ? 'selected' : ''} value="${esc(t.nom)}">${esc(t.nom)} (${esc(t.vocation)})</option>`).join('')}</select><button class="btn small" data-act="gen-talent">🎲</button></div></div><p class="hint">${pat ? 'Talents des Vocations de ' + esc(pat.nom) + ' (' + pool.length + ').' : 'Choisis un Titan comme patron pour limiter la liste à ses Vocations.'}</p>`;
+  }
+  if (adjs.length) h += `<h3 class="dh3">Ajustements repérés dans les Qualités</h3><div class="box">${adjs.map(x => `<label class="chk" style="align-items:flex-start;margin:4px 0"><input type="checkbox" data-adj="${esc(x.key)}" ${genAdjOn(x) ? 'checked' : ''} style="margin-top:3px"><span><b>${esc(x.src)}</b> : ${esc(Object.entries(x.mods).map(([k, v]) => (v > 0 ? '+' : '') + v + ' ' + k).join(', '))}${x.cond ? ' <span class="badge warn">conditionnel</span>' : ''}<br><span class="hint">${esc(x.text)}</span></span></label>`).join('')}</div>`;
+  h += `</div><div class="gen-side"><h3 class="dh3" style="margin-top:0">Aperçu</h3><div id="genPreview">${genPreviewHtml()}</div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="gen-save">Enregistrer comme PNJ</button><button class="btn" data-act="gen-copy">⧉ Copier en texte</button></div>
+    <h3 class="dh3">Calibrer la rencontre</h3><div class="box"><div class="grid"><label class="fld"><span>PJ dans la scène</span><input type="number" min="1" data-g="nbpj" value="${esc(nbPJ)}"></label><label class="fld"><span>Légende des PJ</span><input type="number" min="0" data-g="leg" value="${esc(legSel)}"></label></div>
+    <p class="hint" style="margin-top:6px">${PJS.length ? 'Fiches : ' + esc(PJS.map(p => p.nom + ' ' + p.legende).join(' · ')) : 'Aucune fiche visible : valeurs à saisir.'}</p>
+    <div><b>${esc(br.titre)}</b> <span class="hint">· ${esc(br.ref)}</span></div><ul class="enc-lines">${br.lignes.map(l => `<li>${esc(l)}</li>`).join('')}</ul><p class="hint">${esc(RENCONTRE_GENERAL)}</p></div></div></div></div>`;
+  return h;
+}
+function genPreviewHtml() { const o = genBuild(); return `<div class="dh-title" style="font-size:22px;margin:0 0 6px">${esc(o.nom)}</div>` + statBlockHtml(o, false); }
+function updateGenPreview() { const el = $('#genPreview'); if (el) el.innerHTML = genPreviewHtml(); }
+function rerenderGen(focusSel) {
+  const y = window.scrollY; safeSet($('#main'), renderGen()); window.scrollTo(0, y);
+  if (focusSel) { const el = document.querySelector(focusSel); if (el) el.focus(); }
+}
+function genSavePNJ() {
+  const o = genBuild();
+  const p = blank('pnj');
+  Object.assign(p, { nom: o.nom, role: o.antArch + (o.pat ? ' · ' + o.pat.nom : ''), type: o.pat && o.pat.kind === 'titan' ? 'Créature' : 'À préciser', pantheon: o.pat ? o.pat.pantheon || '' : '', attitude: 'Hostile', motivations: o.antDrive,
+    antArch: o.antArch, antNombre: num(o.antNombre) > 1 ? o.antNombre : '', antDrive: o.antDrive, antPrim: o.antPrim, antPrimUse: o.antPrimUse, antSec: o.antSec, antSecUse: o.antSecUse, antDes: o.antDes,
+    antSante: o.antSante, antDef: o.antDef, antInit: o.antInit, antQual: o.antQual, antEcl: o.antEcl, antNotes: o.antNotes, tags: ['adversaire'] });
+  if (o.pat) { const hit = NAMEIDX.get(norm(o.pat.nom)); if (hit && hit.t === 'pnj') p.liens.push({ id: hit.id, note: 'Patron', secret: false }); }
+  state.pnj.push(normalize('pnj', p));
+  save(); toast('« ' + p.nom + ' » ajouté aux PNJ'); go('#pnj/' + p.id);
+}
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); toast('Copié dans le presse-papiers'); return; } catch (e) {}
+  const ta = document.createElement('textarea'); ta.className = 'copyarea'; ta.value = txt; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('Copié dans le presse-papiers'); } catch (e) { toast('Copie impossible'); }
+  ta.remove();
+}
+
+/* =========================================================
+   Toile des relations
+   ========================================================= */
+function renderGraphShell() {
+  return `<div class="graph-wrap"><div class="graph-tools">${TKEYS.map(t => `<label class="chk t-${t}"><input type="checkbox" data-gtype="${t}" ${ui.graphTypes[t] ? 'checked' : ''}><span class="dot"></span>${esc(TYPES[t].plural)}</label>`).join('')}<button class="btn small" data-act="relayout">Réorganiser</button><span class="ghint">Glisse les pastilles, clique pour ouvrir. Trait doré : Lien du Destin (fiche du joueur). Pointillés : relation ou fiche inconnue des PJ.</span></div><svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg></div>`;
+}
+function graphData() {
+  const nodes = [], idx = {};
+  for (const t of TKEYS) { if (!ui.graphTypes[t]) continue; for (const e of list(t)) { idx[e.id] = nodes.length; nodes.push({ id: e.id, type: t, label: TYPES[t].title(e), cache: e.cache, deg: 0 }); } }
+  const seen = {}, edges = [];
+  const add = (fromId, toId, note, secret, destin) => {
+    const a = idx[fromId], b = idx[toId]; if (a == null || b == null || a === b) return;
+    const key = a < b ? a + '|' + b : b + '|' + a;
+    if (seen[key]) { if (note) seen[key].notes.push(note); if (destin) seen[key].destin = true; if (!secret) seen[key].secret = false; return; }
+    const ed = { a, b, notes: note ? [note] : [], secret: !destin && !!secret, destin: !!destin }; seen[key] = ed; edges.push(ed); nodes[a].deg++; nodes[b].deg++;
+  };
+  for (const t of TKEYS) for (const e of list(t)) (e.liens || []).forEach(l => add(e.id, l.id, l.note, l.secret, false));
+  PJS.forEach(p => pjDestins(p).forEach(d => { const hit = NAMEIDX.get(norm(d.nom)); if (hit) add(p.id, hit.id, 'Lien du Destin' + (d.role ? ' : ' + d.role : '') + (d.force ? ' (Force ' + d.force + ')' : ''), false, true); }));
+  return { nodes, edges };
+}
+function simulate(nodes, edges, force) {
+  const W = 1000, H = 720, cx = W / 2, cy = H / 2;
+  let fresh = force;
+  nodes.forEach(n => {
+    const p = ui.gpos[n.id];
+    if (p && !force) { n.x = p.x; n.y = p.y; }
+    else { fresh = true; const h = hashStr(n.id); const ang = (h % 3600) / 3600 * Math.PI * 2; const r = 120 + (h >>> 12) % 260; n.x = cx + Math.cos(ang) * r; n.y = cy + Math.sin(ang) * r; }
+    n.vx = 0; n.vy = 0;
+  });
+  if (!fresh) return;
+  const N = nodes.length, iters = N > 120 ? 260 : 420;
+  for (let it = 0; it < iters; it++) {
+    const alpha = 1 - it / iters;
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+      const a = nodes[i], b = nodes[j]; let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+      if (d2 < 0.01) { dx = ((i * 7 + j * 13) % 10 - 5) / 10; dy = ((i * 11 + j * 3) % 10 - 5) / 10; d2 = dx * dx + dy * dy + 0.01; }
+      const d = Math.sqrt(d2), f = 11000 / Math.max(d2, 90);
+      const fx = dx / d * f, fy = dy / d * f; a.vx -= fx; a.vy -= fy; b.vx += fx; b.vy += fy;
+    }
+    for (const e of edges) {
+      const a = nodes[e.a], b = nodes[e.b]; const dx = b.x - a.x, dy = b.y - a.y; const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const f = (d - 165) * 0.04; const fx = dx / d * f, fy = dy / d * f; a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+    }
+    for (const n of nodes) {
+      n.vx += (cx - n.x) * 0.008; n.vy += (cy - n.y) * 0.008;
+      n.x += Math.max(-40, Math.min(40, n.vx)) * alpha; n.y += Math.max(-40, Math.min(40, n.vy)) * alpha;
+      n.vx *= 0.55; n.vy *= 0.55;
+    }
+  }
+  nodes.forEach(n => { ui.gpos[n.id] = { x: n.x, y: n.y }; });
+}
+let gstate = null;
+function drawGraph(force) {
+  const svg = $('#graph'); if (!svg) return;
+  const { nodes, edges } = graphData();
+  if (!nodes.length) { svg.setAttribute('viewBox', '0 0 600 200'); svg.innerHTML = '<text class="gempty-t" x="300" y="100" text-anchor="middle">Aucune fiche à afficher.</text>'; gstate = null; return; }
+  simulate(nodes, edges, !!force);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  nodes.forEach(n => { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y); maxX = Math.max(maxX, n.x); maxY = Math.max(maxY, n.y); });
+  const pad = 80;
+  svg.setAttribute('viewBox', `${minX - pad} ${minY - pad} ${Math.max(300, maxX - minX + pad * 2)} ${Math.max(240, maxY - minY + pad * 2)}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  let h = '<g class="edges">';
+  edges.forEach((e, i) => { const a = nodes[e.a], b = nodes[e.b]; h += `<line class="gedge ${e.secret ? 'secret' : ''} ${e.destin ? 'destin' : ''}" data-e="${i}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}">${e.notes.length ? `<title>${esc(a.label + ' — ' + b.label + ' : ' + e.notes.join(' / '))}</title>` : ''}</line>`; });
+  h += '</g><g class="nodes">';
+  nodes.forEach((n, i) => { const r = 7 + Math.min(n.deg, 10) * 1.3; h += `<g class="gnode t-${n.type} ${n.cache ? 'unk' : ''}" data-n="${i}" transform="translate(${n.x},${n.y})"><title>${esc(TYPES[n.type].short + ' · ' + n.label + (n.cache ? ' (inconnu des PJ)' : ''))}</title><circle r="${r}"></circle><text y="${r + 14}" text-anchor="middle">${esc(n.label)}</text></g>`; });
+  h += '</g>';
+  svg.innerHTML = h;
+  gstate = { nodes, edges, svg, drag: null };
+}
+function svgPoint(svg, ev) { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const m = svg.getScreenCTM(); return m ? pt.matrixTransform(m.inverse()) : { x: 0, y: 0 }; }
+function moveNode(i, x, y) {
+  const g = gstate; const n = g.nodes[i]; n.x = x; n.y = y; ui.gpos[n.id] = { x, y };
+  const el = g.svg.querySelector(`.gnode[data-n="${i}"]`); if (el) el.setAttribute('transform', `translate(${x},${y})`);
+  g.edges.forEach((e, k) => { if (e.a !== i && e.b !== i) return; const line = g.svg.querySelector(`line[data-e="${k}"]`); if (!line) return; if (e.a === i) { line.setAttribute('x1', x); line.setAttribute('y1', y); } else { line.setAttribute('x2', x); line.setAttribute('y2', y); } });
+}
+document.addEventListener('pointerdown', ev => {
+  const node = ev.target.closest && ev.target.closest('.gnode'); if (!node || !gstate) return;
+  ev.preventDefault();
+  const i = +node.dataset.n; const p = svgPoint(gstate.svg, ev); const n = gstate.nodes[i];
+  gstate.drag = { i, ox: p.x - n.x, oy: p.y - n.y, sx: ev.clientX, sy: ev.clientY, moved: false, pid: ev.pointerId };
+  try { gstate.svg.setPointerCapture(ev.pointerId); } catch (e) {}
+});
+document.addEventListener('pointermove', ev => {
+  if (!gstate || !gstate.drag) return; const d = gstate.drag;
+  if (Math.abs(ev.clientX - d.sx) + Math.abs(ev.clientY - d.sy) > 4) d.moved = true;
+  if (!d.moved) return;
+  const p = svgPoint(gstate.svg, ev); moveNode(d.i, p.x - d.ox, p.y - d.oy);
+});
+document.addEventListener('pointerup', ev => {
+  if (!gstate || !gstate.drag) return; const d = gstate.drag; gstate.drag = null;
+  try { gstate.svg.releasePointerCapture(d.pid); } catch (e) {}
+  if (!d.moved) { const n = gstate.nodes[d.i]; go('#' + n.type + '/' + n.id); }
+});
+
+/* =========================================================
+   Recherche globale
+   ========================================================= */
+let gres = [];
+function showResults() {
+  const q = $('#gsearch').value; const box = $('#gresults');
+  if (!q.trim()) { box.hidden = true; return; }
+  gres = searchAll(q); ui.gsel = 0;
+  box.innerHTML = gres.length ? gres.map((r, i) => { const sub = TYPES[r.t].sub(r.e); return `<a class="gr t-${r.t} ${i === 0 ? 'on' : ''}" data-nav="${r.t}/${esc(r.e.id)}"><span class="kind">${esc(TYPES[r.t].short)}</span><span><div>${esc(TYPES[r.t].title(r.e))}</div>${sub ? `<div class="gsub">${esc(sub)}</div>` : ''}</span></a>`; }).join('') : '<div class="gempty">Aucun résultat.</div>';
+  box.hidden = false;
+}
+function hidePops() { $('#gresults').hidden = true; $('#menuPop').hidden = true; $('#themePop').hidden = true; }
+
+/* =========================================================
+   Import / export
+   ========================================================= */
+function exportJSON() {
+  const d = new Date(); const pad = n => String(n).padStart(2, '0');
+  const name = `registre-mj-${slug(table.code || table.name)}-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  const blob = new Blob([JSON.stringify(Object.assign({ table: { code: table.code, name: table.name } }, state), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  toast('Registre exporté : ' + name);
+}
+// Rapproche les PJ d'un ancien registre (fiches tenues à la main) des fiches de la plateforme, par nom ou joueur.
+function matchOldPJ(old) {
+  const keys = [old.nom, old.joueur].map(norm).filter(Boolean);
+  const hit = PJS.find(p => [p.nom, p.joueur, p.ownerName, p._row.name].map(norm).some(k => k && keys.includes(k)));
+  return hit ? hit.id : null;
+}
+function importFile(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    let obj; try { obj = JSON.parse(r.result); } catch (e) { alert("Ce fichier n'est pas un JSON valide."); return; }
+    if (!obj || !['pnj', 'lieux', 'quetes', 'seances'].some(t => Array.isArray(obj[t]))) { alert('Ce fichier ne ressemble pas à un registre.'); return; }
+    const remap = {}; let unmatched = [];
+    if (Array.isArray(obj.pj)) obj.pj.forEach(old => { const id = matchOldPJ(old || {}); if (id) remap[old.id] = id; else unmatched.push((old && (old.nom || old.joueur)) || '?'); });
+    const counts = ['pnj', 'lieux', 'quetes', 'seances'].map(t => (Array.isArray(obj[t]) ? obj[t].length : 0) + ' ' + TYPES[t].tab).join(', ');
+    let msg = `Remplacer tout le registre actuel par ce fichier ?\n(${counts})`;
+    if (Array.isArray(obj.pj) && obj.pj.length) msg += `\n\nAncien format : ${Object.keys(remap).length} PJ rattaché(s) aux fiches de la table (leurs notes MJ sont reprises).` + (unmatched.length ? `\nNon rattachés (notes ignorées) : ${unmatched.join(', ')}.` : '');
+    if (!confirm(msg)) return;
+    const fixLiens = arr => (Array.isArray(arr) ? arr : []).map(l => Object.assign({}, l, { id: remap[l.id] || l.id }));
+    const next = migrate(Object.assign({}, obj, { pjNotes: obj.pjNotes || {} }));
+    ['pnj', 'lieux', 'quetes', 'seances'].forEach(t => next[t].forEach(e => { e.liens = normList('liens', fixLiens(e.liens)).filter(l => l.id); }));
+    next.seances.forEach(s => { const so = {}; Object.keys(s.xp.solo).forEach(k => { so[remap[k] || k] = s.xp.solo[k]; }); s.xp.solo = so; });
+    if (Array.isArray(obj.pj)) obj.pj.forEach(old => { const id = remap[old.id]; if (!id) return; next.pjNotes[id] = normNote({ tags: old.tags, liens: fixLiens(old.liens), notes: [old.notes, old.motivations ? 'Motivations : ' + old.motivations : ''].filter(Boolean).join('\n\n'), secrets: old.secrets, pistes: old.pistes }); });
+    state = next; ui.gpos = {}; cancelEditSilently(); save(); toast('Registre importé'); go('#');
+  };
+  r.readAsText(file);
+}
+
+/* =========================================================
+   Évènements
+   ========================================================= */
+let toastT = null;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
+function addCatalog(key) {
+  const inp = document.querySelector(`[data-cat-input="${key}"]`); if (!inp) return;
+  const v = inp.value.trim(); if (!v) return;
+  collectForm();
+  const kind = key === 'antQual' ? 'qualites' : 'eclats'; const hit = kind === 'qualites' ? cxQ(v) : cxE(v);
+  let name = v;
+  if (hit) { const prec = /\(([^)]*)\)\s*$/.exec(v); name = norm(v) === norm(hit.nom) ? hit.nom : (prec ? hit.nom + ' (' + prec[1] + ')' : hit.nom); }
+  if (!ui.draft[key].some(x => norm(x) === norm(name))) ui.draft[key].push(name);
+  rerenderDetail(`[data-cat-input="${key}"]`);
+}
+function genAddManual(k) {
+  const inp = document.querySelector(`[data-gen-add="${k}"]`); if (!inp) return;
+  const v = inp.value.trim(); if (!v) return;
+  const it = k === 'q' ? cxQ(v) : cxE(v);
+  const p = { nom: it ? it.nom : v, prec: '', lock: true, auto: false };
+  if (!ui.gen[k].some(x => norm(baseName(x.nom)) === norm(baseName(p.nom)))) { prefillPrecision(p, k); ui.gen[k].push(p); genEnsureDeps(); saveGen(); }
+  rerenderGen(`[data-gen-add="${k}"]`);
+}
+function renderThemePop() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'classique';
+  $('#themePop').innerHTML = THEMES.map(([k, l]) => `<button data-act="theme" data-theme="${k}" class="${cur === k ? 'active' : ''}"><span>${esc(l)}</span><span class="check">✓</span></button>`).join('');
+}
+
+document.addEventListener('click', ev => {
+  const nav = ev.target.closest('[data-nav]');
+  if (nav) { ev.preventDefault(); hidePops(); const v = nav.dataset.nav; $('#gsearch').value = ''; go(v === 'accueil' ? '#' : '#' + v); return; }
+  const a = ev.target.closest('[data-act]');
+  if (!a) { if (!ev.target.closest('.menu')) { $('#menuPop').hidden = true; $('#themePop').hidden = true; } if (!ev.target.closest('.search-wrap')) $('#gresults').hidden = true; return; }
+  const act = a.dataset.act; const i = +a.dataset.i;
+  if (act !== 'menu') $('#menuPop').hidden = true;
+  if (act !== 'theme-menu') $('#themePop').hidden = true;
+  switch (act) {
+    case 'menu': $('#menuPop').hidden = !$('#menuPop').hidden; break;
+    case 'theme-menu': renderThemePop(); $('#themePop').hidden = !$('#themePop').hidden; break;
+    case 'theme': { const k = a.dataset.theme; if (k === 'classique') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', k); try { if (k === 'classique') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, k); } catch (e) {} break; }
+    case 'new': if (ui.editing && !confirm('Abandonner les modifications en cours ?')) return; startEdit(true, a.dataset.type); break;
+    case 'new-codex': if (ui.editing && !confirm('Abandonner les modifications en cours ?')) return; startEdit(true, 'pnj', {}); { const el = $('[data-codex-ref]'); if (el) el.focus(); } toast('Tape le nom d\'une Divinité, d\'un Titan ou d\'un Dragon, puis « Remplir depuis le Codex ».'); break;
+    case 'codex-fill': { collectForm(); const inp = $('[data-codex-ref]'); const ref = parseCodexRef(inp && inp.value); if (!ref) { toast(CX.divinites.length ? 'Introuvable dans le Codex.' : "Le Codex n'est pas chargé."); break; } codexFillDraft(ref); rerenderDetail(); toast('Fiche remplie depuis le Codex'); break; }
+    case 'arch-apply': collectForm(); applyArchToDraft(); break;
+    case 'edit': startEdit(false); break;
+    case 'cancel': cancelEdit(); break;
+    case 'save': commit(); break;
+    case 'delete': removeCurrent(); break;
+    case 'li-add': { collectForm(); const k = a.dataset.key; ui.draft[k] = ui.draft[k] || []; ui.draft[k].push(LIST_DEFS[k].blank()); rerenderDetail(`[data-li^="${k}|${ui.draft[k].length - 1}|"]:not([type=checkbox])`); break; }
+    case 'li-rm': { collectForm(); ui.draft[a.dataset.key].splice(i, 1); rerenderDetail(); break; }
+    case 'cat-add': addCatalog(a.dataset.key); break;
+    case 'cat-rm': collectForm(); ui.draft[a.dataset.key].splice(i, 1); rerenderDetail(); break;
+    case 'toggle-li': {
+      const e = current(); const k = a.dataset.key;
+      if (e && e[k] && e[k][i]) { e[k][i][a.dataset.fk] = a.checked; save(); rerenderDetail(); $('#items').innerHTML = renderItems(ui.tab);
+        if (k === 'objectifs' && a.checked) toast('Jalon atteint : +1 XP de groupe à noter dans la séance du jour.'); }
+      break; }
+    case 'hp': { const e = current(); if (!e) break; const k = +a.dataset.k || 0; const degs = e.antDegs || (e.antDegs = []); const cur = degs[k] || 0; degs[k] = (cur === i + 1) ? i : i + 1; save(); rerenderDetail(); break; }
+    case 'hp-reset': { const e = current(); if (e) { e.antDegs = []; save(); rerenderDetail(); } break; }
+    case 'copy-pnj': { const e = current(); if (e) copyText(antagText(e)); break; }
+    case 'pool': {
+      const k = a.dataset.p, d = +a.dataset.d, p = state.pools;
+      const max = k === 'momentum' ? momentumMax() : k === 'collat' ? 10 : Infinity;
+      const before = p[k];
+      p[k] = d === 0 ? 0 : Math.max(0, Math.min(max, num(p[k]) + d));
+      save();
+      if (k === 'momentum' && before < max && p[k] >= max) toast('Réserve de Momentum pleine : 1 XP de groupe.');
+      if (k === 'collat' && before < 10 && p[k] >= 10) toast('Dommages Collatéraux : la réserve est pleine, à lancer.');
+      render(); break; }
+    case 'xp-pleine': { const s = lastSeance(); if (!s) break; s.xp.groupe.pleine = num(s.xp.groupe.pleine) + 1; state.pools.momentum = 0; save(); toast(`+1 XP de groupe noté dans « ${TYPES.seances.title(s)} ». Momentum remis à zéro.`); render(); break; }
+    case 'export': exportJSON(); break;
+    case 'import': $('#fileImport').value = ''; $('#fileImport').click(); break;
+    case 'print': window.print(); break;
+    case 'reload-chars': reloadChars(true); break;
+    case 'codex-sync': syncCodex(true); break;
+    case 'show-sql': ui.sqlOpen = true; renderBanners(); window.scrollTo(0, 0); break;
+    case 'hide-sql': ui.sqlOpen = false; renderBanners(); break;
+    case 'copy-sql': copyText(SQL_SETUP); break;
+    case 'conflict-load': resolveConflict(false); break;
+    case 'conflict-keep': if (confirm('Écraser la version enregistrée par celle affichée ici ?')) resolveConflict(true); break;
+    case 'recover-yes': state = migrate(store.recovery.data); store.recovery = null; save(); render(); toast('Modifications récupérées'); break;
+    case 'recover-no': store.recovery = null; writeLocal(true); renderBanners(); break;
+    case 'reset':
+      if (!confirm('Vider tout le registre (PNJ, lieux, quêtes, séances, notes sur les PJ) ? Exporte d\'abord si besoin.')) return;
+      if (!confirm('Vraiment ? Les fiches des joueurs ne sont pas touchées, mais tout le reste sera effacé.')) return;
+      state = emptyRegistre(); ui.gpos = {}; cancelEditSilently(); save(); toast('Registre vidé'); go('#'); break;
+    case 'meta-edit': ui.metaEdit = true; render(); break;
+    case 'meta-cancel': ui.metaEdit = false; render(); break;
+    case 'meta-save':
+      state.meta.titre = $('#metaTitre').value.trim(); state.meta.pitch = $('#metaPitch').value; state.meta.prochaine = $('#metaNext').value;
+      state.meta.bareme = $('#metaBareme').value; state.meta.collat = $('#metaCollat').checked;
+      ui.metaEdit = false; save(); render(); break;
+    case 'relayout': ui.gpos = {}; drawGraph(true); break;
+    case 'lieux-view': prefs.lieuxView = a.dataset.v; lsSet(PREFS_KEY, prefs); if (prefs.lieuxView === 'carte' && ui.sel.lieux) ui.mapFocus = ui.sel.lieux; render(); break;
+    case 'lieu-map': prefs.lieuxView = 'carte'; lsSet(PREFS_KEY, prefs); ui.mapFocus = a.dataset.id; ui.mapView = null; render(); break;
+    case 'lieu-open': prefs.lieuxView = 'liste'; lsSet(PREFS_KEY, prefs); go('#lieux/' + a.dataset.id); break;
+    case 'lieu-new-here': if (LMAP) ui.mapView = { c: LMAP.map.getCenter(), z: LMAP.map.getZoom() }; startEdit(true, 'lieux', { lat: +a.dataset.lat, lng: +a.dataset.lng }); { const el = $('#editForm input[data-f="nom"]'); if (el) el.focus(); } break;
+    case 'map-home': ui.mapView = null; ui.mapFocus = null; if (LMAP) { const pts = state.lieux.filter(hasCoords).map(l => [parseFloat(l.lat), parseFloat(l.lng)]); if (pts.length > 1) LMAP.map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); else LMAP.map.setView(pts[0] || [MAP_HOME.lat, MAP_HOME.lng], pts[0] ? 14 : MAP_HOME.zoom); } break;
+    case 'gen-roll': genRoll(a.dataset.k); rerenderGen(); break;
+    case 'gen-reset': { const keepPat = ui.gen.patron; ui.gen = GEN_BLANK(); ui.gen.patron = keepPat; ui.gen._seeded = true; genApplyArch(); saveGen(); rerenderGen(); break; }
+    case 'gen-lock': { const p = ui.gen[a.dataset.k][i]; if (p) { p.lock = !p.lock; saveGen(); rerenderGen(); } break; }
+    case 'gen-rm': { ui.gen[a.dataset.k].splice(i, 1); genEnsureDeps(); saveGen(); rerenderGen(); break; }
+    case 'gen-add': genAddManual(a.dataset.k); break;
+    case 'gen-talent': genRollTalent(true); saveGen(); rerenderGen(); break;
+    case 'gen-save': genSavePNJ(); break;
+    case 'gen-copy': copyText(antagText(genBuild())); break;
+  }
+});
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (el.id === 'gsearch') { showResults(); return; }
+  if (el.classList.contains('lfilter')) { const t = el.dataset.type; ui.filter[t] = el.value; $('#items').innerHTML = renderItems(t); return; }
+  if (el.dataset.g && ['nom', 'drive', 'primUse', 'secUse', 'n'].includes(el.dataset.g)) { ui.gen[el.dataset.g] = el.value; saveGen(); updateGenPreview(); return; }
+  if (el.dataset.gp) { const [k, i] = el.dataset.gp.split('|'); const p = ui.gen[k][+i]; if (p) { p.prec = el.value; saveGen(); updateGenPreview(); } }
+});
+document.addEventListener('change', ev => {
+  const el = ev.target;
+  if (el.classList.contains('lcat')) { const t = el.dataset.type; ui.cat[t] = el.value; $('#items').innerHTML = renderItems(t); return; }
+  if (el.dataset && el.dataset.gtype) { ui.graphTypes[el.dataset.gtype] = el.checked; drawGraph(); return; }
+  if (el.id === 'fileImport' && el.files && el.files[0]) { importFile(el.files[0]); return; }
+  if (el.dataset && el.dataset.gbook) { const set = new Set(genBooks()); if (el.checked) set.add(el.dataset.gbook); else set.delete(el.dataset.gbook); ui.gen.books = LIVRES.filter(b => set.has(b)); saveGen(); rerenderGen(); return; }
+  if (el.dataset && el.dataset.adj) { ui.gen.adj[el.dataset.adj] = el.checked; saveGen(); updateGenPreview(); return; }
+  if (el.dataset && el.dataset.g) {
+    const k = el.dataset.g; const g = ui.gen;
+    if (k === 'prereq') g.prereq = el.checked;
+    else if (['nom', 'drive', 'primUse', 'secUse', 'n'].includes(k)) { g[k] = el.value; saveGen(); updateGenPreview(); return; }
+    else g[k] = el.value;
+    if (k === 'arch') { g.books = null; g.nq = /^sbire$/i.test(g.arch) ? 0 : (g.nq || 1); if (!archNoEclats() && !num(g.ne) && !/^sbire$/i.test(g.arch)) g.ne = 1; g.talent = ''; genApplyArch(); genRoll('all'); }
+    if (k === 'patron') { g.q.concat(g.e).forEach(p => { const it = cxQ(p.nom) || cxE(p.nom); if (needsPrecision(it) === 'sphère' && !p.lock) p.prec = ''; }); g.q.forEach(p => prefillPrecision(p, 'q')); g.e.forEach(p => prefillPrecision(p, 'e')); g.talent = ''; genRollTalent(true); }
+    saveGen(); rerenderGen();
+  }
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') hidePops();
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's' && ui.editing) { ev.preventDefault(); commit(); }
+  if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.catInput) { ev.preventDefault(); addCatalog(ev.target.dataset.catInput); }
+  if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.genAdd) { ev.preventDefault(); genAddManual(ev.target.dataset.genAdd); }
+  if (ev.target.id === 'gsearch' && gres.length && !$('#gresults').hidden) {
+    const items = [...document.querySelectorAll('#gresults .gr')];
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); ui.gsel = (ui.gsel + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach((x, k) => x.classList.toggle('on', k === ui.gsel)); items[ui.gsel].scrollIntoView({ block: 'nearest' }); }
+    if (ev.key === 'Enter') { ev.preventDefault(); items[ui.gsel].click(); }
+  }
+});
+document.addEventListener('focusin', ev => { if (ev.target.id === 'gsearch' && ev.target.value.trim()) showResults(); });
+window.addEventListener('hashchange', onHash);
+window.addEventListener('resize', setChromeH);
+window.addEventListener('beforeunload', ev => { if (store.localTimer) writeLocal(false); if (store.dirty && !store.inflight) pushRemote(); if (ui.editing) { ev.preventDefault(); ev.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => {
+  if (!table) return;
+  if (document.visibilityState === 'hidden') { if (store.localTimer) writeLocal(false); if (store.dirty) pushRemote(); }
+  else { checkRemoteFresh(); if (Date.now() - charsAt > 60000 && !ui.editing) reloadChars(false); }
+});
+
+function buildDatalists() {
+  const opt = v => `<option value="${esc(v)}"></option>`;
+  const pat = genPatron();
+  $('#datalists').innerHTML =
+    `<datalist id="dl-qualites">${CX.qualites.map(x => `<option value="${esc(x.nom)}" label="${esc(x.livre + ' · ' + x.category)}"></option>`).join('')}</datalist>` +
+    `<datalist id="dl-eclats">${CX.eclats.map(x => `<option value="${esc(x.nom)}" label="${esc(x.livre + ' · ' + x.category + (x.cout && x.cout !== 'Aucun' ? ' · ' + x.cout : ''))}"></option>`).join('')}</datalist>` +
+    `<datalist id="dl-codex">${codexOptions().map(opt).join('')}</datalist>` +
+    `<datalist id="dl-pantheons">${CX.pantheons.map(x => opt(x.nom)).join('')}</datalist>` +
+    `<datalist id="dl-arch">${ARCHS().map(x => opt(x.nom)).join('')}</datalist>` +
+    `<datalist id="dl-pool">${POOL_SUGG.map(opt).join('')}</datalist>` +
+    `<datalist id="dl-gen-sph">${(pat && pat.spheres && pat.spheres.length ? pat.spheres : CX.spheres.map(s => s.nom)).map(opt).join('')}</datalist>`;
+}
+
+/* =========================================================
+   Démarrage
+   ========================================================= */
+function showGate(msg, html) { $('#gate-message').textContent = msg; $('#gate-tables').innerHTML = html || ''; $('#screen-gate').hidden = false; $('#app').hidden = true; }
+async function init() {
+  loadCodexCache();
+  try {
+    const lib = await import(SUPABASE_LIB_URL);
+    sb = lib.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  } catch (e) { showGate('Impossible de charger la connexion à la plateforme. Vérifie ta connexion internet, puis recharge la page.'); return; }
+  let session = null;
+  try { const r = await sb.auth.getSession(); session = r.data && r.data.session; } catch (e) {}
+  if (!session) { showGate("Tu dois être connecté pour ouvrir le registre. Connecte-toi depuis l'accueil, puis reviens ici."); return; }
+  user = session.user;
+  const code = (new URLSearchParams(location.search).get('table') || '').trim().toLowerCase();
+  if (!code) {
+    try {
+      const r = await sb.from('table_members').select('table_id, tables(id, code, name, created_by)').eq('user_id', user.id);
+      const mine = (r.data || []).map(x => x.tables).filter(t => t && t.created_by === user.id);
+      showGate(mine.length ? 'Choisis la table dont tu es le MJ :' : "Tu n'as créé aucune table : le registre est réservé à la personne qui crée la table.",
+        mine.map(t => `<a class="btn" href="?table=${encodeURIComponent(t.code)}">${esc(t.name)} (${esc(t.code)})</a>`).join(''));
+    } catch (e) { showGate('La plateforme ne répond pas pour le moment.'); }
+    return;
+  }
+  try {
+    const r = await sb.from('tables').select('*').eq('code', code).maybeSingle();
+    if (r.error || !r.data) { showGate('Table « ' + code + " » introuvable, ou tu n'en fais pas partie."); return; }
+    table = r.data;
+  } catch (e) { showGate('La plateforme ne répond pas pour le moment.'); return; }
+  if (table.created_by !== user.id) { showGate("Le registre du MJ est réservé à la personne qui a créé la table « " + table.name + " »."); return; }
+  try { await Promise.all([loadMembers(), loadChars(), loadJournal()]); } catch (e) { toast('Fiches des joueurs indisponibles : ' + (e.message || e)); }
+  try { await loadRegistre(); }
+  catch (e) { showGate('Impossible de lire le registre sur la plateforme (' + (e.message || e) + '). Recharge la page dans un instant.'); return; }
+  $('#screen-gate').hidden = true; $('#app').hidden = false;
+  $('#brandSub').textContent = table.name + ' · ' + table.code;
+  $('#lnkTable').href = 'index.html?table=' + encodeURIComponent(table.code);
+  $('#lnkJournal').href = 'journal.html?table=' + encodeURIComponent(table.code);
+  document.title = 'Registre du MJ — ' + table.name;
+  buildDatalists();
+  parseHash();
+  render();
+  syncCodex(false);
+  window.__registre = { get state() { return state; }, ui, store, CX, get PJS() { return PJS; } };
+}
+init();
+</script>
+</body>
+</html>

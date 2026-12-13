@@ -133,6 +133,7 @@ input::placeholder { color: var(--text-faint); font-style: italic; }
       <a href="codex.html" target="_blank" rel="noopener" class="btn btn-sm" style="flex:1;justify-content:center;">📖 Codex</a>
       <a id="lobby-journal-link" href="journal.html" target="_blank" rel="noopener" class="btn btn-sm" style="flex:1;justify-content:center;">📓 Journal</a>
     </div>
+    <a id="lobby-mj-link" href="mj.html" target="_blank" rel="noopener" class="btn btn-sm btn-gold btn-block" style="display:none;margin-top:8px;">🎲 Registre du MJ</a>
     <div style="margin-top:8px;">
       <button type="button" class="btn btn-sm btn-ghost btn-block" id="lobby-leave-table-btn">Changer de table</button>
     </div>
@@ -260,7 +261,7 @@ async function loadMyTables() {
   var el = document.getElementById('lobby-my-tables-list');
   el.textContent = 'Chargement…';
   try {
-    var res = await supabase.from('table_members').select('table_id, tables(id, code, name)').eq('user_id', currentUser.id);
+    var res = await supabase.from('table_members').select('table_id, tables(id, code, name, created_by)').eq('user_id', currentUser.id);
     if (res.error) { el.textContent = 'Erreur : ' + res.error.message; return; }
     var rows = res.data || [];
     if (!rows.length) { el.textContent = "Tu n'as encore rejoint aucune table."; return; }
@@ -327,6 +328,10 @@ async function setActiveTable(table) {
   document.getElementById('lobby-table-card').style.display = '';
   document.getElementById('lobby-table-name').textContent = table.name + ' (' + table.code + ')';
   document.getElementById('lobby-journal-link').href = 'journal.html?table=' + encodeURIComponent(table.code);
+  // Le registre du MJ n'est proposé qu'à la personne qui a créé la table.
+  var mjLink = document.getElementById('lobby-mj-link');
+  mjLink.href = 'mj.html?table=' + encodeURIComponent(table.code);
+  mjLink.style.display = (currentUser && table.created_by === currentUser.id) ? '' : 'none';
   await loadMembers();
   await loadCharacters();
 }
