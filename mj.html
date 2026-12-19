@@ -1077,6 +1077,19 @@ function xpRegistre(id) { return state.seances.reduce((a, s) => a + xpFor(s, id)
 function lastSeance() { return state.seances.slice().sort(sortSeances)[0] || null; }
 function sortSeances(a, b) { return num(b.numero) - num(a.numero) || String(b.date).localeCompare(String(a.date)); }
 function hasCoords(e) { return e && e.lat !== '' && e.lng !== '' && e.lat != null && e.lng != null && !isNaN(parseFloat(e.lat)) && !isNaN(parseFloat(e.lng)); }
+// Notes du joueur : blocs { titre, texte } (fiche actuelle) ; une fiche pas encore rouverte depuis
+// la mise à jour garde l'ancien texte unique « notes », lu comme un premier bloc « Notes » (comme le fait la fiche).
+function pjNotesBlocs(d) {
+  const out = [];
+  if (typeof d.notes === 'string' && d.notes.trim()) out.push({ titre: 'Notes', texte: d.notes });
+  (Array.isArray(d.notesBlocs) ? d.notesBlocs : []).forEach(b => {
+    if (!b || typeof b !== 'object') return;
+    const texte = typeof b.texte === 'string' ? b.texte : '';
+    const titre = typeof b.titre === 'string' ? b.titre.trim() : '';
+    if (texte.trim()) out.push({ titre, texte });
+  });
+  return out;
+}
 function pjActes(p) { const d = p.d; return ACTES_FICHE.filter(([k]) => String(d[k] || '').trim()).map(([k, l]) => ({ type: l, texte: String(d[k]).trim(), fait: !!d[k + 'Done'] })); }
 function pjDestins(p) {
   const d = p.d, out = [];
@@ -1115,6 +1128,7 @@ function haystack(e, t) {
     (d.spheres || []).forEach(s => walk(s && s.name)); (d.vocations || []).forEach(v => walk(v && v.name));
     PRIV_FICHE.forEach(([k]) => (Array.isArray(d[k]) ? d[k] : []).forEach(x => walk(x && x.nom)));
     pjActes(e).forEach(a => walk(a.texte));
+    pjNotesBlocs(d).forEach(b => { walk(b.titre); walk(b.texte); });
   } else for (const [k, v] of Object.entries(e)) { if (k === 'id' || k === 'liens' || k === 'cache' || k === 'xp' || k === 'antDegs') continue; walk(v); }
   return norm(parts.join(' '));
 }
@@ -1400,7 +1414,8 @@ function viewPJ(e) {
   // Expérience
   const xr = xpRegistre(e.id);
   h += `<section class="sec"><h3>Expérience</h3><div class="xpbox"><div><div class="flabel">Sur la fiche</div><div class="big">${num(d.xpTotale)}</div><div class="hint">dépensée ${num(d.xpDepensee)} · reste ${num(d.xpTotale) - num(d.xpDepensee)}</div></div><div><div class="flabel">Attribuée en séance (registre)</div><div class="big">${xr}</div><div class="hint">${state.seances.length} séance(s) notée(s)</div></div></div></section>`;
-  if (String(d.notes || '').trim()) h += `<section class="sec"><details><summary class="mini" style="cursor:pointer">Notes du joueur (sur sa fiche)</summary><div class="txt" style="margin-top:6px">${esc(d.notes)}</div></details></section>`;
+  const blocs = pjNotesBlocs(d);
+  if (blocs.length) h += `<section class="sec"><h3>Notes du joueur (fiche) · ${blocs.length} bloc${blocs.length > 1 ? 's' : ''}</h3>${blocs.map(b => `<details class="cat"><summary>${b.titre ? esc(b.titre) : '<i>Sans titre</i>'}</summary><div class="cdesc">${esc(b.texte)}</div></details>`).join('')}</section>`;
   // Notes du MJ
   let mj = '';
   if (e.notes) mj += `<div class="field wide"><div class="flabel">Notes</div><div class="txt">${rich(e.notes)}</div></div>`;
