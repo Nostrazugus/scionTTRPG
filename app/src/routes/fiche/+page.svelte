@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
+	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import { visibleFamilies, type FicheSummary } from '#lib/fiche/sections.ts';
 
 	// Valeurs provisoires : la vraie fiche sera chargée depuis Supabase (étape 1, suite).
@@ -43,6 +44,7 @@
 			<p class="sub">Légende {summary.legendTotal}</p>
 		</div>
 		<div class="tools">
+			<UserMenu />
 			<ThemePicker />
 		</div>
 	</header>
@@ -132,6 +134,10 @@
 	.tools {
 		margin-left: auto;
 		align-self: flex-start;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 8px;
 	}
 	.nav {
 		display: flex;

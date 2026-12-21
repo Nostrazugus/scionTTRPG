@@ -2,6 +2,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import '#lib/styles/global.css';
 	import { theme } from '#lib/theme/theme.svelte.ts';
+	import AuthGate from '#lib/ui/AuthGate.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -22,4 +23,6 @@
 	/>
 </svelte:head>
 
-{@render children()}
+<AuthGate>
+	{@render children()}
+</AuthGate>
