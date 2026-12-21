@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scion — Fiche papier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   Écran : panneau de choix dans le style « Grimoire » du Codex, puis l'aperçu des feuilles.
+   Impression : uniquement les feuilles A4, noir sur blanc.
+   ============================================================ */
+:root {
+  color-scheme: dark;
+  --bg: #14121a;
+  --parchment: #ece3ce;
+  --gold-bright: #bfa84f;
+  --frame: #6b5a36;
+  --frame-soft: #3d3524;
+  --page: #1a1720;
+  --ink-soft: #cfc6e0;
+  --font-text: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body: 'Work Sans', system-ui, sans-serif;
+
+  /* Feuilles imprimées */
+  --p-ink: #1d1a21;
+  --p-soft: #5a5360;
+  --p-rule: #8c8592;
+  --p-hair: #c4bec8;
+  --p-accent: #6e5420;
+  --lh: 6.4mm;          /* hauteur d'une ligne d'écriture */
+  --mark: 3.3mm;        /* diamètre d'un rond / côté d'une case */
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--parchment); font-family: var(--font-body); min-height: 100vh;
+  background-image: radial-gradient(ellipse 900px 500px at 15% -10%, rgba(198,161,91,0.08), transparent 60%),
+                    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(166,72,90,0.07), transparent 55%);
+  background-attachment: fixed;
+}
+button { font-family: var(--font-body); cursor: pointer; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+
+/* ---------- Panneau ---------- */
+#panel { max-width: 860px; margin: 0 auto; padding: 34px 20px 10px; }
+#masthead { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; margin-bottom: 26px; }
+.masthead-rule { width: 100%; display: flex; align-items: center; gap: 18px; margin-bottom: 4px; }
+.masthead-rule span { flex: 1; height: 1px; background: var(--frame); }
+.masthead-rule svg { flex: none; stroke: var(--gold-bright); }
+#masthead h1 { margin: 0; font-family: var(--font-text); font-size: clamp(36px, 7vw, 54px); line-height: 1.05; font-weight: 500; font-style: italic; }
+#masthead h1 span { font-style: normal; font-weight: 600; color: var(--gold-bright); }
+.masthead-sub { margin: 0; font-family: var(--font-text); font-style: italic; font-size: 17px; color: var(--ink-soft); max-width: 600px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 16px; border: 1px solid var(--frame); border-radius: 4px;
+  background: transparent; color: var(--parchment); font-size: 14px; text-decoration: none;
+  transition: border-color .15s ease, color .15s ease;
+}
+.btn:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
+.btn-gold { border-color: var(--gold-bright); color: var(--gold-bright); }
+.btn-sm { min-height: 34px; padding: 0 12px; font-size: 13px; }
+
+.frame {
+  margin: 9px; padding: 24px 28px 26px;
+  background: var(--page); border: 1px solid var(--frame-soft);
+  outline: 1px solid var(--frame); outline-offset: 8px;
+}
+.who { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.who label { flex: 1 1 220px; display: flex; flex-direction: column; gap: 5px; font-family: var(--font-text); font-size: 14.5px; font-variant: small-caps; letter-spacing: 0.1em; color: var(--ink-soft); }
+.who input {
+  height: 44px; width: 100%; background: var(--bg); color: var(--parchment); border: 1px solid var(--frame); border-radius: 4px;
+  padding: 0 12px; font-family: var(--font-body); font-size: 14.5px; letter-spacing: 0; font-variant: normal; outline: none;
+}
+.who input:focus { border-color: var(--gold-bright); }
+.who input::placeholder { color: var(--ink-soft); opacity: 0.7; font-style: italic; }
+.who-hint { margin: 0 0 4px; font-family: var(--font-text); font-style: italic; font-size: 14.5px; color: var(--ink-soft); }
+
+.chapter { margin-top: 22px; }
+.chapter h2 {
+  margin: 0 0 4px; font-family: var(--font-text); font-size: 17px; font-weight: 600; font-variant: small-caps; letter-spacing: 0.12em;
+  color: var(--gold-bright); padding-bottom: 6px; border-bottom: 1px solid var(--frame-soft);
+}
+.opt { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px dotted var(--frame-soft); }
+.opt-text { flex: 1; min-width: 0; font-family: var(--font-text); }
+.opt-name { font-size: 17px; }
+.opt-note { display: block; font-style: italic; font-size: 14px; color: var(--ink-soft); }
+.opt.off .opt-name { color: var(--ink-soft); }
+.stepper { flex: none; display: flex; align-items: center; border: 1px solid var(--frame); border-radius: 4px; }
+.stepper button { width: 40px; height: 40px; background: transparent; border: 0; color: var(--parchment); font-size: 18px; }
+.stepper button:hover { color: var(--gold-bright); }
+.stepper button:disabled { opacity: 0.35; cursor: default; }
+.stepper output { min-width: 50px; text-align: center; font-family: var(--font-text); font-size: 15px; white-space: nowrap; }
+.opt.off .stepper output { color: var(--ink-soft); }
+
+.actions { margin-top: 26px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.total { font-family: var(--font-text); font-style: italic; font-size: 16px; color: var(--ink-soft); }
+.print-tip { margin: 14px 0 0; text-align: center; font-family: var(--font-text); font-style: italic; font-size: 14.5px; color: var(--ink-soft); }
+.preview-head { margin: 34px 0 0; text-align: center; font-family: var(--font-text); font-size: 15px; font-variant: small-caps; letter-spacing: 0.14em; color: var(--ink-soft); }
+
+/* ---------- Aperçu ---------- */
+#sheets { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 18px 12px 60px; }
+.sheet-holder { zoom: var(--zoom, 1); }
+.sheet-holder .sheet { box-shadow: 0 6px 24px rgba(0,0,0,0.45); }
+
+/* ============================================================
+   FEUILLE A4
+   ============================================================ */
+.sheet {
+  width: 210mm; height: 297mm; padding: 9mm 10mm 7mm; overflow: hidden;
+  background: #fff; color: var(--p-ink); font-family: var(--font-text); font-size: 9pt; line-height: 1.25;
+  display: flex; flex-direction: column;
+}
+.sheet-in { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0.7mm double var(--p-rule); padding: 3.2mm 4.5mm 2.8mm; }
+
+/* En-tête de feuille */
+.sh-head { flex: none; text-align: center; margin-bottom: 2.6mm; }
+.sh-over { display: flex; align-items: center; gap: 3mm; font-size: 7.5pt; font-variant: small-caps; letter-spacing: 0.16em; color: var(--p-soft); }
+.sh-over::before, .sh-over::after { content: ""; flex: 1; border-top: 0.25mm solid var(--p-hair); }
+.sh-title { margin: 0.6mm 0 1.4mm; font-size: 19pt; font-weight: 600; line-height: 1.05; color: var(--p-accent); }
+.sh-who { display: flex; gap: 6mm; }
+.sh-who .f { flex: 1; }
+
+.sh-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2.2mm; overflow: hidden; }
+.sh-foot { flex: none; display: flex; justify-content: space-between; margin-top: 1.6mm; font-size: 6.5pt; font-style: italic; color: var(--p-soft); }
+
+/* Titres de section : petites capitales entre deux filets, losange au centre */
+.sec { display: flex; flex-direction: column; min-height: 0; }
+.sec.fill { flex: 1; }
+.sec > h2 {
+  margin: 0 0 1.4mm; display: flex; align-items: center; gap: 2.5mm;
+  font-size: 9.5pt; font-weight: 600; font-variant: small-caps; letter-spacing: 0.14em; color: var(--p-accent);
+}
+.sec > h2::before, .sec > h2::after { content: ""; flex: 1; border-top: 0.25mm solid var(--p-rule); }
+.sec > h2 span::before, .sec > h2 span::after { content: "◆"; font-size: 5pt; vertical-align: 0.5mm; margin: 0 1.6mm; color: var(--p-rule); }
+.sec-hint { margin: -0.8mm 0 1.2mm; text-align: center; font-size: 7pt; font-style: italic; color: var(--p-soft); }
+
+/* Champs */
+.lb { font-size: 7pt; font-variant: small-caps; letter-spacing: 0.09em; color: var(--p-soft); white-space: nowrap; }
+.f { display: flex; align-items: flex-end; gap: 1.6mm; min-width: 0; height: var(--lh); }
+.f .ln { flex: 1; min-width: 4mm; height: 100%; border-bottom: 0.25mm solid var(--p-rule); display: flex; align-items: flex-end; padding: 0 0 0.5mm 1mm; font-size: 10pt; font-style: italic; white-space: nowrap; overflow: hidden; }
+.f .lb { padding-bottom: 0.6mm; }
+.row { display: flex; gap: 4mm; align-items: flex-end; min-width: 0; }
+.row > * { flex: 1; }
+.row > .tight { flex: none; }
+.stack { display: flex; flex-direction: column; min-width: 0; }
+.stack > .lb { margin-top: 1mm; }
+.rl { height: var(--lh); flex: none; border-bottom: 0.25mm solid var(--p-hair); }
+.grow { flex: 1; min-height: calc(var(--lh) * 1.5); overflow: hidden; display: flex; flex-direction: column; }
+.grow > .lb { flex: none; margin-top: 1mm; }
+.grow .rl:first-of-type { border-bottom-color: var(--p-hair); }
+
+/* Ronds, cases, choix */
+.dots, .boxes { display: inline-flex; gap: 0.9mm; align-items: center; flex: none; }
+.dots i, .boxes i, i.box { display: inline-block; width: var(--mark); height: var(--mark); border: 0.25mm solid var(--p-ink); flex: none; }
+.dots i { border-radius: 50%; }
+.dots.big i { --mark: 3.8mm; }
+.dots .gap, .boxes .gap { width: 1mm; border: 0; }
+.ch { display: inline-flex; flex-wrap: wrap; gap: 0.6mm 2.6mm; align-items: center; font-size: 8pt; }
+.ch span { display: inline-flex; align-items: center; gap: 1mm; white-space: nowrap; }
+.ch i.box { --mark: 2.7mm; }
+.lvl { display: inline-flex; align-items: center; gap: 1.6mm; flex: none; }
+
+/* Cartes (pages répétables) */
+.cards { flex: 1; min-height: 0; display: grid; gap: 3mm; }
+.card { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0.8mm; border: 0.25mm solid var(--p-rule); padding: 1.6mm 2.6mm 2mm; }
+.card-head { display: flex; align-items: flex-end; gap: 2.5mm; padding-bottom: 0.6mm; }
+.card-kind { flex: none; font-size: 8pt; font-weight: 600; font-variant: small-caps; letter-spacing: 0.1em; color: var(--p-accent); padding-bottom: 0.8mm; }
+.card-head .f { flex: 1; }
+.card-head .f .ln { font-size: 10.5pt; }
+.sub-title { margin-top: 1mm; font-size: 7.5pt; font-weight: 600; font-variant: small-caps; letter-spacing: 0.12em; color: var(--p-accent); border-bottom: 0.2mm solid var(--p-hair); padding-bottom: 0.4mm; }
+.cols { flex: 1; min-height: 0; display: flex; gap: 3mm; }
+.cols > * { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.inset { border-left: 0.5mm solid var(--p-hair); padding-left: 2mm; display: flex; flex-direction: column; gap: 0.6mm; }
+
+/* ---------- Page 1 : Identité, Attributs, Compétences, Santé ---------- */
+.lineages { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2mm 7mm; }
+.lineage { display: flex; flex-direction: column; min-width: 0; }
+.lineage .lhead { display: flex; align-items: center; gap: 1.8mm; font-size: 8.5pt; font-weight: 600; }
+
+.attrs { display: grid; grid-template-columns: 23mm repeat(3, minmax(0, 1fr)); gap: 1.6mm 3mm; align-items: center; }
+.attrs .colh { text-align: center; font-size: 8.5pt; font-weight: 600; font-variant: small-caps; letter-spacing: 0.12em; color: var(--p-accent); }
+.attrs .rowh { display: flex; align-items: center; gap: 1.6mm; font-size: 8.3pt; font-weight: 600; font-variant: small-caps; letter-spacing: 0.08em; color: var(--p-accent); }
+.attrs .corner { font-size: 7pt; font-style: italic; color: var(--p-soft); }
+.attr { display: flex; align-items: center; justify-content: space-between; gap: 1.5mm; border: 0.25mm solid var(--p-hair); padding: 1.5mm 2mm; min-width: 0; }
+.attr b { font-weight: 600; font-size: 9pt; white-space: nowrap; }
+.attr .dots { --mark: 3.5mm; gap: 0.8mm; }
+
+.comps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; }
+.comp { display: flex; align-items: flex-end; gap: 2mm; height: 6.6mm; }
+.comp > i.box, .comp > .dots { margin-bottom: 1.1mm; }
+.comp b { flex: none; width: 30mm; font-weight: 600; font-size: 8.8pt; padding-bottom: 0.9mm; white-space: nowrap; }
+.comp .ln { flex: 1; height: 100%; border-bottom: 0.25mm solid var(--p-hair); position: relative; }
+.comp .ln::after { content: "spécialité"; position: absolute; right: 0; bottom: 0.5mm; font-size: 6pt; font-style: italic; color: var(--p-hair); }
+
+.combat-row { display: grid; grid-template-columns: 62mm minmax(0, 1fr); gap: 6mm; }
+.combat-stats { display: flex; flex-direction: column; gap: 2mm; }
+.cstat { display: flex; align-items: center; gap: 2.5mm; }
+.cstat .bigbox { flex: none; width: 12mm; height: 10mm; border: 0.3mm solid var(--p-ink); }
+.cstat b { display: block; font-size: 9.5pt; font-weight: 600; }
+.cstat small { display: block; font-size: 6.6pt; font-style: italic; color: var(--p-soft); line-height: 1.2; }
+
+.health { width: 100%; border-collapse: collapse; }
+.health th { text-align: left; font-size: 7pt; font-weight: 400; font-variant: small-caps; letter-spacing: 0.09em; color: var(--p-soft); padding: 0 0 0.6mm; }
+.health td { height: 6.2mm; border-top: 0.2mm solid var(--p-hair); padding: 0 2mm 0 0; vertical-align: middle; }
+.health td:first-child { width: 26mm; font-weight: 600; font-size: 9pt; }
+.health td.pen { width: 18mm; font-size: 8.5pt; }
+.health td.pen span { display: inline-block; min-width: 9mm; border-bottom: 0.25mm solid var(--p-rule); text-align: center; }
+.health .boxes { gap: 1.4mm; }
+.health .boxes i { --mark: 3.6mm; }
+
+/* ---------- Page 2 : Légende ---------- */
+.track { display: grid; grid-template-columns: 22mm repeat(12, 1fr); align-items: center; row-gap: 0.8mm; }
+.track .tl { font-size: 7pt; font-variant: small-caps; letter-spacing: 0.08em; color: var(--p-soft); }
+.track .num { text-align: center; font-size: 6.5pt; color: var(--p-soft); }
+.track .c { display: flex; justify-content: center; }
+.track .c i { display: block; width: 4mm; height: 4mm; border: 0.25mm solid var(--p-ink); border-radius: 50%; }
+.track .c.sq i { border-radius: 0; }
+.resources { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; }
+.res { display: flex; flex-direction: column; align-items: center; gap: 1.2mm; }
+.res .lb { font-size: 7.5pt; }
+.res .boxes { gap: 1.2mm; }
+.res .boxes i { --mark: 3.9mm; }
+.axis { display: flex; align-items: flex-end; gap: 4mm; }
+.axis .f { flex: 1; }
+.axis .dots { margin-bottom: 1mm; }
+.axis .lb.t { flex: none; width: 37mm; padding-bottom: 1mm; }
+.acte { display: flex; align-items: flex-end; gap: 2.4mm; }
+.acte > i.box { margin-bottom: 1.2mm; }
+.acte .an { flex: none; width: 27mm; font-weight: 600; font-size: 8.5pt; padding-bottom: 0.9mm; }
+.acte .f { flex: 1; }
+.titres { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; }
+
+/* ---------- Page 3 : Vocations & Chemins ---------- */
+.vocs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+.voc { border: 0.25mm solid var(--p-hair); padding: 1.6mm 2.4mm 2mm; display: flex; flex-direction: column; gap: 0.6mm; }
+.voc .vhead { display: flex; align-items: flex-end; gap: 2mm; }
+.voc .vhead .f { flex: 1; }
+.voc .vhead .f .ln { font-size: 10.5pt; }
+.voc .vhead .dots { margin-bottom: 1.2mm; }
+.voc > .lb { margin-bottom: -0.6mm; }
+.voc .talent { display: flex; align-items: flex-end; gap: 1.6mm; }
+.voc .talent .lb { width: 11mm; padding-bottom: 0.7mm; }
+.voc .talent .f { flex: 1; }
+.chemins { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 4mm; }
+.chemin { border: 0.25mm solid var(--p-hair); padding: 1.4mm 2.4mm 2mm; display: flex; flex-direction: column; gap: 0.5mm; }
+.chemin-t { font-size: 8.5pt; font-weight: 600; color: var(--p-accent); }
+.prio { display: inline-flex; align-items: flex-end; gap: 1.2mm; flex: none; }
+.prio i.box { --mark: 4.6mm; margin-bottom: 0.4mm; }
+.cond-head { display: flex; align-items: flex-end; gap: 2mm; }
+.cond-head .f { flex: 1; }
+.cond-head i.box { margin-bottom: 1.2mm; }
+.conds { display: grid; grid-template-columns: 1fr; }
+.cond-row { display: grid; grid-template-columns: 4mm 1.1fr 1.6fr 1.3fr; gap: 3mm; align-items: flex-end; }
+.cond-row > i.box { margin-bottom: 1.2mm; }
+.cond-row .hdr { font-size: 7pt; font-variant: small-caps; letter-spacing: 0.09em; color: var(--p-soft); }
+.cond-row .rl { border-bottom-color: var(--p-rule); }
+
+/* ---------- Tableaux (Armes, Contacts…) ---------- */
+.tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.tbl th { text-align: left; font-size: 7pt; font-weight: 400; font-variant: small-caps; letter-spacing: 0.09em; color: var(--p-soft); padding: 0 1.5mm 0.4mm 0; }
+.tbl td { height: var(--lh); border-bottom: 0.25mm solid var(--p-hair); padding: 0 2mm 0.6mm 0; vertical-align: bottom; }
+.tbl td.c { text-align: center; }
+.tbl .ch { font-size: 6.8pt; gap: 0.3mm 1.6mm; }
+.tbl .ch i.box { --mark: 2.4mm; }
+.tbl .dots i { --mark: 2.8mm; }
+.multi { display: flex; align-items: flex-end; gap: 2.4mm; }
+.multi .lb { padding-bottom: 0.6mm; }
+.multi .ln { flex: 1; min-width: 0; height: var(--lh); border-bottom: 0.25mm solid var(--p-rule); }
+.page-hint { flex: none; margin: -1mm 0 0.4mm; text-align: center; font-size: 7pt; font-style: italic; color: var(--p-soft); }
+.dons { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 1.6mm 4mm; }
+.dons > div { min-height: 0; display: flex; flex-direction: column; }
+.numbered { counter-reset: etape; }
+.numbered .rl { counter-increment: etape; position: relative; padding-left: 6mm; }
+.numbered .rl::before { content: counter(etape) "."; position: absolute; left: 0; bottom: 0.6mm; font-size: 8pt; color: var(--p-soft); }
+
+/* ---------- Impression ---------- */
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  html, body { background: #fff !important; }
+  body { background-image: none !important; }
+  #panel, .preview-head { display: none !important; }
+  #sheets { display: block; padding: 0; gap: 0; }
+  .sheet-holder { zoom: 1 !important; }
+  .sheet-holder .sheet { box-shadow: none; }
+  .sheet { break-after: page; page-break-after: always; }
+  .sheet-holder:last-child .sheet { break-after: auto; page-break-after: auto; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media (max-width: 640px) {
+  #panel { padding: 22px 12px 6px; }
+  .frame { margin: 6px; padding: 18px 14px 20px; outline-offset: 5px; }
+  .opt-name { font-size: 16px; }
+}
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <header id="masthead">
+    <div class="masthead-rule" aria-hidden="true">
+      <span></span>
+      <svg width="34" height="14" viewBox="0 0 34 14" fill="none" stroke-width="1.2"><path d="M17 1 L23 7 L17 13 L11 7 Z"/><path d="M1 7 H9 M25 7 H33"/></svg>
+      <span></span>
+    </div>
+    <h1>Fiche <span>papier</span></h1>
+    <p class="masthead-sub">La fiche de personnage Scion, à imprimer et remplir au crayon. Les pages de pouvoirs et de privilèges s'impriment autant de fois que nécessaire.</p>
+  </header>
+
+  <div class="frame">
+    <div class="who">
+      <label>Personnage<input id="in-personnage" type="text" placeholder="à écrire à la main si vide" autocomplete="off"></label>
+      <label>Joueur<input id="in-joueur" type="text" placeholder="à écrire à la main si vide" autocomplete="off"></label>
+    </div>
+    <p class="who-hint">Facultatif : ces noms s'impriment en tête de chaque page, pour reconnaître les feuilles volantes.</p>
+    <div id="options"></div>
+    <div class="actions">
+      <span class="total" id="total" aria-live="polite"></span>
+      <button type="button" class="btn btn-gold" id="btn-print">🖨 Imprimer</button>
+      <button type="button" class="btn btn-sm" id="btn-essentiel">Essentiel</button>
+      <button type="button" class="btn btn-sm" id="btn-tout">Une de chaque</button>
+      <a class="btn btn-sm" href="index.html">🗂 Accueil</a>
+    </div>
+    <p class="print-tip">Dans la fenêtre d'impression : papier A4, échelle 100 %, marges « Par défaut ».</p>
+  </div>
+  <p class="preview-head">Aperçu</p>
+</div>
+
+<div id="sheets"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============ Briques de mise en page ============ */
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function rep(n, fn) { var s = ""; for (var i = 0; i < n; i++) s += fn(i); return s; }
+  function dots(n, cls) { return '<span class="dots' + (cls ? " " + cls : "") + '">' + rep(n, function () { return "<i></i>"; }) + "</span>"; }
+  function boxes(n) { return '<span class="boxes">' + rep(n, function () { return "<i></i>"; }) + "</span>"; }
+  var BOX = '<i class="box"></i>';
+  // Champ sur une ligne : libellé puis trait.
+  function f(label, opt) {
+    opt = opt || {};
+    var st = opt.w ? ' style="flex:' + opt.w + '"' : "";
+    return '<div class="f' + (opt.cls ? " " + opt.cls : "") + '"' + st + ">" + (label ? '<span class="lb">' + label + "</span>" : "") +
+      '<span class="ln">' + esc(opt.value || "") + "</span></div>";
+  }
+  // Libellé au-dessus de n lignes d'écriture.
+  function lines(label, n) { return '<div class="stack">' + (label ? '<span class="lb">' + label + "</span>" : "") + rep(n, function () { return '<i class="rl"></i>'; }) + "</div>"; }
+  // Libellé au-dessus d'une zone de lignes qui occupe la place restante.
+  function grow(label, minLines) {
+    return '<div class="grow"' + (minLines ? ' style="min-height:calc(var(--lh) * ' + minLines + ' + ' + (label ? "4mm" : "0mm") + ')"' : "") + ">" +
+      (label ? '<span class="lb">' + label + "</span>" : "") + rep(40, function () { return '<i class="rl"></i>'; }) + "</div>";
+  }
+  function choices(list) { return '<span class="ch">' + list.map(function (o) { return "<span>" + BOX + esc(o) + "</span>"; }).join("") + "</span>"; }
+  function row() { return '<div class="row">' + Array.prototype.join.call(arguments, "") + "</div>"; }
+  function labelled(label, inner, cls) { return '<div class="row' + (cls ? " " + cls : "") + '" style="align-items:center;gap:2mm"><span class="lb tight">' + label + "</span>" + inner + "</div>"; }
+  function sec(title, body, opt) {
+    opt = opt || {};
+    return '<section class="sec' + (opt.fill ? " fill" : "") + '"' + (opt.style ? ' style="' + opt.style + '"' : "") + '><h2><span>' + title + "</span></h2>" +
+      (opt.hint ? '<p class="sec-hint">' + opt.hint + "</p>" : "") + body + "</section>";
+  }
+  function lvl(label, n) { return '<span class="lvl"><span class="lb">' + (label || "Niveau") + "</span>" + dots(n || 5) + "</span>"; }
+  function cardHead(kind, nameLabel, extra) { return '<div class="card-head"><span class="card-kind">' + kind + "</span>" + f(nameLabel || "Nom") + (extra || "") + "</div>"; }
+  function subTitle(t) { return '<div class="sub-title">' + t + "</div>"; }
+  function cards(n, cols, html, opt) {
+    opt = opt || {};
+    var rows = Math.ceil(n / cols);
+    return '<div class="cards" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr));grid-template-rows:repeat(' + rows + ',minmax(0,1fr))' + (opt.style ? ";" + opt.style : "") + '">' +
+      rep(n, function (i) { return '<div class="card">' + (typeof html === "function" ? html(i) : html) + "</div>"; }) + "</div>";
+  }
+  function lienDestin(label) { return row(f(label || "Lien Destin"), '<span class="tight">' + lvl("Niveau", 5) + "</span>"); }
+
+  /* ============ Listes reprises de la fiche ============ */
+  var ORIGINES = ["Naissance", "Création", "Élu", "Incarnation", "Reflet", "Mutant", "Machine"];
+  var RANGS = ["Mortel", "Héros", "Demi-Dieu", "Dieu", "Alliance", "Sorcier"];
+  var COMPETENCES = ["Académisme", "Armes à feu", "Athlétisme", "Combat Rapproché", "Commandement", "Culture", "Empathie", "Intégrité",
+    "Médecine", "Occulte", "Persuasion", "Pilotage", "Science", "Subterfuge", "Survie", "Technologie"];
+  var LIEN_TYPES = ["Camaraderie", "Amitié", "Amant", "Rival"];
+  var LIEN_DESTIN_TYPES = ["Adorateur", "Amant", "Apprenti", "Baume", "Canari/Martyr", "Compagnon de Fortune", "Paramour", "Portepoisse", "Rival", "Traître"];
+  var HINT_LIEN = "Lien Destin : " + LIEN_DESTIN_TYPES.join(", ") + ".";
+  var RELIQUE_VARIETES = ["Archétypale", "Classique", "Générale", "Modernisée", "Nouvelle"];
+  var RELIQUE_QUALIFICATEURS = ["Basique", "Légendaire", "Mythique"];
+  var CREATURE_STATUTS = ["Classique", "Légendaire", "Mythique"];
+  var SECTE_FONDATIONS = ["Communauté", "Compagnie", "Conspiration"];
+  var SECTE_TYPES = ["Pacte", "Guilde", "Tradition Familiale", "Historique", "Société Mystérieuse", "Reliquaire", "Club Social", "Temple"];
+  var APOTHEOSE_ETAPES = ["La Séparation", "Le Seuil", "La Descente"];
+
+  /* ============ Pages de base ============ */
+  function pagePersonnage(who) {
+    var identite = sec("Identité",
+      row(f("Personnage", { value: who.personnage, w: 1.3 }), f("Joueur", { value: who.joueur })) +
+      '<div class="row" style="margin-top:1.4mm;align-items:center">' + labelled("Origine", choices(ORIGINES)) + "</div>" +
+      '<div class="row" style="margin-top:1mm;align-items:center">' + labelled("Rang", choices(RANGS)) + "</div>" +
+      '<div class="lineages" style="margin-top:1.6mm">' +
+        lineage("Ichor Divin", f("Panthéon") + f("Divinité")) +
+        lineage("Titanide", f("Panthéon") + f("Titan")) +
+        lineage("Conscience du Mythos", f("Seigneur Mythos")) +
+        lineage("Héritier Draconique", f("Envolée") + f("Ancêtre Draconique")) +
+      "</div>");
+
+    var A = [["Puissance", "Intellect", "Force", "Présence"], ["Finesse", "Ruse", "Dextérité", "Manipulation"], ["Résistance", "Résolution", "Endurance", "Calme"]];
+    var attrs = sec("Attributs",
+      '<div class="attrs"><span class="corner">Approche favorite</span><span class="colh">Mental</span><span class="colh">Physique</span><span class="colh">Social</span>' +
+      A.map(function (r) {
+        return '<span class="rowh">' + BOX + r[0] + "</span>" + r.slice(1).map(function (a) { return '<div class="attr"><b>' + a + "</b>" + dots(5) + "</div>"; }).join("");
+      }).join("") + "</div>");
+
+    var comps = sec("Compétences",
+      '<div class="comps">' + COMPETENCES.map(function (c) { return '<div class="comp">' + BOX + dots(5) + "<b>" + c + '</b><span class="ln"></span></div>'; }).join("") + "</div>",
+      { hint: "Case : Compétence liée à un de tes Chemins." });
+
+    var stats = sec("Combat",
+      '<div class="combat-stats">' +
+        '<div class="cstat"><span class="bigbox"></span><span><b>Initiative</b><small>Ruse + Compétence de Combat</small></span></div>' +
+        '<div class="cstat"><span class="bigbox"></span><span><b>Mouvement</b><small>Athlétisme + Physique</small></span></div>' +
+        '<div class="cstat"><span class="bigbox"></span><span><b>Défense</b><small>Valeur de Résistance la plus élevée + Armure souple</small></span></div>' +
+      "</div>");
+
+    var H = [["Armure Dure", "—", 8], ["Contusion", "+1", 8], ["Meurtri", "+2", 8], ["Mutilé", "+4", 8], ["Hors-Jeu", "—", 1]];
+    var sante = sec("Barre de Vie",
+      f("Forme") +
+      '<table class="health" style="margin-top:1mm"><thead><tr><th></th><th>Pénalité</th><th>Cases — barre celles que tu n\'as pas</th></tr></thead><tbody>' +
+      H.map(function (h) { return "<tr><td>" + h[0] + '</td><td class="pen"><span>' + h[1] + "</span></td><td>" + boxes(h[2]) + "</td></tr>"; }).join("") +
+      "</tbody></table>");
+
+    var armes = sec("Armes",
+      '<table class="tbl"><colgroup><col style="width:14mm"><col style="width:58mm"><col style="width:26mm"><col></colgroup>' +
+      "<thead><tr><th>Équipée</th><th>Nom</th><th>Portée</th><th>Étiquettes</th></tr></thead><tbody>" +
+      rep(3, function () { return '<tr><td class="c">' + BOX + "</td><td></td><td></td><td></td></tr>"; }) + "</tbody></table>");
+    var armure = sec("Armure",
+      '<table class="tbl"><colgroup><col style="width:14mm"><col style="width:58mm"><col></colgroup>' +
+      "<thead><tr><th>Équipée</th><th>Nom</th><th>Étiquettes</th></tr></thead><tbody>" +
+      rep(2, function () { return '<tr><td class="c">' + BOX + "</td><td></td><td></td></tr>"; }) + "</tbody></table>");
+
+    return { title: "Personnage", body: identite + attrs + comps + '<div class="combat-row">' + stats + sante + "</div>" + armes + armure };
+  }
+  function lineage(name, fields) { return '<div class="lineage"><span class="lhead">' + BOX + name + '</span><div class="row">' + fields + "</div></div>"; }
+
+  function track(label, cols) {
+    var nums = rep(12, function (i) { return '<span class="num">' + (i < cols ? i + 1 : "") + "</span>"; });
+    var circ = rep(12, function (i) { return '<span class="c">' + (i < cols ? "<i></i>" : "") + "</span>"; });
+    var sq = rep(12, function (i) { return '<span class="c sq">' + (i < cols ? "<i></i>" : "") + "</span>"; });
+    return '<div class="track"><span></span>' + nums + '<span class="tl">' + label + "</span>" + circ + '<span class="tl">Dépensé</span>' + sq + "</div>";
+  }
+  function acte(name, labelOrSelect) { return '<div class="acte">' + BOX + '<span class="an">' + name + "</span>" + f("", {}) + "</div>"; }
+
+  function pageLegende() {
+    var leg = sec("Légende", track("Acquis", 12) +
+      '<div class="resources" style="margin-top:2.6mm">' +
+        '<div class="res"><span class="lb">Momentum</span>' + boxes(10) + "</div>" +
+        '<div class="res"><span class="lb">Dés Collatéraux</span>' + boxes(10) + "</div>" +
+        '<div class="res"><span class="lb">Dés Divins</span>' + boxes(10) + "</div>" +
+      "</div>", { hint: "Ronds : points de Légende acquis. Carrés : points dépensés." });
+    var xp = sec("Expérience", row(f("Expérience totale"), f("Expérience dépensée"), f("Expérience restante")));
+    var vertus = sec("Vertus",
+      '<div class="axis"><span class="lb t">Panthéon Divin</span>' + f("Vertu 1") + dots(5) + f("Vertu 2") + "</div>" +
+      '<div class="axis" style="margin-top:0.6mm"><span class="lb t">Panthéon du Titan</span>' + f("Vertu 1") + dots(5) + f("Vertu 2") + "</div>");
+    var actes = sec("Actes",
+      acte("Acte court 1") + acte("Acte court 2") + acte("Acte court 3") + acte("Acte long") + acte("Acte de groupe"),
+      { hint: "Coche la case quand l'Acte est accompli." });
+    var apo = sec("Apothéose",
+      acte("Second Appel") +
+      [2, 3, 4].map(function () { return '<div class="acte">' + BOX + '<span class="an" style="width:auto">' + choices(APOTHEOSE_ETAPES) + "</span>" + f("", {}) + "</div>"; }).join("") +
+      acte("Théophanie"));
+    var echelle = sec("Échelle", row(f("Type"), f("Niveau", { w: 0.35 }), f("Type"), f("Niveau", { w: 0.35 })) + row(f("Type"), f("Niveau", { w: 0.35 }), f("Type"), f("Niveau", { w: 0.35 })));
+    var titres = sec("Titres Légendaires",
+      '<div class="titres">' + rep(12, function (i) { return f("Niveau " + (i + 1)); }) + "</div>",
+      { hint: "Un emplacement par point de Légende.", fill: true });
+    return { title: "Légende", body: leg + xp + vertus + actes + apo + echelle + titres };
+  }
+
+  function chemin(title) {
+    return '<div class="chemin"><span class="chemin-t">' + title + "</span>" +
+      row(f("Nom du Chemin"), '<span class="prio tight"><span class="lb">Priorité</span>' + BOX + "</span>") +
+      '<div class="multi"><span class="lb">Compétences</span><span class="ln"></span><span class="ln"></span><span class="ln"></span></div>' +
+      '<div class="inset" style="margin-top:1mm"><div class="cond-head">' + BOX + f("Condition") + "</div>" + lines("Description", 2) + f("Résolution") + "</div></div>";
+  }
+  function pageChemins() {
+    var vocs = sec("Vocations",
+      '<div class="vocs">' + rep(3, function () {
+        return '<div class="voc"><span class="lb">Vocation</span><div class="vhead">' + f("") + dots(5) + "</div>" +
+          rep(5, function (i) { return '<div class="talent"><span class="lb">Niv. ' + (i + 1) + "</span>" + f("") + "</div>"; }) + "</div>";
+      }) + "</div>",
+      { hint: "Chaque niveau de Vocation donne un Talent : note son nom ici, son détail sur la page Talents." });
+    var chemins = sec("Chemins",
+      '<div class="chemins">' + chemin("Chemin d'Origine") + chemin("Chemin de Rôle") + chemin("Chemin de Panthéon Divin") + chemin("Chemin du Titan") + "</div>");
+    var conds = sec("Conditions",
+      '<div class="conds"><div class="cond-row"><span></span><span class="hdr">Condition</span><span class="hdr">Effet</span><span class="hdr">Résolution</span></div>' +
+      rep(9, function () { return '<div class="cond-row">' + BOX + '<i class="rl"></i><i class="rl"></i><i class="rl"></i></div>'; }) + "</div>");
+    return { title: "Chemins & Vocations", body: vocs + chemins + conds };
+  }
+
+  function pageLore() {
+    var contacts = sec("Contacts",
+      '<table class="tbl"><colgroup><col style="width:36mm"><col><col style="width:28mm"><col style="width:21mm"><col style="width:28mm"><col style="width:21mm"></colgroup>' +
+      "<thead><tr><th>Nom</th><th>Rencontre</th><th>Type de Lien</th><th>Niveau</th><th>Lien Destin</th><th>Niveau</th></tr></thead><tbody>" +
+      rep(8, function () { return "<tr><td></td><td></td><td></td><td>" + dots(5) + "</td><td></td><td>" + dots(5) + "</td></tr>"; }) + "</tbody></table>",
+      { hint: "Type de Lien : " + LIEN_TYPES.join(", ") + ". Lien Destin : " + LIEN_DESTIN_TYPES.join(", ") + "." });
+    var passes = sec("Actes Passés",
+      '<table class="tbl"><colgroup><col><col style="width:33mm"><col><col style="width:33mm"></colgroup>' +
+      "<thead><tr><th>Acte Passé</th><th>Statut</th><th>Acte Passé</th><th>Statut</th></tr></thead><tbody>" +
+      rep(5, function () { var s = "<td>" + choices(["Réussi", "Échoué"]) + "</td>"; return "<tr><td></td>" + s + "<td></td>" + s + "</tr>"; }) + "</tbody></table>");
+    var notes = sec("Notes", grow(""), { fill: true });
+    return { title: "Lore", body: contacts + passes + notes };
+  }
+
+  /* ============ Pages répétables ============ */
+  function pageTalents() {
+    return { title: "Talents", body: cards(8, 2, function () {
+      return cardHead("Talent") + row(f("Vocation / Voie"), f("Coût", { w: 0.7 })) + f("Compétence Talentueuse") + grow("Effet");
+    }) };
+  }
+  function pageSpheres() {
+    return { title: "Sphères & Dons", body: cards(2, 1, function () {
+      return cardHead("Sphère", "Sphère") + row(f("Thème"), f("Source")) +
+        '<div class="row" style="margin-top:0.8mm;align-items:center"><span class="lb tight">Pouvoir</span>' + choices(["Inné", "Épicentre", "Conscient"]) + "</div>" + lines("", 2) +
+        subTitle("Dons") +
+        '<div class="dons">' + rep(4, function () {
+          return "<div>" + f("Don") + row(f("Coût"), f("Durée")) + f("Cible") + grow("Effet") + "</div>";
+        }) + "</div>";
+    }) };
+  }
+  function pageCascades() {
+    return { title: "Cascades", body: cards(10, 2, function () {
+      return cardHead("Cascade") + row(f("Type"), f("Coût", { w: 0.7 })) + grow("Effet");
+    }) };
+  }
+  function pageMiracles() {
+    return { title: "Miracles", body: sec("Mes Thèmes", row(f("Thème"), f("Thème"), f("Thème"))) +
+      cards(8, 2, function () { return cardHead("Miracle") + row(f("Type"), f("Coût", { w: 0.7 })) + grow("Effet"); }) };
+  }
+  function pageDominions() {
+    return { title: "Dominions", body: cards(2, 1, function () {
+      return cardHead("Dominion", "Sphère") + '<div class="cols">' +
+        '<div>' + grow("Succès Catastrophique", 2) + grow("Échec Mortel", 2) + "</div>" +
+        '<div>' + grow("Miracles Anodins", 2) + grow("Cascades du Dominion", 2) + "</div></div>";
+    }) };
+  }
+  function pageReliques() {
+    return { title: "Reliques", body: cards(3, 1, function () {
+      return cardHead("Relique", "Nom", lvl()) +
+        row(f("Type d'Objet"), labelled("Variété", choices(RELIQUE_VARIETES), "tight")) +
+        row(labelled("Qualificateur", choices(RELIQUE_QUALIFICATEURS), "tight"), f("Acquisition")) +
+        row(f("Sphères"), f("Thème")) +
+        '<div class="cols">' + "<div>" + grow("Améliorations") + "</div><div>" + grow("Talents") + "</div><div>" + grow("Défauts") + "</div></div>";
+    }) };
+  }
+  function pageCreatures() {
+    return { title: "Créatures", hint: HINT_LIEN, body: cards(2, 1, function () {
+      return cardHead("Créature", "Nom", lvl()) +
+        row(labelled("Statut", choices(CREATURE_STATUTS), "tight"), f("Type")) +
+        f("Motivations") +
+        row(f("Santé", { w: 0.6 }), f("/", { w: 0.3 }), f("Initiative", { w: 0.6 }), f("Défense", { w: 0.6 })) +
+        row(f("Primaire", { w: 0.35 }), f("Description")) +
+        row(f("Secondaire", { w: 0.35 }), f("Description")) +
+        row(f("Tertiaire", { w: 0.35 }), f("Description")) +
+        '<div class="cols"><div>' + grow("Qualités") + "</div><div>" + grow("Capacités") + "</div><div>" + grow("Extra") + "</div></div>" +
+        lienDestin();
+    }) };
+  }
+  function pageDisciples() {
+    return { title: "Disciples", hint: HINT_LIEN, body: cards(8, 2, function () {
+      return cardHead("Disciple", "Nom", lvl()) + row(f("Type"), f("Archétype")) + grow("Étiquettes") + lienDestin();
+    }) };
+  }
+  function pageGuides() {
+    return { title: "Guides", hint: HINT_LIEN, body: cards(2, 1, function () {
+      return cardHead("Guide", "Nom", lvl()) +
+        subTitle("Compétences & Cascades") + row(f("Compétence 1", { w: 0.8 }), f("Nom de la Cascade")) + row(f("Compétence 2", { w: 0.8 }), f("Nom de la Cascade")) +
+        '<div class="cols" style="flex:none;margin-top:0.6mm"><div>' +
+          '<div class="row">' + f("Vocation") + '<span class="tight" style="margin-bottom:1.2mm">' + dots(5) + "</span></div>" +
+          rep(5, function (i) { return f("Talent " + (i + 1)); }) +
+        "</div><div>" + f("Sphères") + f("") + lines("Titres Légendaires", 3) + "</div></div>" +
+        grow("Bénéfices") + lienDestin();
+    }) };
+  }
+  function pageSectes() {
+    return { title: "Sectes", hint: HINT_LIEN, body: cards(2, 1, function () {
+      return cardHead("Secte", "Nom", lvl()) +
+        row(labelled("Fondation", choices(SECTE_FONDATIONS), "tight"), f("Lieu")) +
+        row(f("Compétence"), f("Compétence"), f("Compétence")) +
+        '<div class="row" style="margin-top:0.8mm;align-items:center">' + lvl("Lumière") + lvl("Ombre") + '<span style="flex:1"></span></div>' +
+        lienDestin("Lien du Destin") +
+        '<div class="row" style="margin-top:0.8mm;align-items:center"><span class="lb tight">Type</span>' + choices(SECTE_TYPES) + "</div>" +
+        '<div class="cols"><div>' + grow("Avantages") + '</div><div class="inset">' +
+          '<div class="cond-head">' + BOX + f("Condition") + "</div>" + grow("Description", 1) + f("Résolution") + "</div></div>";
+    }) };
+  }
+  function pageSanctuaires() {
+    return { title: "Sanctuaires", hint: HINT_LIEN, body: cards(3, 1, function () {
+      return cardHead("Sanctuaire", "Nom", lvl()) + row(f("Lieu"), f("Sphères")) + f("Accès") + f("Gardiens") +
+        '<div class="cols"><div>' + grow("Avantages") + "</div><div>" + grow("Défauts") + "</div></div>" + lienDestin();
+    }) };
+  }
+  function pageMutations() {
+    return { title: "Mutations", body: cards(3, 1, function () {
+      return cardHead("Mutation", "Nom", lvl()) + row(f("Thème"), f("Vocation Liée")) +
+        '<div class="cols"><div>' + grow("Aubaine", 1) + grow("Fléau", 1) + "</div><div>" +
+        rep(5, function (i) { return f("Avantage — Niveau " + (i + 1)); }) + "</div></div>";
+    }) };
+  }
+  function pageRoyaumes() {
+    return { title: "Royaumes", hint: HINT_LIEN, body: cards(2, 1, function () {
+      return cardHead("Royaume", "Nom", lvl()) + lienDestin() + f("Sphère de Royaume") +
+        '<div class="cols" style="flex:none"><div>' + subTitle("Don de Royaume") + f("Sphère") + f("Nom") + f("Amélioration") + "</div>" +
+        "<div>" + subTitle("Talent de Royaume") + f("Vocation / Voie Surnaturelle") + f("Nom") + row(f("Échelle"), f("Niveau", { w: 0.4 })) + "</div></div>" +
+        grow("Effets Spéciaux");
+    }) };
+  }
+  function pageDomaines() {
+    return { title: "Domaines", body: cards(3, 1, function () {
+      return cardHead("Domaine", "Domaine") + '<div class="cols"><div>' + grow("Technique Inhérente") + "</div><div>" + grow("Charmes") + "</div><div>" + grow("Description") + "</div></div>";
+    }) };
+  }
+  function pageTechniques() {
+    return { title: "Techniques", body: cards(8, 2, function () { return cardHead("Technique") + f("Domaine") + grow("Effet"); }) };
+  }
+  function pageRituels() {
+    return { title: "Rituels", body: cards(3, 1, function () {
+      return cardHead("Rituel") + subTitle("Étapes") + '<div class="grow numbered">' + rep(40, function () { return '<i class="rl"></i>'; }) + "</div>";
+    }) };
+  }
+  function pageMythosDragon() {
+    var mythos = sec("Mythos",
+      track("Conscience", 12) +
+      '<div class="axis" style="margin-top:1.4mm"><span class="lb t">Vertus du Mythos</span>' + f("Vertu 1") + dots(5) + f("Vertu 2") + "</div>" +
+      acte("Acte Mythos") +
+      '<div class="chemins" style="grid-template-columns:1fr;margin-top:1mm">' + chemin("Chemin d'Éveil") + "</div>");
+    var dragon = sec("Héritier Draconique",
+      track("Héritage", 10) +
+      '<div class="axis" style="margin-top:1.4mm"><span class="lb t">Remémoration</span>' + f("") + dots(5) + f("") + "</div>" +
+      acte("Acte de Couvée") + acte("Acte Mémoriel") + acte("Acte Draconique") +
+      '<div class="chemins" style="grid-template-columns:1fr;margin-top:1mm">' + chemin("Chemin Draconique") + "</div>" +
+      '<div class="cols" style="margin-top:1.4mm"><div style="flex:1.25">' + subTitle("Transformations") +
+        '<table class="tbl"><colgroup><col><col style="width:36mm"><col style="width:15mm"></colgroup>' +
+        "<thead><tr><th>Nom</th><th>Compétence talentueuse</th><th>Définitive</th></tr></thead><tbody>" +
+        rep(4, function () { return '<tr><td></td><td></td><td class="c">' + BOX + "</td></tr>"; }) + "</tbody></table>" +
+      "</div><div>" + subTitle("Magie") + f("Magie") + grow("Sorts", 3) + "</div></div>", { fill: true });
+    return { title: "Mythos & Héritage Draconique", body: mythos + dragon };
+  }
+
+  /* ============ Catalogue des pages ============ */
+  var CATALOG = [
+    { chapter: "Personnage", items: [
+      { id: "personnage", name: "Personnage", note: "Identité, Attributs, Compétences, Combat, Barre de Vie, Armes et Armure", build: pagePersonnage, def: 1 },
+      { id: "legende", name: "Légende", note: "Momentum, Expérience, Vertus, Actes, Apothéose, Titres", build: pageLegende, def: 1 },
+      { id: "chemins", name: "Chemins & Vocations", note: "Vocations, Chemins et Conditions", build: pageChemins, def: 1 },
+      { id: "lore", name: "Lore", note: "Contacts, Actes Passés et Notes", build: pageLore, def: 1 }
+    ] },
+    { chapter: "Pouvoirs", items: [
+      { id: "talents", name: "Talents", note: "8 par page", build: pageTalents, def: 1 },
+      { id: "spheres", name: "Sphères & Dons", note: "2 Sphères par page, 4 Dons chacune", build: pageSpheres, def: 1 },
+      { id: "cascades", name: "Cascades", note: "10 par page", build: pageCascades, def: 0 },
+      { id: "miracles", name: "Miracles", note: "Thèmes et 8 Miracles par page", build: pageMiracles, def: 0 },
+      { id: "dominions", name: "Dominions", note: "2 par page", build: pageDominions, def: 0 }
+    ] },
+    { chapter: "Privilèges", items: [
+      { id: "reliques", name: "Reliques", note: "3 par page", build: pageReliques, def: 0 },
+      { id: "creatures", name: "Créatures", note: "2 par page", build: pageCreatures, def: 0 },
+      { id: "disciples", name: "Disciples", note: "8 par page", build: pageDisciples, def: 0 },
+      { id: "guides", name: "Guides", note: "2 par page", build: pageGuides, def: 0 },
+      { id: "sectes", name: "Sectes", note: "2 par page", build: pageSectes, def: 0 },
+      { id: "sanctuaires", name: "Sanctuaires", note: "3 par page", build: pageSanctuaires, def: 0 },
+      { id: "mutations", name: "Mutations", note: "3 par page", build: pageMutations, def: 0 },
+      { id: "royaumes", name: "Royaumes", note: "2 par page", build: pageRoyaumes, def: 0 }
+    ] },
+    { chapter: "Sorcellerie", items: [
+      { id: "domaines", name: "Domaines", note: "3 par page", build: pageDomaines, def: 0 },
+      { id: "techniques", name: "Techniques", note: "8 par page", build: pageTechniques, def: 0 },
+      { id: "rituels", name: "Rituels", note: "3 par page", build: pageRituels, def: 0 }
+    ] },
+    { chapter: "Héritages particuliers", items: [
+      { id: "mythos-dragon", name: "Mythos & Héritier Draconique", note: "Conscience, Héritage, Actes et Chemins associés, Transformations, Magie", build: pageMythosDragon, def: 0 }
+    ] }
+  ];
+  var ITEMS = [];
+  CATALOG.forEach(function (c) { c.items.forEach(function (it) { ITEMS.push(it); }); });
+  var MAX_COPIES = 9;
+
+  /* ============ Réglages (gardés dans ce navigateur) ============ */
+  var STORE_KEY = "scionFichePapier:v1";
+  var cfg = { counts: {}, personnage: "", joueur: "" };
+  function defaults() { var c = {}; ITEMS.forEach(function (it) { c[it.id] = it.def; }); return c; }
+  cfg.counts = defaults();
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && saved.counts) {
+      ITEMS.forEach(function (it) { var v = saved.counts[it.id]; if (typeof v === "number" && v >= 0 && v <= MAX_COPIES) cfg.counts[it.id] = Math.floor(v); });
+      cfg.personnage = typeof saved.personnage === "string" ? saved.personnage : "";
+      cfg.joueur = typeof saved.joueur === "string" ? saved.joueur : "";
+    }
+  } catch (e) {}
+  function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) {} }
+
+  /* ============ Panneau ============ */
+  var optionsEl = document.getElementById("options");
+  CATALOG.forEach(function (c) {
+    var ch = document.createElement("section");
+    ch.className = "chapter";
+    var h = document.createElement("h2"); h.textContent = c.chapter; ch.appendChild(h);
+    c.items.forEach(function (it) {
+      var o = document.createElement("div");
+      o.className = "opt"; o.dataset.id = it.id;
+      o.innerHTML = '<span class="opt-text"><span class="opt-name"></span><span class="opt-note"></span></span>' +
+        '<span class="stepper"><button type="button" data-d="-1">−</button><output></output><button type="button" data-d="1">+</button></span>';
+      o.querySelector(".opt-name").textContent = it.name;
+      o.querySelector(".opt-note").textContent = it.note;
+      o.querySelector('[data-d="-1"]').setAttribute("aria-label", "Une page « " + it.name + " » de moins");
+      o.querySelector('[data-d="1"]').setAttribute("aria-label", "Une page « " + it.name + " » de plus");
+      o.querySelectorAll("button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          cfg.counts[it.id] = Math.max(0, Math.min(MAX_COPIES, cfg.counts[it.id] + Number(b.dataset.d)));
+          persist(); refresh();
+        });
+      });
+      ch.appendChild(o);
+    });
+    optionsEl.appendChild(ch);
+  });
+
+  var inPerso = document.getElementById("in-personnage"), inJoueur = document.getElementById("in-joueur");
+  inPerso.value = cfg.personnage; inJoueur.value = cfg.joueur;
+  var typingTimer = null;
+  [inPerso, inJoueur].forEach(function (inp) {
+    inp.addEventListener("input", function () {
+      cfg.personnage = inPerso.value.trim(); cfg.joueur = inJoueur.value.trim(); persist();
+      clearTimeout(typingTimer); typingTimer = setTimeout(renderSheets, 250);
+    });
+  });
+  document.getElementById("btn-essentiel").addEventListener("click", function () { cfg.counts = defaults(); persist(); refresh(); });
+  document.getElementById("btn-tout").addEventListener("click", function () { ITEMS.forEach(function (it) { cfg.counts[it.id] = 1; }); persist(); refresh(); });
+  document.getElementById("btn-print").addEventListener("click", function () {
+    var go = function () { window.print(); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
+  });
+
+  function totalPages() { return ITEMS.reduce(function (s, it) { return s + cfg.counts[it.id]; }, 0); }
+  function updatePanel() {
+    document.querySelectorAll(".opt").forEach(function (o) {
+      var n = cfg.counts[o.dataset.id];
+      o.classList.toggle("off", n === 0);
+      o.querySelector("output").textContent = n === 0 ? "aucune" : n + (n > 1 ? " pages" : " page");
+      o.querySelector('[data-d="-1"]').disabled = n === 0;
+      o.querySelector('[data-d="1"]').disabled = n >= MAX_COPIES;
+    });
+    var t = totalPages();
+    document.getElementById("total").textContent = t ? t + (t > 1 ? " pages à imprimer" : " page à imprimer") : "Aucune page choisie";
+    document.getElementById("btn-print").disabled = t === 0;
+  }
+
+  /* ============ Feuilles ============ */
+  var sheetsEl = document.getElementById("sheets");
+  function sheetHtml(page, who, num, total) {
+    var whoRow = '<div class="sh-who">' + f("Personnage", { value: who.personnage }) + f("Joueur", { value: who.joueur }) + "</div>";
+    return '<div class="sheet-holder"><article class="sheet" data-page="' + num + '"><div class="sheet-in">' +
+      '<header class="sh-head"><div class="sh-over">Scion · Fiche de personnage</div><h1 class="sh-title">' + page.title + "</h1>" +
+      (page.noWho ? "" : whoRow) + "</header>" + (page.hint ? '<p class="page-hint">' + esc(page.hint) + "</p>" : "") +
+      '<div class="sh-body">' + page.body + "</div>" +
+      '<footer class="sh-foot"><span>Scion 2e — fiche papier</span><span>' + num + " / " + total + "</span></footer>" +
+      "</div></article></div>";
+  }
+  function renderSheets() {
+    var who = { personnage: cfg.personnage, joueur: cfg.joueur };
+    var list = [];
+    ITEMS.forEach(function (it) {
+      for (var i = 0; i < cfg.counts[it.id]; i++) {
+        var p = it.build(who);
+        // La première page porte déjà le nom et le joueur dans son bloc Identité.
+        if (it.id === "personnage") p.noWho = true;
+        list.push(p);
+      }
+    });
+    sheetsEl.innerHTML = list.map(function (p, i) { return sheetHtml(p, who, i + 1, list.length); }).join("");
+    fitPreview();
+  }
+  // À l'écran, les feuilles sont réduites pour tenir dans la largeur ; à l'impression, elles restent à 100 %.
+  function fitPreview() {
+    var avail = Math.max(200, document.documentElement.clientWidth - 24);
+    var a4 = 210 * 96 / 25.4;
+    sheetsEl.style.setProperty("--zoom", Math.min(1, avail / a4).toFixed(3));
+  }
+  window.addEventListener("resize", fitPreview);
+  function refresh() { updatePanel(); renderSheets(); }
+  refresh();
+})();
+</script>
+</body>
+</html>
