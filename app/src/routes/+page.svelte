@@ -5,6 +5,7 @@
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 
 	let tables: TableRow[] = $state([]);
 	let status = $state<'loading' | 'ready' | 'error'>('loading');
@@ -30,6 +31,15 @@
 			});
 	});
 
+	// Lien d'invitation (?join=code) : on rejoint la table puis on l'ouvre.
+	let joining = false;
+	$effect(() => {
+		const code = page.url.searchParams.get('join');
+		if (!code || !auth.user || joining) return;
+		joining = true;
+		run(() => joinTable(code, auth.user!.id, auth.displayName));
+	});
+
 	function tableHref(code: string) {
 		return `${resolve('/table')}?code=${encodeURIComponent(code)}`;
 	}
@@ -39,7 +49,7 @@
 		busy = true;
 		try {
 			const t = await action();
-			await goto(tableHref(t.code));
+			await goto(tableHref(t.code), { replaceState: true });
 		} catch (e) {
 			formMsg = (e as Error).message;
 		}
