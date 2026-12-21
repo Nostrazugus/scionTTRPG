@@ -1,0 +1,64 @@
+import type { RangTier } from './sections.ts';
+
+/**
+ * Contenu de la fiche tel qu'il est rangé dans Supabase (colonne characters.data),
+ * identique à l'objet « state » de fiche.html. Seuls les champs déjà repris sont typés ;
+ * le reste est conservé tel quel pour ne rien perdre.
+ */
+export interface FicheData {
+	joueur?: string;
+	personnage?: string;
+	origine?: string;
+	pantheon?: string;
+	divinite?: string;
+	divinitePantheon?: string;
+	diviniteNom?: string;
+	titanPantheon?: string;
+	titanNom?: string;
+	seigneurMythos?: string;
+	ichorDivin?: boolean;
+	titanide?: boolean;
+	heritierDraconique?: boolean;
+	conscienceMythos?: boolean;
+	rangTier?: RangTier;
+	legendTotal?: number;
+	legendSpent?: number;
+	[key: string]: unknown;
+}
+
+export interface CharacterRow {
+	id: string;
+	table_id: string | null;
+	owner_id: string;
+	name: string | null;
+	visible: boolean | null;
+	data: FicheData | null;
+	created_at: string;
+	updated_at: string | null;
+}
+
+export const RANG_LABELS: Record<RangTier, string> = {
+	'': 'Rang non défini',
+	mortel: 'Mortel',
+	heros: 'Héros',
+	'demi-dieu': 'Demi-Dieu',
+	dieu: 'Dieu',
+	alliance: 'Alliance',
+	sorcier: 'Sorcier'
+};
+
+/** Nom affiché : celui de la fiche, sinon celui choisi à la création. */
+export function characterName(row: CharacterRow): string {
+	const fromSheet = row.data?.personnage?.trim();
+	if (fromSheet) return fromSheet;
+	if (row.name && row.name !== '(Sans nom)') return row.name;
+	return 'Sans nom';
+}
+
+/** Parent divin, titanesque ou Seigneur du Mythos, selon ce qui est rempli. */
+export function parentage(d: FicheData): string {
+	if (d.ichorDivin && d.diviniteNom) return `Enfant de ${d.diviniteNom}`;
+	if (d.titanide && d.titanNom) return `Enfant de ${d.titanNom}`;
+	if (d.conscienceMythos && d.seigneurMythos) return `Éveillé par ${d.seigneurMythos}`;
+	return '';
+}
