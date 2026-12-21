@@ -12,5 +12,5 @@ BASE_PATH=/scionTTRPG/v2 npm run build   # même construction que l'action GitHu
 ```
 
 - `src/lib/supabase/client.ts` : client Supabase unique.
-- `src/lib/prototype.ts` : comptes autorisés à ouvrir le prototype.
+- Accès au prototype : aucune liste d’adresses dans le code. /v2/ est une adresse à part, non référencée, où l’on se connecte avec les mêmes comptes (dont Google) que sur le site actuel.
 - `src/lib/data/` : chargement de Data Scion (étape 2).
