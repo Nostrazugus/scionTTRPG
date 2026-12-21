@@ -1,54 +1,154 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
-	import { getTableByCode, listMembers, listTableCharacters, type TableRow } from '#lib/supabase/tables.ts';
-	import { characterName, parentage, RANG_LABELS, type CharacterRow } from '#lib/fiche/types.ts';
+	import {
+		changeTableCode,
+		createCharacter,
+		getTableByCode,
+		latestJournal,
+		leaveTable,
+		listMembers,
+		listTableCharacters,
+		renameTable,
+		setTablePseudo,
+		type JournalPreview,
+		type Member,
+		type TableRow
+	} from '#lib/supabase/tables.ts';
+	import type { CharacterRow } from '#lib/fiche/types.ts';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import UserMenu from '#lib/ui/UserMenu.svelte';
+	import CharacterCard from '#lib/table/CharacterCard.svelte';
+	import JournalBlock from '#lib/table/JournalBlock.svelte';
 
 	let table = $state<TableRow | null>(null);
-	let members: string[] = $state([]);
+	let members: Member[] = $state([]);
 	let characters: CharacterRow[] = $state([]);
+	let journal: JournalPreview[] = $state([]);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
+	let notice = $state('');
 
 	const code = $derived(page.url.searchParams.get('code') ?? '');
-	const isMj = $derived(!!table && table.created_by === auth.user?.id);
-	// Les pages pas encore migrées restent celles du site actuel, un niveau au-dessus de /v2/.
+	const me = $derived(auth.user?.id ?? '');
+	const isMj = $derived(!!table && table.created_by === me);
+	// Pages pas encore migrées : celles du site actuel, un niveau au-dessus de /v2/.
 	const oldSite = $derived(new URL('../', new URL(resolve('/'), page.url.href)).href);
+	const journalHref = $derived(table ? `${oldSite}journal.html?table=${encodeURIComponent(table.code)}` : '');
+
+	async function load(c: string) {
+		const t = await getTableByCode(c);
+		if (!t) {
+			status = 'missing';
+			return;
+		}
+		table = t;
+		const [m, ch, j] = await Promise.all([
+			listMembers(t.id),
+			listTableCharacters(t.id),
+			latestJournal(t.id, me).catch(() => [] as JournalPreview[])
+		]);
+		members = m;
+		characters = ch;
+		journal = j;
+		pseudo = m.find((x) => x.user_id === me)?.display_name ?? '';
+		renameValue = t.name;
+		codeValue = t.code;
+		status = 'ready';
+	}
 
 	$effect(() => {
-		if (!auth.user) return;
+		if (!me) return;
 		if (!code) {
 			status = 'missing';
 			return;
 		}
 		status = 'loading';
-		(async () => {
-			const t = await getTableByCode(code);
-			if (!t) {
-				status = 'missing';
-				return;
-			}
-			table = t;
-			[members, characters] = await Promise.all([listMembers(t.id), listTableCharacters(t.id)]);
-			status = 'ready';
-		})().catch((e: Error) => {
+		load(code).catch((e: Error) => {
 			error = e.message;
 			status = 'error';
 		});
 	});
 
-	const mine = $derived(characters.filter((c) => c.owner_id === auth.user?.id));
-	const others = $derived(characters.filter((c) => c.owner_id !== auth.user?.id));
+	const mine = $derived(characters.filter((c) => c.owner_id === me));
+	const others = $derived(characters.filter((c) => c.owner_id !== me));
+	const nameOf = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
 
 	function ficheHref(c: CharacterRow) {
-		return `${resolve('/fiche')}?table=${encodeURIComponent(code)}&char=${encodeURIComponent(c.id)}`;
+		return `${resolve('/fiche')}?table=${encodeURIComponent(table!.code)}&char=${encodeURIComponent(c.id)}`;
 	}
-	function line(c: CharacterRow) {
-		const d = c.data ?? {};
-		return [RANG_LABELS[d.rangTier ?? ''], d.pantheon, parentage(d)].filter(Boolean).join(' · ');
+
+	async function act(fn: () => Promise<void>, ok?: string) {
+		notice = '';
+		try {
+			await fn();
+			if (ok) notice = ok;
+		} catch (e) {
+			notice = (e as Error).message;
+		}
+	}
+
+	/* Invitation */
+	const inviteLink = $derived(table ? `${new URL(resolve('/'), page.url.href).href}?join=${encodeURIComponent(table.code)}` : '');
+	function copyInvite() {
+		act(async () => {
+			await navigator.clipboard.writeText(inviteLink);
+		}, 'Lien d’invitation copié. Envoie-le à tes joueurs : il les fait rejoindre la table après connexion.');
+	}
+
+	/* Nouveau personnage */
+	let newCharName = $state('');
+	let creating = $state(false);
+	async function onCreate(e: SubmitEvent) {
+		e.preventDefault();
+		creating = true;
+		await act(async () => {
+			const row = await createCharacter(table!.id, me, newCharName);
+			await goto(ficheHref(row));
+		});
+		creating = false;
+	}
+
+	/* Quitter */
+	let leaving = $state(false);
+	function leave() {
+		if (!leaving) return void (leaving = true);
+		act(async () => {
+			await leaveTable(table!.id, me);
+			await goto(resolve('/'));
+		});
+	}
+
+	/* Pseudo et réglages MJ */
+	let pseudo = $state('');
+	let renameValue = $state('');
+	let codeValue = $state('');
+	function savePseudo(e: SubmitEvent) {
+		e.preventDefault();
+		if (!pseudo.trim()) return;
+		act(async () => {
+			await setTablePseudo(table!.id, me, pseudo);
+			members = members.map((m) => (m.user_id === me ? { ...m, display_name: pseudo.trim() } : m));
+		}, 'Pseudo enregistré pour cette table.');
+	}
+	function saveName(e: SubmitEvent) {
+		e.preventDefault();
+		if (!renameValue.trim()) return;
+		act(async () => {
+			await renameTable(table!.id, renameValue);
+			table = { ...table!, name: renameValue.trim() };
+		}, 'Table renommée.');
+	}
+	function saveCode(e: SubmitEvent) {
+		e.preventDefault();
+		if (!codeValue.trim()) return;
+		act(async () => {
+			const clean = await changeTableCode(table!.id, codeValue);
+			table = { ...table!, code: clean };
+			await goto(`${resolve('/table')}?code=${encodeURIComponent(clean)}`, { replaceState: true });
+		}, 'Code changé : l’ancien code et les anciennes invitations ne marchent plus.');
 	}
 </script>
 
@@ -70,7 +170,11 @@
 			<div class="ident">
 				<p class="eyebrow">Table · code {table.code}{isMj ? ' · tu es MJ' : ''}</p>
 				<h1 class="page-title">{table.name}</h1>
-				<p class="lead">Joueurs : {members.join(', ')}</p>
+				<ul class="members" aria-label="Joueurs">
+					{#each members as m (m.user_id)}
+						<li class={{ gm: m.user_id === table.created_by }}>{m.display_name}{m.user_id === table.created_by ? ' · MJ' : ''}</li>
+					{/each}
+				</ul>
 			</div>
 			<div class="tools">
 				<UserMenu />
@@ -78,112 +182,178 @@
 			</div>
 		</header>
 
-		<nav class="links" aria-label="Pages de la table">
-			<a class="btn" href="{oldSite}journal.html?table={encodeURIComponent(table.code)}">Journal</a>
-			{#if isMj}
-				<a class="btn" href="{oldSite}mj.html?table={encodeURIComponent(table.code)}">Registre du MJ</a>
-			{/if}
+		<nav class="links" aria-label="Pages et actions de la table">
+			<a class="btn" href={journalHref}>Journal</a>
+			{#if isMj}<a class="btn" href="{oldSite}mj.html?table={encodeURIComponent(table.code)}">Registre du MJ</a>{/if}
 			<a class="btn" href="{oldSite}codex.html" target="_blank" rel="noopener">Codex</a>
+			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
+			<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>
+			{#if !isMj}
+				{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
+				<button type="button" class={['btn', { primary: leaving }]} onclick={leave}>
+					{leaving ? 'Confirmer : quitter la table' : 'Quitter la table'}
+				</button>
+			{/if}
 		</nav>
+		{#if leaving}<p class="info">Tes personnages resteront à la table, masqués aux autres joueurs.</p>{/if}
+		<p class="notice" role="status" aria-live="polite">{notice}</p>
 
-		{#snippet list(title: string, rows: CharacterRow[], empty: string)}
-			<section class="block">
-				<h2>{title}</h2>
-				{#if rows.length === 0}
-					<p class="info">{empty}</p>
-				{:else}
-					<ul class="grid">
-						{#each rows as c, i (c.id)}
-							<li class="enter" style="animation-delay: {i * 60}ms">
-								<a class="char surface" href={ficheHref(c)}>
-									<span class="ring" aria-hidden="true">{c.data?.legendTotal ?? 0}</span>
-									<span class="body">
-										<span class="name">{characterName(c)}</span>
-										{#if line(c)}<span class="meta">{line(c)}</span>{/if}
-										{#if c.owner_id === auth.user?.id}
-											<span class="meta faint">{c.visible ? 'Visible par la table' : 'Masqué aux autres joueurs'}</span>
-										{/if}
-									</span>
-								</a>
-							</li>
-						{/each}
-					</ul>
+		<details class="settings surface">
+			<summary>Réglages{isMj ? ' de la table' : ''}</summary>
+			<div class="forms">
+				<form onsubmit={savePseudo}>
+					<label class="field">Mon pseudo à cette table <input bind:value={pseudo} autocomplete="nickname" /></label>
+					<button class="btn">Enregistrer</button>
+				</form>
+				{#if isMj}
+					<form onsubmit={saveName}>
+						<label class="field">Nom de la table <input bind:value={renameValue} autocomplete="off" /></label>
+						<button class="btn">Renommer</button>
+					</form>
+					<form onsubmit={saveCode}>
+						<label class="field">Code d’invitation (l’ancien cessera de marcher) <input bind:value={codeValue} autocomplete="off" /></label>
+						<button class="btn">Changer le code</button>
+					</form>
 				{/if}
-			</section>
-		{/snippet}
+			</div>
+		</details>
 
-		{@render list('Mes personnages', mine, "Tu n'as pas encore de personnage à cette table.")}
-		{@render list('Les autres personnages', others, "Aucun autre personnage n'est visible pour l'instant.")}
+		<JournalBlock entries={journal} {members} href={journalHref} />
+
+		<section class="block">
+			<div class="block-head">
+				<h2>Mes personnages</h2>
+				<form class="create" onsubmit={onCreate}>
+					<label class="field">
+						<span class="sr">Nom du nouveau personnage</span>
+						<input bind:value={newCharName} placeholder="Nom du nouveau personnage" autocomplete="off" />
+					</label>
+					<button class="btn primary" disabled={creating}>Créer un personnage</button>
+				</form>
+			</div>
+			{#if mine.length === 0}
+				<p class="info">Tu n'as pas encore de personnage à cette table.</p>
+			{:else}
+				<ul class="grid">
+					{#each mine as c, i (c.id)}
+						<li class="enter" style="animation-delay: {i * 60}ms">
+							<CharacterCard row={c} href={ficheHref(c)} mine ondeleted={(id) => (characters = characters.filter((x) => x.id !== id))} />
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+
+		<section class="block">
+			<h2>Les autres personnages</h2>
+			{#if others.length === 0}
+				<p class="info">Aucun autre personnage n'est visible pour l'instant.</p>
+			{:else}
+				<ul class="grid">
+					{#each others as c, i (c.id)}
+						<li class="enter" style="animation-delay: {i * 60}ms">
+							<CharacterCard row={c} href={ficheHref(c)} mine={false} ownerName={nameOf(c.owner_id)} />
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
 	{/if}
 </div>
 
 <style>
+	.members {
+		list-style: none;
+		margin: 4px 0 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.members li {
+		padding: 4px 12px;
+		border-radius: 999px;
+		background: var(--chip);
+		color: var(--text2);
+		font-size: 14px;
+	}
+	.members li.gm {
+		background: var(--acc);
+		color: var(--onacc);
+	}
 	.links {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
+	}
+	.notice {
+		margin: -20px 0 0;
+		min-height: 1.2em;
+		color: var(--acc2);
+	}
+	.settings {
+		padding: 0 24px;
+	}
+	.settings summary {
+		min-height: 52px;
+		display: flex;
+		align-items: center;
+		cursor: pointer;
+		color: var(--sub);
+		font-weight: 500;
+	}
+	.forms {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+		gap: 20px;
+		padding: 4px 0 24px;
+	}
+	.forms form {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.forms .btn {
+		align-self: flex-start;
 	}
 	.block {
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
 	}
+	.block-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+	}
 	.block h2 {
 		font-size: 28px;
 		color: var(--acc2);
+	}
+	.create {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		align-items: center;
+	}
+	.create .field input {
+		width: min(280px, 70vw);
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
 	}
 	.grid {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
 		gap: 20px;
-	}
-	.char {
-		display: flex;
-		gap: 18px;
-		align-items: center;
-		padding: 22px;
-		color: inherit;
-		text-decoration: none;
-		transition:
-			transform 0.35s var(--ease-out),
-			box-shadow 0.35s,
-			border-color 0.35s;
-	}
-	.char:hover {
-		transform: translateY(-3px);
-		border-color: color-mix(in srgb, var(--acc) 50%, var(--line));
-		box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--acc) 27%, transparent);
-	}
-	.ring {
-		width: 64px;
-		height: 64px;
-		flex-shrink: 0;
-		border-radius: 50%;
-		border: 1px dashed var(--line2);
-		display: grid;
-		place-items: center;
-		font: 400 26px var(--disp);
-		font-variant-numeric: lining-nums;
-		color: var(--acc);
-	}
-	.body {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		min-width: 0;
-	}
-	.name {
-		font: 400 24px/1.15 var(--disp);
-		color: var(--text);
-	}
-	.meta {
-		font-size: 14px;
-		color: var(--sub);
-	}
-	.faint {
-		color: var(--muted);
 	}
 </style>

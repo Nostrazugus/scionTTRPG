@@ -53,10 +53,18 @@ export async function createTable(name: string, code: string, userId: string, di
 	return table;
 }
 
-export async function listMembers(tableId: string): Promise<string[]> {
-	const { data, error } = await supabase.from('table_members').select('display_name').eq('table_id', tableId);
+export interface Member {
+	user_id: string;
+	display_name: string;
+}
+
+export async function listMembers(tableId: string): Promise<Member[]> {
+	const { data, error } = await supabase.from('table_members').select('user_id, display_name').eq('table_id', tableId);
 	if (error) throw new Error(error.message);
-	return ((data ?? []) as { display_name: string | null }[]).map((m) => m.display_name || 'Joueur');
+	return ((data ?? []) as { user_id: string; display_name: string | null }[]).map((m) => ({
+		user_id: m.user_id,
+		display_name: m.display_name || 'Joueur'
+	}));
 }
 
 /** Personnages de la table que je peux voir : les miens, et ceux rendus visibles par les autres. */
@@ -64,4 +72,100 @@ export async function listTableCharacters(tableId: string): Promise<CharacterRow
 	const { data, error } = await supabase.from('characters').select('*').eq('table_id', tableId).order('created_at');
 	if (error) throw new Error(error.message);
 	return (data ?? []) as CharacterRow[];
+}
+
+/** Échec si la base n'a modifié aucune ligne (droits insuffisants, ligne déjà supprimée…). */
+function ensureChanged(res: { error: { message: string } | null; data: unknown[] | null }, what: string) {
+	if (res.error) throw new Error(res.error.message);
+	if (!res.data || res.data.length === 0) throw new Error(`la base a refusé ${what}`);
+}
+
+/** Nouveau personnage, visible par défaut (choix d'Hugues). */
+export async function createCharacter(tableId: string, ownerId: string, name: string): Promise<CharacterRow> {
+	const { data, error } = await supabase
+		.from('characters')
+		.insert({ table_id: tableId, owner_id: ownerId, name: name.trim() || 'Nouveau Scion', visible: true, data: {} })
+		.select()
+		.single();
+	if (error) throw new Error(error.message);
+	return data as CharacterRow;
+}
+
+export async function setCharacterVisible(id: string, visible: boolean) {
+	ensureChanged(await supabase.from('characters').update({ visible }).eq('id', id).select('id'), 'la modification');
+}
+
+export async function deleteCharacter(id: string) {
+	ensureChanged(await supabase.from('characters').delete().eq('id', id).select('id'), 'la suppression');
+}
+
+/** Quitter la table : mes personnages y restent, mais masqués aux autres joueurs. */
+export async function leaveTable(tableId: string, userId: string) {
+	const hide = await supabase.from('characters').update({ visible: false }).eq('table_id', tableId).eq('owner_id', userId);
+	if (hide.error) throw new Error(hide.error.message);
+	ensureChanged(
+		await supabase.from('table_members').delete().eq('table_id', tableId).eq('user_id', userId).select('table_id'),
+		'le départ de la table'
+	);
+}
+
+export async function renameTable(tableId: string, name: string) {
+	ensureChanged(await supabase.from('tables').update({ name: name.trim() }).eq('id', tableId).select('id'), 'le changement de nom');
+}
+
+/** Nouveau code d'invitation : l'ancien cesse de marcher. */
+export async function changeTableCode(tableId: string, code: string): Promise<string> {
+	const clean = code.trim().toLowerCase().replace(/\s+/g, '-');
+	const res = await supabase.from('tables').update({ code: clean }).eq('id', tableId).select('id');
+	if (res.error?.message.includes('duplicate')) throw new Error('Ce code est déjà pris, choisis-en un autre.');
+	ensureChanged(res, 'le changement de code');
+	return clean;
+}
+
+/** Pseudo propre à cette table. */
+export async function setTablePseudo(tableId: string, userId: string, name: string) {
+	ensureChanged(
+		await supabase.from('table_members').update({ display_name: name.trim() }).eq('table_id', tableId).eq('user_id', userId).select('table_id'),
+		'le changement de pseudo'
+	);
+}
+
+export interface JournalPreview {
+	id: string;
+	title: string | null;
+	author_id: string;
+	signed_as: string | null;
+	session_number: number | null;
+	created_at: string;
+	isNew: boolean;
+	newComments: number;
+}
+
+/**
+ * Les 3 derniers articles du Journal, avec les mêmes mentions « Nouveau » que le Journal :
+ * depuis la dernière visite du Journal enregistrée dans ce navigateur.
+ */
+export async function latestJournal(tableId: string, userId: string): Promise<JournalPreview[]> {
+	const { data, error } = await supabase
+		.from('journal_entries')
+		.select('id, title, author_id, signed_as, session_number, created_at, journal_comments(author_id, created_at)')
+		.eq('table_id', tableId)
+		.order('created_at', { ascending: false })
+		.limit(3);
+	if (error) throw new Error(error.message);
+	let since: number | null = null;
+	try {
+		const prev = localStorage.getItem('scionJournal:lastVisit:' + tableId);
+		const ms = prev ? new Date(prev).getTime() : NaN;
+		since = isNaN(ms) ? null : ms;
+	} catch {
+		since = null;
+	}
+	const after = (iso: string) => since !== null && new Date(iso).getTime() > since;
+	type Raw = Omit<JournalPreview, 'isNew' | 'newComments'> & { journal_comments: { author_id: string; created_at: string }[] | null };
+	return ((data ?? []) as Raw[]).map(({ journal_comments, ...e }) => ({
+		...e,
+		isNew: e.author_id !== userId && after(e.created_at),
+		newComments: (journal_comments ?? []).filter((c) => c.author_id !== userId && after(c.created_at)).length
+	}));
 }
