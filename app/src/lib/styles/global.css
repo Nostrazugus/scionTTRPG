@@ -1,0 +1,75 @@
+/* Base commune à tous les thèmes. Les couleurs viennent du thème du joueur (variables --bg, --acc…). */
+:root {
+	--bg: #0f0e14;
+	--panel: #17151f;
+	--line: #2a2735;
+	--dotoff: #3a3548;
+	--line2: #5b5470;
+	--muted: #9d97ad;
+	--sub: #b3adc2;
+	--acc: #d4a857;
+	--acc2: #e6cf9a;
+	--text: #f3ead6;
+	--text2: #e8e0cc;
+	--chip: #211e2b;
+	--onacc: #1a1408;
+	--disp: 'Fraunces', Georgia, serif;
+	--body: 'Inter', system-ui, sans-serif;
+	--radius: 20px;
+	--ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+	color-scheme: dark;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	min-height: 100%;
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--body);
+	transition:
+		background-color 0.5s,
+		color 0.5s;
+}
+
+body {
+	background-image: radial-gradient(
+		800px 420px at 85% -10%,
+		color-mix(in srgb, var(--acc) 10%, transparent),
+		transparent 70%
+	);
+	background-attachment: fixed;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--disp);
+	font-weight: 400;
+	margin: 0;
+}
+
+button {
+	font: inherit;
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: 2px;
+}
+
+/* Réglage « réduire les animations » de l'appareil : tout s'affiche sans mouvement. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+	}
+}

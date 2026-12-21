@@ -1,0 +1,173 @@
+<script lang="ts">
+	/**
+	 * Rangée d'onglets dont l'indicateur glisse vers l'onglet choisi
+	 * (pastille lumineuse ou soulignement). Flèches gauche/droite pour naviguer au clavier.
+	 */
+	interface Item {
+		id: string;
+		label: string;
+	}
+	interface Props {
+		items: Item[];
+		value: string;
+		label: string;
+		variant?: 'pill' | 'underline';
+		idPrefix?: string;
+		onchange?: (id: string) => void;
+	}
+
+	let { items, value = $bindable(), label, variant = 'pill', idPrefix = 'tab', onchange }: Props = $props();
+
+	let buttons: HTMLButtonElement[] = $state([]);
+	let list: HTMLDivElement | undefined = $state();
+	let box = $state({ x: 0, w: 0, ready: false });
+
+	function measure() {
+		const i = items.findIndex((it) => it.id === value);
+		const el = buttons[i];
+		if (!el) return;
+		box = { x: el.offsetLeft, w: el.offsetWidth, ready: true };
+		el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+	}
+
+	$effect(() => {
+		// Recalcule quand l'onglet change ou quand la liste change de taille.
+		void value;
+		void items.length;
+		measure();
+		if (!list) return;
+		const ro = new ResizeObserver(measure);
+		ro.observe(list);
+		document.fonts?.ready.then(measure);
+		return () => ro.disconnect();
+	});
+
+	function select(id: string) {
+		if (id === value) return;
+		value = id;
+		onchange?.(id);
+	}
+
+	function onkeydown(e: KeyboardEvent) {
+		const i = items.findIndex((it) => it.id === value);
+		let next = -1;
+		if (e.key === 'ArrowRight') next = (i + 1) % items.length;
+		else if (e.key === 'ArrowLeft') next = (i - 1 + items.length) % items.length;
+		else if (e.key === 'Home') next = 0;
+		else if (e.key === 'End') next = items.length - 1;
+		if (next < 0) return;
+		e.preventDefault();
+		select(items[next].id);
+		buttons[next]?.focus();
+	}
+</script>
+
+<div class="tabs {variant}" role="tablist" aria-label={label} bind:this={list} tabindex="-1" {onkeydown}>
+	<span
+		class={["indicator", { ready: box.ready }]}
+		aria-hidden="true"
+		style="transform: translateX({box.x}px); width: {box.w}px"
+	></span>
+	{#each items as item, i (item.id)}
+		<button
+			type="button"
+			role="tab"
+			id="{idPrefix}-{item.id}"
+			aria-selected={item.id === value}
+			aria-controls="{idPrefix}-panel"
+			tabindex={item.id === value ? 0 : -1}
+			class={{ active: item.id === value }}
+			bind:this={buttons[i]}
+			onclick={() => select(item.id)}
+		>
+			{item.label}
+		</button>
+	{/each}
+</div>
+
+<style>
+	.tabs {
+		position: relative;
+		display: flex;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
+		outline: none;
+	}
+	.tabs::-webkit-scrollbar {
+		display: none;
+	}
+	.indicator {
+		position: absolute;
+		left: 0;
+		pointer-events: none;
+		opacity: 0;
+	}
+	.indicator.ready {
+		opacity: 1;
+		transition:
+			transform 0.5s var(--ease-spring),
+			width 0.5s var(--ease-spring),
+			background-color 0.5s;
+	}
+	button {
+		position: relative;
+		z-index: 1;
+		flex-shrink: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+		white-space: nowrap;
+		min-height: 44px;
+		font-family: var(--body);
+		font-weight: 500;
+		color: var(--muted);
+		transition: color 0.3s;
+	}
+	button:hover {
+		color: var(--text);
+	}
+
+	/* Pastille lumineuse (rangée principale) */
+	.pill {
+		align-self: flex-start;
+		padding: 5px;
+		gap: 2px;
+		border-radius: 16px;
+		background: var(--panel);
+		border: 1px solid var(--line);
+	}
+	.pill .indicator {
+		top: 5px;
+		bottom: 5px;
+		border-radius: 12px;
+		background: var(--acc);
+		box-shadow: 0 0 24px color-mix(in srgb, var(--acc) 40%, transparent);
+	}
+	.pill button {
+		padding: 0 22px;
+		border-radius: 12px;
+		font-size: 15px;
+	}
+	.pill button.active {
+		color: var(--onacc);
+	}
+
+	/* Soulignement (rangée secondaire) */
+	.underline {
+		gap: 4px;
+		border-bottom: 1px solid var(--line);
+	}
+	.underline .indicator {
+		bottom: -1px;
+		height: 2px;
+		background: var(--acc);
+	}
+	.underline button {
+		padding: 0 14px;
+		font-size: 14px;
+	}
+	.underline button.active {
+		color: var(--text);
+	}
+</style>
