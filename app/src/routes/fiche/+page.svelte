@@ -3,9 +3,49 @@
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import { visibleFamilies, type FicheSummary } from '#lib/fiche/sections.ts';
+	import { characterName, parentage, RANG_LABELS, type CharacterRow } from '#lib/fiche/types.ts';
+	import { getCharacter } from '#lib/supabase/characters.ts';
+	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 
-	// Valeurs provisoires : la vraie fiche sera chargée depuis Supabase (étape 1, suite).
-	let summary: FicheSummary = $state({ legendTotal: 0, heritierDraconique: false, rangTier: 'heros' });
+	let row = $state<CharacterRow | null>(null);
+	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
+	let error = $state('');
+
+	$effect(() => {
+		const id = page.url.searchParams.get('char');
+		if (!auth.user) return;
+		if (!id) {
+			status = 'missing';
+			return;
+		}
+		status = 'loading';
+		getCharacter(id)
+			.then((r) => {
+				row = r;
+				status = r ? 'ready' : 'missing';
+			})
+			.catch((e: Error) => {
+				error = e.message;
+				status = 'error';
+			});
+	});
+
+	const tableCode = $derived(page.url.searchParams.get('table'));
+	const backHref = $derived(tableCode ? `${resolve('/table')}?code=${encodeURIComponent(tableCode)}` : resolve('/'));
+	const data = $derived(row?.data ?? {});
+	const mine = $derived(!!row && row.owner_id === auth.user?.id);
+	const summary: FicheSummary = $derived({
+		legendTotal: Number(data.legendTotal) || 0,
+		heritierDraconique: !!data.heritierDraconique,
+		rangTier: data.rangTier ?? ''
+	});
+	const subtitle = $derived(
+		[RANG_LABELS[summary.rangTier], data.pantheon, parentage(data), `Légende ${summary.legendTotal}`]
+			.filter(Boolean)
+			.join(' · ')
+	);
 
 	const families = $derived(visibleFamilies(summary));
 	let familyId = $state('personnage');
@@ -33,15 +73,24 @@
 	<title>Fiche de personnage · Scion</title>
 </svelte:head>
 
+{#if status !== 'ready' || !row}
+	<div class="page">
+		<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
+		<p class="info" aria-busy={status === 'loading'}>
+			{#if status === 'loading'}Chargement de la fiche…{:else if status === 'error'}Impossible de charger la fiche : {error}{:else}Ce personnage est introuvable, ou tu n'y as pas accès.{/if}
+		</p>
+	</div>
+{:else}
 <div class="page">
+	<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
 	<header class="hero">
 		<div class="legend-ring" aria-hidden="true">
 			<span>{summary.legendTotal}</span>
 		</div>
 		<div class="ident">
-			<p class="eyebrow">Fiche de personnage</p>
-			<h1>Nouveau personnage</h1>
-			<p class="sub">Légende {summary.legendTotal}</p>
+			<p class="eyebrow">{mine ? 'Ma fiche · lecture seule pour l’instant' : 'Consultation'}</p>
+			<h1>{characterName(row)}</h1>
+			<p class="sub">{subtitle}</p>
 		</div>
 		<div class="tools">
 			<UserMenu />
@@ -69,6 +118,7 @@
 		{/key}
 	</div>
 </div>
+{/if}
 
 <style>
 	.page {
@@ -78,6 +128,23 @@
 		display: flex;
 		flex-direction: column;
 		gap: 32px;
+	}
+	.back {
+		align-self: flex-start;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: var(--sub);
+		text-decoration: none;
+		font-size: 14px;
+	}
+	.back:hover {
+		color: var(--text);
+	}
+	.info {
+		margin: 0;
+		color: var(--sub);
+		font-size: 17px;
 	}
 	.hero {
 		display: flex;

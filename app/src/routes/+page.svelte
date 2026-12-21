@@ -1,51 +1,184 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	// Accueil provisoire du prototype : la connexion et la liste des tables arrivent ensuite.
+	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { listMyTables, joinTable, createTable, type TableRow } from '#lib/supabase/tables.ts';
+	import ThemePicker from '#lib/ui/ThemePicker.svelte';
+	import UserMenu from '#lib/ui/UserMenu.svelte';
+	import { goto } from '$app/navigation';
+
+	let tables: TableRow[] = $state([]);
+	let status = $state<'loading' | 'ready' | 'error'>('loading');
+	let error = $state('');
+
+	let joinCode = $state('');
+	let newName = $state('');
+	let newCode = $state('');
+	let formMsg = $state('');
+	let busy = $state(false);
+
+	$effect(() => {
+		const id = auth.user?.id;
+		if (!id) return;
+		listMyTables(id)
+			.then((t) => {
+				tables = t;
+				status = 'ready';
+			})
+			.catch((e: Error) => {
+				error = e.message;
+				status = 'error';
+			});
+	});
+
+	function tableHref(code: string) {
+		return `${resolve('/table')}?code=${encodeURIComponent(code)}`;
+	}
+
+	async function run(action: () => Promise<TableRow>) {
+		formMsg = '';
+		busy = true;
+		try {
+			const t = await action();
+			await goto(tableHref(t.code));
+		} catch (e) {
+			formMsg = (e as Error).message;
+		}
+		busy = false;
+	}
+
+	function onJoin(e: SubmitEvent) {
+		e.preventDefault();
+		if (!joinCode.trim()) return void (formMsg = 'Indique un code de table.');
+		run(() => joinTable(joinCode, auth.user!.id, auth.displayName));
+	}
+
+	function onCreate(e: SubmitEvent) {
+		e.preventDefault();
+		if (!newName.trim() || !newCode.trim()) return void (formMsg = 'Indique un nom et un code pour la table.');
+		run(() => createTable(newName, newCode, auth.user!.id, auth.displayName));
+	}
 </script>
 
-<main>
-	<p class="eyebrow">Scion · nouvelle version</p>
-	<h1>Prototype en préparation</h1>
-	<p>Le site actuel reste celui de tous les joueurs.</p>
-	<a href={resolve('/fiche')}>Voir la fiche</a>
-</main>
+<svelte:head>
+	<title>Mes tables · Scion</title>
+</svelte:head>
+
+<div class="page">
+	<header class="page-head">
+		<div class="ident">
+			<p class="eyebrow">Scion · nouvelle version</p>
+			<h1 class="page-title">Mes tables</h1>
+		</div>
+		<div class="tools">
+			<UserMenu />
+			<ThemePicker />
+		</div>
+	</header>
+
+	{#if status === 'loading'}
+		<p class="info" aria-busy="true">Chargement…</p>
+	{:else if status === 'error'}
+		<p class="info">Impossible de charger tes tables : {error}</p>
+	{:else if tables.length === 0}
+		<p class="info">Tu n'as encore rejoint aucune table. Rejoins-en une avec son code, ou crée la tienne.</p>
+	{:else}
+		<ul class="grid">
+			{#each tables as t, i (t.id)}
+				<li class="enter" style="animation-delay: {i * 60}ms">
+					<a class="table-card surface" href={tableHref(t.code)}>
+						<span class="name">{t.name}</span>
+						<span class="meta">
+							Code {t.code}
+							{#if t.created_by === auth.user?.id}<span class="badge">MJ</span>{/if}
+						</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+
+	<section class="forms">
+		<form class="surface box" onsubmit={onJoin}>
+			<h2>Rejoindre une table</h2>
+			<label class="field">Code de la table <input bind:value={joinCode} autocomplete="off" /></label>
+			<button class="btn primary" disabled={busy}>Rejoindre</button>
+		</form>
+		<form class="surface box" onsubmit={onCreate}>
+			<h2>Créer une table</h2>
+			<label class="field">Nom <input bind:value={newName} autocomplete="off" /></label>
+			<label class="field">Code (à donner aux joueurs) <input bind:value={newCode} autocomplete="off" /></label>
+			<button class="btn" disabled={busy}>Créer et devenir MJ</button>
+		</form>
+	</section>
+	<p class="msg" role="status" aria-live="polite">{formMsg}</p>
+</div>
 
 <style>
-	main {
-		max-width: 40rem;
-		margin: 15vh auto;
-		padding: 0 1rem;
+	.grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+		gap: 20px;
+	}
+	.table-card {
 		display: flex;
 		flex-direction: column;
+		gap: 8px;
+		padding: 24px;
+		color: inherit;
+		text-decoration: none;
+		transition:
+			transform 0.35s var(--ease-out),
+			box-shadow 0.35s,
+			border-color 0.35s;
+	}
+	.table-card:hover {
+		transform: translateY(-3px);
+		border-color: color-mix(in srgb, var(--acc) 50%, var(--line));
+		box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--acc) 27%, transparent);
+	}
+	.name {
+		font: 400 28px/1.1 var(--disp);
+		color: var(--text);
+	}
+	.meta {
+		display: flex;
 		align-items: center;
-		gap: 16px;
-		text-align: center;
-	}
-	.eyebrow {
-		margin: 0;
-		font-size: 13px;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--acc);
-	}
-	h1 {
-		font-size: 44px;
-	}
-	p {
-		margin: 0;
+		gap: 10px;
+		font-size: 14px;
 		color: var(--sub);
 	}
-	a {
-		margin-top: 8px;
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		padding: 0 22px;
-		border-radius: 12px;
+	.badge {
+		padding: 3px 10px;
+		border-radius: 999px;
 		background: var(--acc);
 		color: var(--onacc);
-		text-decoration: none;
-		font-weight: 500;
-		box-shadow: 0 0 24px color-mix(in srgb, var(--acc) 40%, transparent);
+		font-size: 12px;
+		font-weight: 600;
+	}
+	.forms {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+		gap: 20px;
+	}
+	.box {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 28px;
+	}
+	.box h2 {
+		font-size: 24px;
+		color: var(--acc2);
+	}
+	.box .btn {
+		align-self: flex-start;
+	}
+	.msg {
+		margin: -16px 0 0;
+		min-height: 1.2em;
+		color: var(--acc2);
 	}
 </style>
