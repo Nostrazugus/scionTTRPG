@@ -32,6 +32,8 @@
 	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
 	import Counters from '#lib/table/Counters.svelte';
 	import MjSends from '#lib/table/MjSends.svelte';
+	import FloatPanel from '#lib/ui/FloatPanel.svelte';
+	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import { characterName } from '#lib/fiche/types.ts';
 	import QuestBlock from '#lib/table/QuestBlock.svelte';
 	import LinksBlock from '#lib/table/LinksBlock.svelte';
@@ -131,7 +133,20 @@
 		};
 	});
 	/* Jets de dés lancés depuis les fiches, en direct. */
+	/* Fenêtres du MJ. Sans la place pour deux côte à côte, ouvrir l'une ferme l'autre. */
 	let casting = $state(false);
+	let sending = $state(false);
+	let nav: HTMLElement | undefined = $state();
+	/** Elles s'ouvrent sous leurs boutons, sans les couvrir. */
+	let under = $state(16);
+	function toggle(which: 'des' | 'envois') {
+		const alone = innerWidth < 960;
+		if (!casting && !sending) under = Math.round(Math.max(16, Math.min(nav!.getBoundingClientRect().bottom + 12, innerHeight - 480)));
+		if (which === 'des') casting = !casting;
+		else sending = !sending;
+		if (alone && which === 'des' && casting) sending = false;
+		if (alone && which === 'envois' && sending) casting = false;
+	}
 	const feed = $derived(tableId ? rollFeed(tableId) : null);
 	$effect(() => feed?.start());
 	const isOnline = (id: string) => online.some((u) => u.user_id === id);
@@ -319,13 +334,17 @@
 			</div>
 		</header>
 
-		<nav class="links" aria-label="Pages et actions de la table">
+		<nav class="links" aria-label="Pages et actions de la table" bind:this={nav}>
 			<a class="btn" href={journalHref}>Journal</a>
 			{#if isMj}<a class="btn" href="{oldSite}mj.html?table={encodeURIComponent(table.code)}">Registre du MJ</a>{/if}
 			<a class="btn" href="{resolve('/codex')}?table={table.id}" target="_blank" rel="noopener">Codex</a>
 			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
 			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
 			<button type="button" class={['btn', { on: settings }]} aria-expanded={settings} aria-controls="reglages" onclick={() => (settings = !settings)}>Réglages</button>
+			{#if isMj && !archived}
+				{#if feed}<button type="button" class={['btn', { on: casting }]} aria-expanded={casting} onclick={() => toggle('des')}>Lancer des dés</button>{/if}
+				<button type="button" class={['btn', { on: sending }]} aria-expanded={sending} onclick={() => toggle('envois')}>Envoyer aux joueurs</button>
+			{/if}
 			{#if !isMj}
 				{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
 				<button type="button" class={['btn', { primary: leaving }]} onclick={leave}>
@@ -467,19 +486,11 @@
 			{/if}
 		</section>
 
-		{#if isMj && !archived}
-			<MjSends tableId={table.id} characters={others.active.map((c) => ({ id: c.id, name: characterName(c), player: nameOf(c.owner_id) }))} />
-		{/if}
-
 		<Counters {table} editable={isMj && !archived} onsaved={(key, value) => (table = { ...table!, [key]: value })} />
 
 		{#if feed}
 			<details class="rolls surface" open>
 				<summary><h2>Jets de la séance</h2></summary>
-				{#if isMj && !archived}
-					<button type="button" class={['btn', 'cast', { primary: !casting }]} aria-expanded={casting} onclick={() => (casting = !casting)}>{casting ? 'Fermer le lanceur' : 'Lancer des dés'}</button>
-					{#if casting}<MjDice {feed} players={members.filter((m) => m.user_id !== me)} />{/if}
-				{/if}
 				<div class="rolls-list"><RollLog {feed} removable={isMj} nameOf={isMj ? nameOf : undefined} /></div>
 			</details>
 		{/if}
@@ -490,6 +501,19 @@
 
 		<!-- Liens et Liens du Destin : pour le MJ seulement. -->
 		{#if isMj}<LinksBlock {characters} />{/if}
+
+		{#if isMj && !archived}
+			{#if sending}
+				<FloatPanel title="Envoyer aux joueurs" what="les envois" width={480} top={under} bottom={16} right={casting ? 452 : 16} place={tray.prefs.placeEnvois} onplace={(at) => tray.setPref('placeEnvois', at)} onclose={() => (sending = false)}>
+					<MjSends tableId={table.id} characters={others.active.map((c) => ({ id: c.id, name: characterName(c), player: nameOf(c.owner_id) }))} />
+				</FloatPanel>
+			{/if}
+			{#if casting && feed}
+				<FloatPanel title="Lanceur de dés" what="le lanceur" top={under} bottom={16} place={tray.prefs.placeMj} onplace={(at) => tray.setPref('placeMj', at)} onclose={() => (casting = false)}>
+					<MjDice {feed} players={members.filter((m) => m.user_id !== me)} {nameOf} />
+				</FloatPanel>
+			{/if}
+		{/if}
 	{/if}
 </div>
 
@@ -612,9 +636,6 @@
 	.rolls h2 {
 		font-size: 28px;
 		color: var(--acc2);
-	}
-	.cast {
-		margin: 4px 0 12px;
 	}
 	/* Une longue séance défile dans son bloc, sans repousser le reste de la table. */
 	.rolls-list {

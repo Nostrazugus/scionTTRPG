@@ -1,3 +1,4 @@
+import type { Place } from '#lib/ui/FloatPanel.svelte';
 import type { Trait } from './dice.ts';
 
 const KEY = 'scion-v2-des';
@@ -8,10 +9,13 @@ interface Prefs {
 	animated: boolean;
 	audience: Audience;
 	/** Place choisie par le joueur sur grand écran ; sinon le lanceur reste à droite. */
-	place: { x: number; y: number } | null;
+	place: Place;
+	/** De même pour les fenêtres du MJ. */
+	placeMj: Place;
+	placeEnvois: Place;
 }
 function read(): Prefs {
-	const start: Prefs = { session: false, animated: true, audience: 'tous', place: null };
+	const start: Prefs = { session: false, animated: true, audience: 'tous', place: null, placeMj: null, placeEnvois: null };
 	try {
 		return { ...start, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
 	} catch {

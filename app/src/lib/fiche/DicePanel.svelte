@@ -2,6 +2,7 @@
 	import { fly } from 'svelte/transition';
 	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { TableRow } from '#lib/supabase/tables.ts';
+	import FloatPanel from '#lib/ui/FloatPanel.svelte';
 	import DiceScore from './DiceScore.svelte';
 	import { AGAIN, againText, outcome, plural, rollDice, SPECIALS, threshold, thresholds, TRAITS, traitName, traitValue, type Trait } from './dice.ts';
 	import { tray, type Audience } from './dice.svelte.ts';
@@ -68,27 +69,6 @@
 		rolling = false;
 	});
 
-	/* Déplacer le lanceur : par son titre à la souris ou au doigt, avec les flèches du clavier sur la poignée. */
-	let grab: { dx: number; dy: number } | null = null;
-	const place = $derived(tray.prefs.place);
-	function moveTo(x: number, y: number) {
-		const box = panel!.getBoundingClientRect();
-		tray.setPref('place', { x: Math.round(Math.max(8, Math.min(x, innerWidth - box.width - 8))), y: Math.round(Math.max(8, Math.min(y, innerHeight - 320))) });
-	}
-	function onpointerdown(e: PointerEvent & { currentTarget: HTMLElement }) {
-		if (innerWidth <= 640 || e.button || (e.target as Element).closest('.close')) return;
-		const box = panel!.getBoundingClientRect();
-		grab = { dx: e.clientX - box.left, dy: e.clientY - box.top };
-		e.currentTarget.setPointerCapture(e.pointerId);
-	}
-	function onhandle(e: KeyboardEvent) {
-		const step = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key];
-		if (!step) return;
-		e.preventDefault();
-		const box = panel!.getBoundingClientRect();
-		moveTo(box.left + step[0], box.top + step[1]);
-	}
-
 	async function launch() {
 		if (!pool || rolling) return;
 		const setup = { pool, threshold: goal, again, divine, difficulty, enhancements, complications, momentum: spent, specialty: specialty && !!specialties.length };
@@ -113,17 +93,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (tray.open = false)} />
-
-<aside class={['tray', { placed: place }]} style={place ? `--x: ${place.x}px; --y: ${place.y}px` : undefined} aria-label="Lanceur de dés" bind:this={panel} transition:fly={{ y: 40, duration: 260 }}>
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<header {onpointerdown} onpointermove={(e) => grab && moveTo(e.clientX - grab.dx, e.clientY - grab.dy)} onpointerup={() => (grab = null)} onpointercancel={() => (grab = null)}>
-		<button type="button" class="handle" aria-label="Déplacer le lanceur" title="Glisse pour déplacer" onkeydown={onhandle}>⠿</button>
-		<h2>Lanceur de dés</h2>
-		{#if place}<button type="button" class="close back" title="Remettre à droite" aria-label="Remettre le lanceur à droite" onclick={() => tray.setPref('place', null)}>⇥</button>{/if}
-		<button type="button" class="close" aria-label="Fermer le lanceur" onclick={() => (tray.open = false)}>✕</button>
-	</header>
-
+<FloatPanel title="Lanceur de dés" what="le lanceur" place={tray.prefs.place} onplace={(at) => tray.setPref('place', at)} onclose={() => (tray.open = false)} bind:panel>
 	<input class="title" type="text" maxlength="60" bind:value={title} placeholder="Titre du jet, facultatif" aria-label="Titre du jet" />
 
 	<div class="slots">
@@ -207,73 +177,9 @@
 	</details>
 
 	<label class="check"><input type="checkbox" checked={tray.prefs.animated} onchange={(e) => tray.setPref('animated', e.currentTarget.checked)} /> <span>Animer les dés</span></label>
-</aside>
+</FloatPanel>
 
 <style>
-	.tray {
-		position: fixed;
-		z-index: 25;
-		top: 16px;
-		right: max(16px, env(safe-area-inset-right));
-		bottom: 72px;
-		width: 420px;
-		padding: 20px;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		display: flex;
-		flex-direction: column;
-		gap: 18px;
-		background: var(--panel);
-		border: 1px solid var(--line2);
-		border-radius: var(--radius);
-		box-shadow: 0 18px 60px rgb(0 0 0 / 0.5);
-	}
-	.tray > * {
-		flex-shrink: 0;
-	}
-	header {
-		display: flex;
-		align-items: center;
-		margin-block: -6px;
-		cursor: grab;
-		touch-action: none;
-		user-select: none;
-	}
-	header:active {
-		cursor: grabbing;
-	}
-	.handle {
-		width: 32px;
-		height: 44px;
-		margin-left: -10px;
-		padding: 0;
-		border: 0;
-		background: none;
-		font-size: 18px;
-		color: var(--muted);
-		cursor: inherit;
-	}
-	h2 {
-		flex: 1;
-	}
-	.back {
-		margin-right: 0;
-		font-size: 18px;
-	}
-	h2 {
-		font-size: 24px;
-		color: var(--text);
-	}
-	.close {
-		width: 44px;
-		height: 44px;
-		margin-right: -10px;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--sub);
-		cursor: pointer;
-	}
 	p {
 		margin: 0;
 	}
@@ -519,34 +425,5 @@
 		padding-block: 12px;
 		font-size: 14px;
 		color: var(--sub);
-	}
-	@media (min-width: 641px) {
-		.placed {
-			--top: clamp(8px, var(--y), calc(100dvh - 320px));
-			top: var(--top);
-			left: clamp(8px, var(--x), calc(100vw - 428px));
-			right: auto;
-			bottom: auto;
-			max-height: calc(100dvh - var(--top) - 16px);
-		}
-	}
-	@media (max-width: 640px) {
-		header {
-			cursor: auto;
-			touch-action: auto;
-		}
-		.handle,
-		.back {
-			display: none;
-		}
-		.tray {
-			z-index: 30;
-			inset: auto 0 0;
-			width: auto;
-			max-height: 90dvh;
-			padding-bottom: max(20px, env(safe-area-inset-bottom));
-			border-width: 1px 0 0;
-			border-radius: 22px 22px 0 0;
-		}
 	}
 </style>

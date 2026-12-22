@@ -1,0 +1,161 @@
+<script module lang="ts">
+	/** Place choisie à la souris, au doigt ou au clavier. */
+	export type Place = { x: number; y: number } | null;
+</script>
+
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { fly } from 'svelte/transition';
+
+	/** Fenêtre flottante : déplaçable sur grand écran, volet en bas de l'écran sur téléphone. */
+	interface Props {
+		title: string;
+		/** « le lanceur », pour « Fermer le lanceur ». */
+		what: string;
+		place: Place;
+		onplace: (at: Place) => void;
+		onclose: () => void;
+		width?: number;
+		/** Distances des bords tant qu'elle n'a pas été déplacée. */
+		right?: number;
+		top?: number;
+		bottom?: number;
+		panel?: HTMLElement;
+		children: Snippet;
+	}
+	let { title, what, place, onplace, onclose, width = 420, right = 16, top = 16, bottom = 72, panel = $bindable(), children }: Props = $props();
+
+	/* Par son titre à la souris ou au doigt, avec les flèches du clavier sur la poignée. */
+	let grab: { dx: number; dy: number } | null = null;
+	function moveTo(x: number, y: number) {
+		const box = panel!.getBoundingClientRect();
+		onplace({ x: Math.round(Math.max(8, Math.min(x, innerWidth - box.width - 8))), y: Math.round(Math.max(8, Math.min(y, innerHeight - 320))) });
+	}
+	function onpointerdown(e: PointerEvent & { currentTarget: HTMLElement }) {
+		if (innerWidth <= 640 || e.button || (e.target as Element).closest('.close')) return;
+		const box = panel!.getBoundingClientRect();
+		grab = { dx: e.clientX - box.left, dy: e.clientY - box.top };
+		e.currentTarget.setPointerCapture(e.pointerId);
+	}
+	function onhandle(e: KeyboardEvent) {
+		const step = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key];
+		if (!step) return;
+		e.preventDefault();
+		const box = panel!.getBoundingClientRect();
+		moveTo(box.left + step[0], box.top + step[1]);
+	}
+	/** Échap ne ferme pas pendant qu'on écrit : le texte serait perdu. */
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && !(e.target as Element).closest?.('textarea, input[type="text"]')) onclose();
+	}
+</script>
+
+<svelte:window {onkeydown} />
+
+<aside
+	class={['panel', { placed: place }]} style:--w="{width}px" style:--right="{right}px" style:--from="{top}px" style:--bottom="{bottom}px" style:--x={place && `${place.x}px`} style:--y={place && `${place.y}px`}
+	aria-label={title} bind:this={panel} transition:fly={{ y: 40, duration: 260 }}
+>
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<header {onpointerdown} onpointermove={(e) => grab && moveTo(e.clientX - grab.dx, e.clientY - grab.dy)} onpointerup={() => (grab = null)} onpointercancel={() => (grab = null)}>
+		<button type="button" class="handle" aria-label="Déplacer {what}" title="Glisse pour déplacer" onkeydown={onhandle}>⠿</button>
+		<h2>{title}</h2>
+		{#if place}<button type="button" class="close back" title="Remettre à droite" aria-label="Remettre {what} à droite" onclick={() => onplace(null)}>⇥</button>{/if}
+		<button type="button" class="close" aria-label="Fermer {what}" onclick={onclose}>✕</button>
+	</header>
+	{@render children()}
+</aside>
+
+<style>
+	.panel {
+		position: fixed;
+		z-index: 25;
+		top: var(--from);
+		right: max(16px, env(safe-area-inset-right), var(--right));
+		bottom: var(--bottom);
+		width: var(--w);
+		padding: 20px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+		background: var(--panel);
+		border: 1px solid var(--line2);
+		border-radius: var(--radius);
+		box-shadow: 0 18px 60px rgb(0 0 0 / 0.5);
+	}
+	.panel > :global(*) {
+		flex-shrink: 0;
+	}
+	header {
+		display: flex;
+		align-items: center;
+		margin-block: -6px;
+		cursor: grab;
+		touch-action: none;
+		user-select: none;
+	}
+	header:active {
+		cursor: grabbing;
+	}
+	.handle {
+		width: 32px;
+		height: 44px;
+		margin-left: -10px;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-size: 18px;
+		color: var(--muted);
+		cursor: inherit;
+	}
+	.back {
+		margin-right: 0;
+		font-size: 18px;
+	}
+	h2 {
+		flex: 1;
+		font-size: 24px;
+		color: var(--text);
+	}
+	.close {
+		width: 44px;
+		height: 44px;
+		margin-right: -10px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--sub);
+		cursor: pointer;
+	}
+	@media (min-width: 641px) {
+		.placed {
+			--top: clamp(8px, var(--y), calc(100dvh - 320px));
+			top: var(--top);
+			left: clamp(8px, var(--x), calc(100vw - var(--w) - 8px));
+			right: auto;
+			bottom: auto;
+			max-height: calc(100dvh - var(--top) - 16px);
+		}
+	}
+	@media (max-width: 640px) {
+		header {
+			cursor: auto;
+			touch-action: auto;
+		}
+		.handle,
+		.back {
+			display: none;
+		}
+		.panel {
+			z-index: 30;
+			inset: auto 0 0;
+			width: auto;
+			max-height: 90dvh;
+			padding-bottom: max(20px, env(safe-area-inset-bottom));
+			border-width: 1px 0 0;
+			border-radius: 22px 22px 0 0;
+		}
+	}
+</style>

@@ -97,13 +97,10 @@
 	</li>
 {/snippet}
 
-<section class="surface">
-	<div class="bar">
-		<h2>Envoyer aux joueurs</h2>
-		<div class="kinds" role="group" aria-label="Quoi envoyer">
-			<button type="button" aria-pressed={kind === 'condition'} onclick={() => show('condition')}>Une Condition</button>
-			<button type="button" aria-pressed={kind === 'xp'} onclick={() => show('xp')}>De l’XP</button>
-		</div>
+<div class="sends">
+	<div class="kinds" role="group" aria-label="Quoi envoyer">
+		<button type="button" aria-pressed={kind === 'condition'} onclick={() => show('condition')}>Une Condition</button>
+		<button type="button" aria-pressed={kind === 'xp'} onclick={() => show('xp')}>De l’XP</button>
 	</div>
 
 	{#if !characters.length}
@@ -151,25 +148,15 @@
 			<ul>{#each closed as s (s.id)}{@render row(s)}{/each}</ul>
 		</details>
 	{/if}
-</section>
+</div>
 
 <style>
-	section {
-		padding: clamp(18px, 3vw, 28px);
+	/* Se règle sur sa propre largeur : fenêtre flottante, ou page entière. */
+	.sends {
+		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
-	}
-	.bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px 24px;
-	}
-	h2 {
-		font-size: 26px;
-		color: var(--acc2);
 	}
 	h3 {
 		font: 500 16px var(--body);
@@ -346,7 +333,7 @@
 		cursor: pointer;
 		color: var(--sub);
 	}
-	@media (max-width: 760px) {
+	@container (max-width: 700px) {
 		li {
 			grid-template-columns: minmax(0, 1fr) auto;
 			padding-block: 8px;
