@@ -1,0 +1,208 @@
+<script lang="ts">
+	import { characterName } from '#lib/fiche/types.ts';
+	import { listMembers, type Member } from '#lib/supabase/tables.ts';
+	import { relativeTime } from '#lib/time.ts';
+	import { account, KIND_LABELS } from './account.svelte.ts';
+	import type { Codex, Entry } from './catalog.ts';
+
+	interface Props {
+		codex: Codex;
+		/** Entrée ouverte : cible d'un rattachement. */
+		entry?: Entry;
+		onlyFavorites: boolean;
+		onlyMine: boolean;
+	}
+	let { codex, entry, onlyFavorites = $bindable(), onlyMine = $bindable() }: Props = $props();
+
+	let panel = $state<'' | 'recent' | 'reports' | 'lost'>('');
+	let error = $state('');
+	let members: Member[] = $state.raw([]);
+	const lost = $derived(account.lost(codex));
+	const recent = $derived(account.recent.filter((r) => codex.entries.has(r.id)));
+	const favorites = $derived(Object.keys(account.rows.codex_favorites).length);
+
+	const open = (p: typeof panel) => {
+		error = '';
+		panel = panel === p ? '' : p;
+		if (panel === 'reports') listMembers(account.tableId).then((m) => (members = m), () => {});
+	};
+	const authorOf = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? 'Un joueur';
+
+	async function run(fn: () => Promise<void>) {
+		error = '';
+		try {
+			await fn();
+		} catch (e) {
+			error = (e as Error).message;
+		}
+	}
+</script>
+
+{#if account.userId || recent.length}
+	<div class="bar" role="group" aria-label="Mon Codex">
+		{#if account.characters.length}
+			<label>
+				<span class="sr">Personnage</span>
+				<select value={account.characterId} onchange={(e) => account.setCharacter(e.currentTarget.value)}>
+					{#each account.characters as c (c.id)}<option value={c.id}>{characterName(c)}</option>{/each}
+				</select>
+			</label>
+			<button type="button" class={{ on: onlyMine }} aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>Mon personnage</button>
+		{/if}
+		{#if account.userId && account.installed}
+			<button type="button" class={{ on: onlyFavorites }} aria-pressed={onlyFavorites} onclick={() => (onlyFavorites = !onlyFavorites)}>★ Mes favoris{favorites ? ` (${favorites})` : ''}</button>
+		{/if}
+		{#if recent.length}
+			<button type="button" class={{ on: panel === 'recent' }} aria-expanded={panel === 'recent'} onclick={() => open('recent')}>Récents</button>
+		{/if}
+		{#if account.isMj && account.installed}
+			<button type="button" class={{ on: panel === 'reports' }} aria-expanded={panel === 'reports'} onclick={() => open('reports')}>À corriger{account.reports.length ? ` (${account.reports.length})` : ''}</button>
+		{/if}
+		{#if lost.length}
+			<button type="button" class={{ on: panel === 'lost' }} aria-expanded={panel === 'lost'} onclick={() => open('lost')}>À rattacher ({lost.length})</button>
+		{/if}
+		{#if account.tables.length && account.installed}
+			<label class="table">
+				<span class="sr">Table</span>
+				<select value={account.tableId} onchange={(e) => account.setTable(e.currentTarget.value)}>
+					<option value="">Aucune table</option>
+					{#each account.tables as t (t.id)}<option value={t.id}>Table : {t.name}{t.created_by === account.userId ? ' (MJ)' : ''}</option>{/each}
+				</select>
+			</label>
+		{/if}
+	</div>
+	{#if account.error}<p class="error">{account.error}</p>{/if}
+
+	{#if panel}
+		<section class="panel surface">
+			{#if panel === 'recent'}
+				<h2>Dernières entrées consultées</h2>
+				<p class="chips">{#each recent as r (r.id)}<a href="#{r.id}">{r.name}</a>{/each}</p>
+			{:else if panel === 'reports'}
+				<h2>À corriger dans le Sheet</h2>
+				<ul>
+					{#each account.reports as r (r.id)}
+						<li>
+							<div><a href="#{r.entry}">{r.entry_name}</a> <small>{authorOf(r.author_id)}, {relativeTime(r.created_at)}</small><p>{r.body}</p></div>
+							<button type="button" onclick={() => run(() => account.fixed(r))}>Corrigé</button>
+						</li>
+					{:else}
+						<li>Rien à corriger pour l’instant.</li>
+					{/each}
+				</ul>
+			{:else}
+				<h2>Éléments à rattacher</h2>
+				<p>Leur entrée a changé de nom dans le Sheet. Ouvre la bonne entrée, puis rattache-les.</p>
+				<ul>
+					{#each lost as { kind, row } (kind + row.entry)}
+						<li>
+							<div>{KIND_LABELS[kind]} : <b>{row.entry_name}</b>{#if row.body}<p>{row.body}</p>{/if}</div>
+							{#if entry}<button type="button" onclick={() => run(() => account.reattach(kind, row, entry))}>Rattacher à « {entry.name} »</button>{/if}
+							<button type="button" onclick={() => run(() => account.forget(kind, row))}>Supprimer</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+		</section>
+	{/if}
+{/if}
+
+<style>
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.table {
+		margin-left: auto;
+	}
+	select,
+	button {
+		min-height: 44px;
+		max-width: 260px;
+		padding: 0 14px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--panel);
+		color: var(--sub);
+		font: inherit;
+		font-size: 14px;
+		cursor: pointer;
+	}
+	button:hover {
+		color: var(--text);
+	}
+	button.on {
+		border-color: var(--acc);
+		color: var(--acc2);
+	}
+	.panel {
+		padding: 18px 22px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	h2 {
+		font-size: 22px;
+		color: var(--acc2);
+	}
+	p {
+		margin: 0;
+		color: var(--sub);
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.chips a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 40px;
+		padding: 0 14px;
+		border: 1px solid var(--line2);
+		border-radius: 999px;
+		color: var(--text);
+		font-size: 14px;
+		text-decoration: none;
+	}
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 0;
+		border-top: 1px solid var(--line);
+	}
+	li div {
+		flex: 1 1 240px;
+		overflow-wrap: anywhere;
+	}
+	li a {
+		color: var(--acc2);
+	}
+	li p {
+		white-space: pre-line;
+		color: var(--text2);
+	}
+	small {
+		color: var(--muted);
+	}
+	.error {
+		color: var(--acc2);
+		font-size: 14px;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+	}
+</style>

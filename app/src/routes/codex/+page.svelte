@@ -1,11 +1,14 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { loadScionData } from '#lib/data/scion-data.ts';
 	import { buildCodex, levelRank, type Codex, type Entry, type Tab } from '#lib/codex/catalog.ts';
+	import { account } from '#lib/codex/account.svelte.ts';
+	import { ownedEntries } from '#lib/codex/owned.ts';
+	import AccountBar from '#lib/codex/AccountBar.svelte';
 	import { makeLinker } from '#lib/codex/links.ts';
 	import { correct, DEFAULT_OPTIONS, fold, makeMatcher, makeVocabulary, parseQuery, unique, type Query, type Term } from '#lib/codex/search.ts';
 	import EntryView from '#lib/codex/EntryView.svelte';
@@ -27,16 +30,36 @@
 		);
 	});
 
+	/* ---------- Joueur connecté : favoris, personnage, réglages de sa table ---------- */
+	const me = $derived(auth.ready ? (auth.user?.id ?? '') : null);
+	$effect(() => {
+		if (me === null) return;
+		const table = untrack(() => page.url.searchParams.get('table') ?? '');
+		untrack(() => account.load(me, table));
+	});
+	let onlyFavorites = $state(false);
+	let onlyMine = $state(false);
+	const owned = $derived(codex && account.character ? ownedEntries(codex, account.character.data ?? {}) : new Set<string>());
+	const personal = $derived((onlyFavorites && account.installed) || onlyMine);
+	/** Masquée par le MJ de la table choisie ; lui la voit encore, grisée. */
+	const concealed = (e: Entry) => !account.isMj && account.has('codex_hidden', e.id);
+	const wanted = (e: Entry) => !concealed(e) && (!onlyFavorites || account.has('codex_favorites', e.id)) && (!onlyMine || owned.has(e.id));
+
 	const linker = $derived(codex && makeLinker(codex));
 
 	/* ---------- Où on est : #onglet, #onglet/entrée, ou deux entrées comparées #a~b ---------- */
 	const address = $derived(decodeURIComponent(page.url.hash.slice(1)).split('~'));
 	const hash = $derived(address[0]);
-	const other = $derived(address[1] === hash ? undefined : codex?.entries.get(address[1]));
-	const entry = $derived(codex?.entries.get(hash));
+	const second = $derived(address[1] === hash ? undefined : codex?.entries.get(address[1]));
+	const other = $derived(second && !concealed(second) ? second : undefined);
+	const asked = $derived(codex?.entries.get(hash));
+	const entry = $derived(asked && !concealed(asked) ? asked : undefined);
+	$effect(() => {
+		if (entry) untrack(() => account.visited(entry));
+	});
 	const tab = $derived<Tab | undefined>(codex?.tabs.get(hash.split('/')[0]) ?? codex?.tabs.get('pantheons'));
 	const group = $derived(codex?.groups.find((g) => g.id === tab?.group));
-	const unknown = $derived(!!codex && !!hash && !entry && !codex.tabs.has(hash));
+	const unknown = $derived(!!codex && !!hash && !asked && !codex.tabs.has(hash));
 
 	/** Dernier onglet ouvert dans chaque chapitre, pour y revenir. */
 	const lastTab: Record<string, string> = {};
@@ -82,7 +105,7 @@
 		const rank = (n: string) => (n.startsWith(t) ? 0 : n.includes(` ${t}`) || n.includes(`'${t}`) ? 1 : n.includes(t) ? 2 : 3);
 		return names
 			.map(({ entry, name }) => ({ entry, r: rank(name), length: name.length }))
-			.filter((x) => x.r < 3)
+			.filter((x) => x.r < 3 && !concealed(x.entry))
 			.sort((a, b) => a.r - b.r || a.length - b.length)
 			.slice(0, 8)
 			.map(({ entry }) => ({ entry, tab: codex!.tabs.get(entry.tab)!.label }));
@@ -128,14 +151,14 @@
 		const by = compare[sort];
 		for (const t of codex.tabs.values()) {
 			const f = filters[t.id] ?? {};
-			const list = t.entries.filter((e) => passes(e, f) && (!match || match(options.nameOnly ? e.name : e.text)));
+			const list = t.entries.filter((e) => wanted(e) && passes(e, f) && (!match || match(options.nameOnly ? e.name : e.text)));
 			out.set(t.id, by ? list.sort(by) : list);
 		}
 		return out;
 	});
 	const list = $derived((tab && found.get(tab.id)) ?? []);
 	const total = $derived([...found.values()].reduce((n, l) => n + l.length, 0));
-	const hits = $derived(searching && codex ? [...codex.tabs.values()].filter((t) => found.get(t.id)?.length) : []);
+	const hits = $derived((searching || personal) && codex ? [...codex.tabs.values()].filter((t) => found.get(t.id)?.length) : []);
 
 	/* ---------- Impression : l'entrée ouverte, ou une sélection ---------- */
 	let selection: Entry[] = $state.raw([]);
@@ -207,15 +230,18 @@
 	{:else if !codex || !tab || !group}
 		<p class="info" aria-busy="true">Ouverture du Codex…</p>
 	{:else}
+		<AccountBar {codex} {entry} bind:onlyFavorites bind:onlyMine />
 		<SearchBar bind:terms bind:mode bind:input bind:options {suggest} found={total > 0} onopen={(e) => goto(hrefOf(e))} />
 
-		{#if searching}
+		{#if searching || personal}
 			<nav class="hits" aria-label="Résultats par onglet">
 				{#each hits as t (t.id)}
 					<a class={['hit', { on: t.id === tab.id }]} href="#{t.id}">{t.label} <b>{found.get(t.id)!.length}</b></a>
 				{:else}
 					<p class="info">
-						Aucun résultat dans le Codex.
+						{#if searching}Aucun résultat{onlyFavorites ? ' dans tes favoris' : onlyMine ? ' sur ta fiche' : ' dans le Codex'}.
+						{:else if onlyFavorites && !onlyMine}Pas encore de favori : touche l’étoile d’une entrée pour l’ajouter.
+						{:else}Aucune entrée ne correspond.{/if}
 						{#each corrections() as c (c.from)}
 							<button type="button" class="btn" onclick={() => applyCorrection(c.from, c.to)}>Chercher « {c.to} »</button>
 						{/each}
@@ -229,6 +255,7 @@
 			<AnimatedTabs items={group.tabs} value={tab.id} label="Onglets de {group.label}" variant="underline" idPrefix="onglet" onchange={open} />
 		</div>
 
+		{#if asked && !entry}<p class="info">Cette entrée est masquée par le MJ de {account.table?.name}.</p>{/if}
 		{#if unknown}<p class="info">Cette adresse ne correspond plus à une entrée du Codex. Voici l’onglet {tab.label}.</p>{/if}
 
 		{#if pick}
@@ -261,14 +288,14 @@
 					</label>
 				</div>
 				<p class="count" role="status">
-					{list.length} sur {tab.entries.length} dans {tab.label}{searching ? `, ${total} dans tout le Codex` : ''}
+					{list.length} sur {tab.entries.length} dans {tab.label}{searching || personal ? `, ${total} dans tout le Codex` : ''}
 					{#if Object.values(active).some(Boolean)}<button type="button" onclick={() => (filters[tab.id] = {})}>Retirer les filtres</button>{/if}
 				</p>
 				<ul>
 					{#each visible as e (e.id)}
 						<li>
-							<a href={hrefOf(e)} onclick={(event) => choose(event, e)} class={{ on: e.id === entry?.id }} aria-current={e.id === entry?.id ? 'true' : undefined}>
-								<span class="name"><Highlight text={e.name} {query} {options} /></span>
+							<a href={hrefOf(e)} onclick={(event) => choose(event, e)} class={{ on: e.id === entry?.id, dim: account.has('codex_hidden', e.id) }} aria-current={e.id === entry?.id ? 'true' : undefined}>
+								<span class="name"><Highlight text={e.name} {query} {options} />{#if owned.has(e.id)}<span class="mark" title="Sur ma fiche">✓</span>{/if}{#if account.has('codex_favorites', e.id)}<span class="mark" title="Favori">★</span>{/if}</span>
 								{#if e.sub}<span class="sub">{e.sub}</span>{/if}
 							</a>
 						</li>
@@ -291,6 +318,7 @@
 									codex={codex!}
 									linker={linker!}
 									entry={e}
+									owned={owned.has(e.id)}
 									{query}
 									{options}
 									prev={!other && at > 0 ? list[at - 1] : undefined}
@@ -435,6 +463,14 @@
 	}
 	li a.on {
 		background: color-mix(in srgb, var(--acc) 16%, transparent);
+	}
+	li a.dim {
+		opacity: 0.5;
+	}
+	.mark {
+		margin-left: 8px;
+		color: var(--acc);
+		font-size: 13px;
 	}
 	li .name {
 		color: var(--text);
