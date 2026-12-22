@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import '#lib/styles/fiche.css';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import { loadScionData, type ScionData } from '#lib/data/scion-data.ts';
@@ -40,9 +41,11 @@
 	import { SheetEditor } from '#lib/fiche/editor.svelte.ts';
 	import { Inbox } from '#lib/fiche/inbox.svelte.ts';
 	import InboxAlerts from '#lib/fiche/InboxAlerts.svelte';
+	import { keepCopy, readCopy } from '#lib/fiche/offline.ts';
+	import { relativeTime } from '#lib/time.ts';
 	import { blocs, folds } from '#lib/fiche/folds.svelte.ts';
 	import { visibleFamilies } from '#lib/fiche/sections.ts';
-	import { levels, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
+	import { levels, parentage, RANG_LABELS, type CharacterRow, type FicheData } from '#lib/fiche/types.ts';
 	import { getCharacter, getOwnerName } from '#lib/supabase/characters.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import { getCharacterTable, type TableRow } from '#lib/supabase/tables.ts';
@@ -54,6 +57,10 @@
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
 	let ownerName = $state('');
+	/** Sans réseau : date de la copie affichée, en lecture seule. */
+	let copied = $state('');
+	/** Relance l'ouverture au retour du réseau. */
+	let retry = $state(0);
 
 	const charId = $derived(page.url.searchParams.get('char'));
 	// L'identifiant seul : une session renouvelée en cours de route ne doit pas recharger la fiche.
@@ -62,25 +69,41 @@
 	$effect(() => {
 		const id = charId;
 		const me = userId;
+		void retry;
 		if (!me) return;
 		if (!id) {
 			status = 'missing';
 			return;
 		}
-		status = 'loading';
+		// La copie reste affichée pendant qu'on rouvre la vraie fiche.
+		if (untrack(() => !copied || editor?.id !== id)) status = 'loading';
 		let opened: SheetEditor | null = null;
 		let left = false;
+		const copy = () => {
+			const saved = readCopy(id, me);
+			if (!saved) return false;
+			editor = opened = new SheetEditor(saved.row, false);
+			copied = saved.at;
+			ownerName = '';
+			status = 'ready';
+			return true;
+		};
+		if (!navigator.onLine && copy()) return () => (left = true);
 		getCharacter(id)
 			.then((row) => {
 				if (left) return;
 				if (!row) return void (status = 'missing');
 				const mine = row.owner_id === me;
+				opened?.close();
+				copied = '';
 				editor = opened = new SheetEditor(row, mine);
+				original = mine ? row : null;
 				status = 'ready';
 				ownerName = '';
 				if (!mine) getOwnerName(row.owner_id).then((n) => (ownerName = n));
 			})
 			.catch((e: Error) => {
+				if (left || copy()) return;
 				error = e.message;
 				status = 'error';
 			});
@@ -90,6 +113,12 @@
 		};
 	});
 	$effect(() => editor?.watch());
+	/** Ma fiche telle que lue en base, sans son contenu à jour. */
+	let original: CharacterRow | null = null;
+	$effect(() => {
+		if (!editor?.editable || editor.status !== 'saved' || original?.id !== editor.id) return;
+		keepCopy({ ...original, data: $state.snapshot(editor.data) as FicheData });
+	});
 
 	/* Conditions et XP envoyées par le MJ. */
 	const inbox = $derived(editor?.editable ? new Inbox(editor) : null);
@@ -205,7 +234,7 @@
 <svelte:head>
 	<title>{data?.personnage || 'Fiche de personnage'} · Scion</title>
 </svelte:head>
-<svelte:window {onbeforeunload} ononline={() => editor?.refresh()} />
+<svelte:window {onbeforeunload} ononline={() => (copied ? retry++ : editor?.refresh())} />
 <svelte:document onvisibilitychange={onvisibility} />
 
 {#if status !== 'ready' || !editor || !data}
@@ -218,6 +247,7 @@
 	{const locked = $derived(!editor.editable)}
 	{const session = $derived(tray.prefs.session)}
 	<div class="page">
+		{#if copied}<p class="info offline" role="status"><b>Pas de réseau.</b> Voici la copie de ta fiche gardée sur cet appareil ({relativeTime(copied)}), en lecture seule. Elle redeviendra modifiable au retour de la connexion.</p>{/if}
 		{#if session}
 			<div class="brief">
 				<h1>{data.personnage || 'Sans nom'}</h1>
@@ -338,6 +368,14 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 8px 32px;
+	}
+	.offline {
+		padding: 14px 18px;
+		border: 1px solid var(--acc);
+		border-radius: 14px;
+		font-size: 15px;
+		line-height: 1.5;
+		color: var(--text2);
 	}
 	.brief {
 		display: flex;

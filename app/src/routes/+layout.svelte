@@ -29,6 +29,10 @@
 	$effect(() => {
 		theme.init();
 	});
+	const me = $derived(auth.user?.id ?? '');
+	$effect(() => {
+		if (auth.ready) void theme.follow(me);
+	});
 </script>
 
 <svelte:head>

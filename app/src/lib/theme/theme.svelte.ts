@@ -1,3 +1,5 @@
+import { supabase } from '#lib/supabase/client.ts';
+import { complain } from '#lib/ui/toasts.svelte.ts';
 import { DEFAULT_THEME, LEGACY_THEME_MAP, getTheme, type ThemeId } from './themes.ts';
 
 const STORAGE_KEY = 'scion:theme';
@@ -16,15 +18,60 @@ function readSaved(): ThemeId {
 	return DEFAULT_THEME;
 }
 
-/** Thème du joueur, gardé dans le navigateur, appliqué à toute la page. */
+/** Nom du réglage dans le compte. */
+const ACCOUNT_KEY = 'scion_theme';
+
+/** Thème du joueur, gardé sur son compte et dans le navigateur, appliqué à toute la page. */
 class ThemeState {
 	current = $state<ThemeId>(DEFAULT_THEME);
 
+	#account = '';
+	/** Choisi depuis l'ouverture de la page : ce choix l'emporte sur celui du compte. */
+	#chosen = false;
+	#timer: ReturnType<typeof setTimeout> | undefined;
+
 	init() {
-		this.set(readSaved(), false);
+		this.set(readSaved());
 	}
 
-	set(id: ThemeId, persist = true) {
+	/** À la connexion : le thème du compte, relu en ligne ; sinon celui de cet appareil y est rangé. */
+	async follow(userId: string) {
+		this.#account = userId;
+		if (!userId) return;
+		const { data } = await supabase.auth.getUser();
+		if (data.user?.id !== userId || this.#account !== userId || this.#chosen) return;
+		const saved: unknown = data.user.user_metadata[ACCOUNT_KEY];
+		if (typeof saved !== 'string') {
+			if (this.current !== DEFAULT_THEME) this.#save();
+		} else if (saved !== this.current) {
+			this.set(getTheme(saved).id);
+			this.#keepHere();
+		}
+	}
+
+	/** Choix du joueur. */
+	choose(id: ThemeId) {
+		this.#chosen = true;
+		this.set(id);
+		this.#keepHere();
+		clearTimeout(this.#timer);
+		// On essaie souvent plusieurs thèmes de suite : seul le dernier part.
+		if (this.#account) this.#timer = setTimeout(() => this.#save(), 800);
+	}
+	#save() {
+		supabase.auth.updateUser({ data: { [ACCOUNT_KEY]: this.current } }).then(({ error }) => {
+			if (error) complain('Thème gardé sur cet appareil, mais pas sur ton compte. Réessaie avec du réseau.');
+		});
+	}
+	#keepHere() {
+		try {
+			localStorage.setItem(STORAGE_KEY, this.current);
+		} catch {
+			/* sans conséquence : le choix vaut pour cette visite */
+		}
+	}
+
+	set(id: ThemeId) {
 		const theme = getTheme(id);
 		this.current = theme.id;
 		const root = document.documentElement;
@@ -33,13 +80,6 @@ class ThemeState {
 		root.style.colorScheme = theme.light ? 'light' : 'dark';
 		root.dataset.theme = theme.id;
 		loadDisplayFont(theme.fontFamilyParam);
-		if (persist) {
-			try {
-				localStorage.setItem(STORAGE_KEY, theme.id);
-			} catch {
-				/* sans conséquence : le choix vaut pour cette visite */
-			}
-		}
 	}
 }
 

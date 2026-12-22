@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { listCopies } from '#lib/fiche/offline.ts';
 	import { listMyTables, joinTable, createTable, type TableRow } from '#lib/supabase/tables.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -9,15 +10,22 @@
 	let status = $state<'loading' | 'ready' | 'error'>('loading');
 	let error = $state('');
 
+	/** Mes fiches gardées sur cet appareil, proposées quand les tables ne se chargent pas. */
+	const copies = $derived(status === 'error' && auth.user ? listCopies(auth.user.id) : []);
+
 	let joinCode = $state('');
 	let newName = $state('');
 	let newCode = $state('');
 	let formMsg = $state('');
 	let busy = $state(false);
 
+	let retry = $state(0);
 	$effect(() => {
 		const id = auth.user?.id;
+		void retry;
 		if (!id) return;
+		// Sans réseau, la réponse mettrait longtemps à échouer.
+		if (!navigator.onLine) return void (status = 'error');
 		listMyTables(id)
 			.then((t) => {
 				tables = t;
@@ -80,6 +88,8 @@
 	<title>Mes tables · Scion</title>
 </svelte:head>
 
+<svelte:window ononline={() => status === 'error' && retry++} />
+
 <div class="page">
 	<header class="page-head">
 		<div class="ident">
@@ -91,7 +101,15 @@
 	{#if status === 'loading'}
 		<p class="info" aria-busy="true">Chargement…</p>
 	{:else if status === 'error'}
-		<p class="info">Impossible de charger tes tables : {error}</p>
+		<p class="info">{navigator.onLine ? `Impossible de charger tes tables : ${error}` : 'Pas de réseau : tes tables reviendront avec la connexion.'}</p>
+		{#if copies.length}
+			<h2>Tes fiches gardées sur cet appareil</h2>
+			<ul class="grid">
+				{#each copies as c (c.id)}
+					<li><a class="table-card surface" href="{resolve('/fiche')}?char={encodeURIComponent(c.id)}"><span class="name">{c.name}</span><span class="meta">À lire sans réseau</span></a></li>
+				{/each}
+			</ul>
+		{/if}
 	{:else if tables.length === 0}
 		<p class="info">Tu n'as encore rejoint aucune table. Rejoins-en une avec son code, ou crée la tienne.</p>
 	{:else}
