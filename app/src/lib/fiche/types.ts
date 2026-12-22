@@ -35,6 +35,8 @@ export interface CharacterRow {
 	data: FicheData | null;
 	created_at: string;
 	updated_at: string | null;
+	/** actif, retrait, mort, pnj (ajouté par le lot 2). */
+	status?: 'actif' | 'retrait' | 'mort' | 'pnj';
 }
 
 export const RANG_LABELS: Record<RangTier, string> = {

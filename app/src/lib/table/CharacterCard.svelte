@@ -1,20 +1,44 @@
 <script lang="ts">
-	import { characterName, parentage, RANG_LABELS, type CharacterRow } from '#lib/fiche/types.ts';
-	import { deleteCharacter, setCharacterVisible } from '#lib/supabase/tables.ts';
+	import { characterName, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
+	import {
+		deleteCharacter,
+		linkCharacter,
+		setCharacterStatus,
+		setCharacterVisible,
+		STATUS_LABELS,
+		unlinkCharacter,
+		type CharacterStatus,
+		type TableCharacter,
+		type TableRow
+	} from '#lib/supabase/tables.ts';
 	import { relativeTime } from '#lib/time.ts';
 
 	interface Props {
-		row: CharacterRow;
+		row: TableCharacter;
+		/** La table affichée. */
+		tableId: string;
 		href: string;
 		mine: boolean;
 		ownerName?: string;
+		/** Masqué aux autres joueurs : vu ici seulement parce que je suis MJ. */
+		hiddenForMj?: boolean;
+		/** Mes autres tables, pour partager le personnage. */
+		myTables?: TableRow[];
+		/** Table archivée : rien ne se modifie. */
+		readonly?: boolean;
 		ondeleted?: (id: string) => void;
+		/** Retiré de cette table, ou statut changé : la page se met à jour. */
+		onchanged?: (row: TableCharacter | null) => void;
 	}
-	let { row, href, mine, ownerName, ondeleted }: Props = $props();
+	let { row, tableId, href, mine, ownerName, hiddenForMj = false, myTables = [], readonly = false, ondeleted, onchanged }: Props = $props();
 
 	// Valeur de départ seulement : ensuite la case suit les clics (et revient en arrière si la base refuse).
 	// svelte-ignore state_referenced_locally
-	let visible = $state(!!row.visible);
+	let visible = $state(!!row.linkVisible);
+	const status = $derived<CharacterStatus>(row.status ?? 'actif');
+	const isOrigin = $derived(row.table_id === tableId);
+	const shareable = $derived(myTables.filter((t) => !t.archived && !row.tableIds.includes(t.id)));
+	let shareTo = $state('');
 	let busy = $state(false);
 	let error = $state('');
 	let confirming = $state(false);
@@ -28,13 +52,51 @@
 		busy = true;
 		error = '';
 		try {
-			await setCharacterVisible(row.id, wanted);
-			row.visible = wanted;
+			await setCharacterVisible(row, tableId, wanted);
+			row.linkVisible = wanted;
 		} catch (e) {
 			visible = !wanted;
 			error = `Visibilité non modifiée : ${(e as Error).message}`;
 		}
 		busy = false;
+	}
+
+	async function run(fn: () => Promise<void>, fail: string) {
+		busy = true;
+		error = '';
+		try {
+			await fn();
+		} catch (e) {
+			error = `${fail} : ${(e as Error).message}`;
+		}
+		busy = false;
+	}
+
+	function changeStatus(e: Event) {
+		const next = (e.currentTarget as HTMLSelectElement).value as CharacterStatus;
+		run(async () => {
+			await setCharacterStatus(row.id, next);
+			onchanged?.({ ...row, status: next });
+		}, 'Statut non modifié');
+	}
+
+	function share() {
+		if (!shareTo) return;
+		const id = shareTo;
+		run(async () => {
+			await linkCharacter(row.id, id);
+			shareTo = '';
+			onchanged?.({ ...row, tableIds: [...row.tableIds, id] });
+		}, 'Partage impossible');
+	}
+
+	let unlinking = $state(false);
+	function unlink() {
+		if (!unlinking) return void (unlinking = true);
+		run(async () => {
+			await unlinkCharacter(row.id, tableId);
+			onchanged?.(null);
+		}, 'Retrait impossible');
 	}
 
 	async function remove() {
@@ -61,6 +123,13 @@
 		<span class="body">
 			<span class="name">{characterName(row)}</span>
 			{#if line}<span class="meta">{line}</span>{/if}
+			{#if status !== 'actif' || hiddenForMj || row.tableIds.length > 1}
+				<span class="tags">
+					{#if status !== 'actif'}<span class="tag">{STATUS_LABELS[status]}</span>{/if}
+					{#if hiddenForMj}<span class="tag" title="Masqué aux autres joueurs : tu le vois parce que tu es MJ.">Masqué · vu par le MJ</span>{/if}
+					{#if row.tableIds.length > 1}<span class="tag" title="La même fiche est partagée entre plusieurs tables.">Sur {row.tableIds.length} tables</span>{/if}
+				</span>
+			{/if}
 			<span class="meta faint">
 				{#if ownerName}{ownerName} ·{/if}
 				{#if row.updated_at}modifiée {relativeTime(row.updated_at)}{:else}jamais modifiée{/if}
@@ -68,7 +137,7 @@
 		</span>
 	</a>
 
-	{#if mine}
+	{#if mine && !readonly}
 		<div class="actions">
 			<button
 				type="button"
@@ -82,14 +151,39 @@
 				<span class="knob" aria-hidden="true"></span>
 				{visible ? 'Visible' : 'Masqué'}
 			</button>
+			<label class="select">
+				<span class="sr">Statut</span>
+				<select value={status} onchange={changeStatus} disabled={busy}>
+					{#each Object.entries(STATUS_LABELS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
+				</select>
+			</label>
 			<span class="spacer"></span>
+			{#if !isOrigin}
+				{#if unlinking}<button type="button" class="ghost" onclick={() => (unlinking = false)} disabled={busy}>Annuler</button>{/if}
+				<button type="button" class={['ghost', { danger: unlinking }]} onclick={unlink} disabled={busy}>
+					{unlinking ? 'Confirmer : retirer de cette table' : 'Retirer de cette table'}
+				</button>
+			{:else}
 			{#if confirming}
 				<button type="button" class="ghost" onclick={() => (confirming = false)} disabled={busy}>Annuler</button>
 			{/if}
 			<button type="button" class={['ghost', { danger: confirming }]} onclick={remove} disabled={busy}>
 				{confirming ? 'Supprimer définitivement' : 'Supprimer'}
 			</button>
+			{/if}
 		</div>
+		{#if shareable.length}
+			<div class="actions share">
+				<label class="select grow">
+					<span class="sr">Partager avec une autre de mes tables</span>
+					<select bind:value={shareTo} disabled={busy}>
+						<option value="">Partager avec une autre table…</option>
+						{#each shareable as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+					</select>
+				</label>
+				<button type="button" class="ghost" onclick={share} disabled={busy || !shareTo}>Partager</button>
+			</div>
+		{/if}
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 </article>
@@ -152,6 +246,44 @@
 		gap: 8px;
 		padding: 10px 16px;
 		border-top: 1px solid var(--line);
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.tag {
+		padding: 2px 10px;
+		border-radius: 999px;
+		background: var(--chip);
+		color: var(--text2);
+		font-size: 12px;
+	}
+	.select select {
+		min-height: 44px;
+		padding: 0 12px;
+		border-radius: 999px;
+		border: 1px solid var(--line);
+		background: var(--panel);
+		color: var(--sub);
+		font: inherit;
+		font-size: 13px;
+	}
+	.select.grow {
+		flex: 1;
+	}
+	.select.grow select {
+		width: 100%;
+	}
+	.share {
+		border-top-style: dashed;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
 	}
 	.spacer {
 		flex: 1;

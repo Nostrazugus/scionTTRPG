@@ -1,0 +1,53 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import { supabase } from './client.ts';
+
+export interface OnlineUser {
+	user_id: string;
+	name: string;
+}
+
+interface LiveHandlers {
+	/** La ligne de la table a changé (Momentum, Dés Collatéraux, message épinglé, nom…). */
+	ontable?: (row: Record<string, unknown>) => void;
+	/** La quête ou ses étapes ont changé : on relit. */
+	onquest?: () => void;
+	/** Qui est sur la page de la table en ce moment. */
+	onpresence?: (users: OnlineUser[]) => void;
+}
+
+export interface LiveTable {
+	/** Prévenir les autres de relire la quête. */
+	pingQuest: () => void;
+	stop: () => void;
+}
+
+/**
+ * Abonnement en direct à une table : changements de la base (selon les règles d'accès)
+ * et présence des joueurs.
+ */
+export function watchTable(tableId: string, me: OnlineUser, h: LiveHandlers): LiveTable {
+	const filter = `table_id=eq.${tableId}`;
+	const channel: RealtimeChannel = supabase
+		.channel(`table:${tableId}`, { config: { presence: { key: me.user_id } } })
+		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tables', filter: `id=eq.${tableId}` }, (p) =>
+			h.ontable?.(p.new as Record<string, unknown>)
+		)
+		.on('postgres_changes', { event: '*', schema: 'public', table: 'table_quests', filter }, () => h.onquest?.())
+		.on('postgres_changes', { event: '*', schema: 'public', table: 'quest_steps', filter }, () => h.onquest?.())
+		// Une étape cachée de nouveau ou supprimée n'est pas annoncée aux joueurs par la base
+		// (ils n'ont plus le droit de la lire) : un simple signal, sans contenu, leur fait relire la quête.
+		.on('broadcast', { event: 'quest' }, () => h.onquest?.())
+		.on('presence', { event: 'sync' }, () => {
+			const state = channel.presenceState<OnlineUser>();
+			const seen = new Map<string, OnlineUser>();
+			for (const list of Object.values(state)) for (const u of list) seen.set(u.user_id, { user_id: u.user_id, name: u.name });
+			h.onpresence?.([...seen.values()]);
+		})
+		.subscribe((status) => {
+			if (status === 'SUBSCRIBED') channel.track(me);
+		});
+	return {
+		pingQuest: () => void channel.send({ type: 'broadcast', event: 'quest', payload: {} }),
+		stop: () => void supabase.removeChannel(channel)
+	};
+}
