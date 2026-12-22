@@ -15,7 +15,8 @@
 <select aria-label={label} {disabled} {value} onchange={(e) => onpick(e.currentTarget.value)}>
 	<option value="">{placeholder}</option>
 	{#if unknown}<option {value}>{value}</option>{/if}
-	{#each options as o (o.value)}
+	<!-- Sans clé : quelques noms existent en double dans le Sheet. -->
+	{#each options as o, i (i)}
 		<option value={o.value} disabled={o.disabled && o.value !== value}>{o.label ?? o.value}</option>
 	{/each}
 </select>

@@ -127,7 +127,7 @@
 	<div class="main">
 		<span class={['ring', tracks[0].id]}><b>{tracks[0].value}</b><small>{tracks[0].label}</small></span>
 		<div class="body">
-			<a class="name" {href}>{characterName(row)}</a>
+			<a class="name" {href} title="Ouvrir la fiche">{characterName(row)}</a>
 			{#if line}<span class="meta">{line}</span>{/if}
 			{#if tracks.length > 1}
 				<span class="tags">
@@ -147,14 +147,11 @@
 				{#if row.updated_at}modifiée {relativeTime(row.updated_at)}{:else}jamais modifiée{/if}
 			</span>
 		</div>
-		<div class="corner">
-			<a class="open" {href} aria-label="Ouvrir la fiche de {characterName(row)}">Fiche →</a>
-			{#if foldable}
-				<button type="button" class="fold" aria-expanded={!collapsed} aria-controls="{uid}-options" aria-label="Options de {characterName(row)}" title={collapsed ? 'Déplier' : 'Replier'} onclick={oncollapse}>
-					<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-				</button>
-			{/if}
-		</div>
+		{#if foldable}
+			<button type="button" class="fold" aria-expanded={!collapsed} aria-controls="{uid}-options" aria-label="Options de {characterName(row)}" title={collapsed ? 'Déplier' : 'Replier'} onclick={oncollapse}>
+				<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			</button>
+		{/if}
 	</div>
 
 	{#if foldable}
@@ -269,35 +266,33 @@
 		border-color: #4fb38a;
 		color: color-mix(in srgb, #4fb38a 70%, var(--text));
 	}
-	.corner {
+	.fold {
 		position: relative;
 		z-index: 1;
+		flex-shrink: 0;
+		width: 28px;
+		height: 28px;
+		min-height: 0;
 		margin: -4px -4px 0 auto;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 6px;
-	}
-	.open {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		padding: 0 16px;
-		border-radius: 999px;
-		background: var(--acc);
-		color: var(--onacc);
-		font-size: 14px;
-		font-weight: 500;
-		white-space: nowrap;
-		text-decoration: none;
-	}
-	.fold {
-		width: 44px;
+		padding: 0;
 		display: grid;
 		place-items: center;
-		border: 1px solid var(--line);
+		border: 0;
 		background: none;
-		color: var(--sub);
+		color: var(--muted);
+		transition:
+			color 0.2s,
+			background-color 0.2s;
+	}
+	/* Petite à l'œil, mais toujours facile à toucher du doigt. */
+	.fold::before {
+		content: '';
+		position: absolute;
+		inset: -8px;
+	}
+	.fold:hover {
+		color: var(--text);
+		background: var(--chip);
 	}
 	.fold svg {
 		transition: transform 0.35s var(--ease-out);
@@ -335,6 +330,9 @@
 		position: absolute;
 		inset: 0;
 		border-radius: var(--radius);
+	}
+	.main:has(.name:hover) .name {
+		color: var(--acc2);
 	}
 	.meta {
 		font-size: 14px;
