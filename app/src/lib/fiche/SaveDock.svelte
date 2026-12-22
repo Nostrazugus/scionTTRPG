@@ -100,6 +100,12 @@
 		flex-wrap: wrap;
 		gap: 8px;
 	}
+	/* Au-dessus des boutons « Lancer les dés » et « Mode séance ». */
+	@media (max-width: 640px) {
+		.dock {
+			bottom: calc(max(16px, env(safe-area-inset-bottom)) + 54px);
+		}
+	}
 	@keyframes rise {
 		from {
 			opacity: 0;

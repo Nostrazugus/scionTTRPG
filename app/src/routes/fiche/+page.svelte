@@ -27,6 +27,9 @@
 	import TalentsSection from '#lib/fiche/TalentsSection.svelte';
 	import TechniquesSection from '#lib/fiche/TechniquesSection.svelte';
 	import TransformationsSection from '#lib/fiche/TransformationsSection.svelte';
+	import DicePanel from '#lib/fiche/DicePanel.svelte';
+	import SessionView from '#lib/fiche/SessionView.svelte';
+	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import { SheetEditor } from '#lib/fiche/editor.svelte.ts';
 	import { blocs, folds } from '#lib/fiche/folds.svelte.ts';
 	import { visibleFamilies } from '#lib/fiche/sections.ts';
@@ -171,7 +174,16 @@
 	</div>
 {:else}
 	{const locked = $derived(!editor.editable)}
+	{const session = $derived(tray.prefs.session)}
 	<div class="page">
+		{#if session}
+			<div class="brief">
+				<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
+				<h1>{data.personnage || 'Sans nom'}</h1>
+				<p class="sub">{subtitle}</p>
+			</div>
+			<fieldset class="sheet" disabled={locked}><SessionView {editor} {table} /></fieldset>
+		{:else}
 		<div class="top">
 			<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
 			<header class="hero">
@@ -263,7 +275,13 @@
 				</fieldset>
 			{/key}
 		</div>
+		{/if}
 	</div>
+	<div class="bar">
+		{#if !locked}<button type="button" class="btn primary" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
+		<button type="button" class="btn" onclick={() => { tray.setPref('session', !session); scrollTo({ top: 0 }); }}>{session ? 'Fiche complète' : 'Mode séance'}</button>
+	</div>
+	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} />{/key}{/if}
 	<SaveDock {editor} />
 {/if}
 
@@ -279,6 +297,25 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-rows: auto 1fr;
 		gap: 8px 32px;
+	}
+	.brief {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.brief h1 {
+		font-size: clamp(30px, 5vw, 40px);
+	}
+	.bar {
+		position: fixed;
+		z-index: 21;
+		left: max(16px, env(safe-area-inset-left));
+		bottom: max(16px, env(safe-area-inset-bottom));
+		display: flex;
+		gap: 8px;
+	}
+	.bar .btn {
+		box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
 	}
 	.back {
 		justify-self: start;

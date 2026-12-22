@@ -2,6 +2,7 @@
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import Dots from './Dots.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
+	import RollName from './RollName.svelte';
 	import { nextDot, setApproche } from './rules.ts';
 	import { APPROCHES, ATTR_NAMES, COMPETENCES, type Dot } from './sheet.ts';
 
@@ -20,7 +21,7 @@
 </script>
 
 <Bloc id="attributs" title="Attributs"
-	help="Chaque Attribut commence avec un point. Ton Approche en ajoute deux à chaque Attribut de sa ligne ; répartis ensuite 6, 4 et 2 points entre les colonnes, selon leur priorité."
+	help="Chaque Attribut commence avec un point. Ton Approche en ajoute deux à chaque Attribut de sa ligne ; répartis ensuite 6, 4 et 2 points entre les colonnes, selon leur priorité. Touche un nom pour le lancer aux dés."
 	resume={[
 		d.approche ? [{ label: 'Approche', value: APPROCHES.find((a) => a.key === d.approche)?.name ?? d.approche, color: 'var(--acc)' }] : [],
 		...APPROCHES.map((a) => a.attrs.map((k): Fact => ({ label: ATTR_NAMES[k], value: count(d.attr[k]), strong: true, color: count(d.attr[k]) ? 'var(--acc2)' : 'var(--muted)' })))
@@ -33,7 +34,7 @@
 				<button type="button" class="approche" aria-pressed={d.approche === a.key} aria-label="Approche {a.name}" onclick={() => setApproche(d, a.key)}>{a.name}</button>
 				{#each a.attrs as key (key)}
 					<div class="attr">
-						<span>{ATTR_NAMES[key]}</span>
+						<div class="title"><RollName trait={{ kind: 'attr', key }} /></div>
 						<Dots label={ATTR_NAMES[key]} dots={d.attr[key]} onpick={(i) => (d.attr[key][i] = nextDot(d.attr[key][i]))} />
 					</div>
 				{/each}
@@ -43,7 +44,7 @@
 </Bloc>
 
 <Bloc id="competences" title="Compétences" empty="Aucun point"
-	help="Les points rouges viennent de tes Chemins et suivent leur priorité. Une Compétence à 3 points ou plus grâce aux Chemins gagne une Spécialité."
+	help="Les points rouges viennent de tes Chemins et suivent leur priorité. Une Compétence à 3 points ou plus grâce aux Chemins gagne une Spécialité. Touche un nom pour le lancer aux dés."
 	resume={[skills]}
 >
 	<div class="comps">
@@ -51,7 +52,7 @@
 			{const c = $derived(d.comp[key])}
 			<div class="comp">
 				<button type="button" class={['tick', { on: c.check }]} aria-label="{name}, liée à un Chemin" aria-pressed={c.check} onclick={() => (c.check = !c.check)}></button>
-				<span class="name">{name}</span>
+				<span class="name"><RollName trait={{ kind: 'comp', key }} /></span>
 				<Dots label={name} dots={c.v} locked={c.cheminLocked} onpick={(i) => (c.v[i] = nextDot(c.v[i]))} />
 				<input class="plain" type="text" bind:value={c.spec} placeholder="Spécialité" aria-label="Spécialité, {name}" />
 			</div>
@@ -103,7 +104,7 @@
 	.approche:disabled {
 		cursor: default;
 	}
-	.attr span {
+	.title {
 		font: 400 18px var(--disp);
 		color: var(--text);
 	}

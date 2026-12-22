@@ -88,6 +88,10 @@
 </section>
 
 <style>
+	/* Le résumé passe sous le titre dès que le bloc est étroit, quel que soit l'écran. */
+	section {
+		container-type: inline-size;
+	}
 	.closed.card {
 		padding-block: 4px;
 	}
@@ -226,7 +230,7 @@
 		border-radius: 4px;
 		border: 1.5px solid var(--line2);
 	}
-	@media (max-width: 760px) {
+	@container (max-width: 640px) {
 		.closed > .bar {
 			grid-template-columns: minmax(0, 1fr);
 		}

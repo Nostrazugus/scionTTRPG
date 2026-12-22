@@ -26,6 +26,8 @@
 		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
+	import RollLog from '#lib/fiche/RollLog.svelte';
+	import { rollFeed } from '#lib/fiche/rolls.svelte.ts';
 	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
 	import Counters from '#lib/table/Counters.svelte';
 	import QuestBlock from '#lib/table/QuestBlock.svelte';
@@ -125,6 +127,9 @@
 			online = [];
 		};
 	});
+	/* Jets de dés lancés depuis les fiches, en direct. */
+	const feed = $derived(tableId ? rollFeed(tableId) : null);
+	$effect(() => feed?.start());
 	const isOnline = (id: string) => online.some((u) => u.user_id === id);
 
 	const byStatus = (list: TableCharacter[]) => ({
@@ -460,6 +465,13 @@
 
 		<Counters {table} editable={isMj && !archived} onsaved={(key, value) => (table = { ...table!, [key]: value })} />
 
+		{#if feed}
+			<details class="rolls surface" open>
+				<summary><h2>Jets de la séance</h2></summary>
+				<div class="rolls-list"><RollLog {feed} /></div>
+			</details>
+		{/if}
+
 		<JournalBlock entries={journal} {members} href={journalHref} />
 
 		<QuestBlock tableId={table.id} {me} {isMj} readonly={archived} bind:body={questBody} updatedAt={questUpdated} bind:steps={questSteps} onchanged={() => live?.pingQuest()} />
@@ -565,6 +577,35 @@
 	}
 	.inactive .grid {
 		margin-top: 12px;
+	}
+	.rolls {
+		padding: 12px 24px;
+	}
+	.rolls summary {
+		cursor: pointer;
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		list-style: none;
+	}
+	.rolls summary::after {
+		content: '⌄';
+		color: var(--sub);
+		transition: transform 0.2s;
+	}
+	.rolls[open] summary::after {
+		transform: rotate(180deg);
+	}
+	.rolls h2 {
+		font-size: 28px;
+		color: var(--acc2);
+	}
+	/* Une longue séance défile dans son bloc, sans repousser le reste de la table. */
+	.rolls-list {
+		max-height: 420px;
+		overflow-y: auto;
+		padding-bottom: 12px;
 	}
 	.members li.gm {
 		background: var(--acc);
