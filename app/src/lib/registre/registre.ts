@@ -56,6 +56,8 @@ export interface Pnj extends Base {
 	antDegs: number[];
 	/** Fiche de personnage du MJ qui lui sert de feuille. */
 	fiche?: string;
+	/** Chemins de ses images ; la première est son portrait. */
+	images?: string[];
 }
 export interface Lieu extends Base {
 	nom: string;
@@ -68,6 +70,8 @@ export interface Lieu extends Base {
 	champ: string;
 	lat: string;
 	lng: string;
+	/** Chemins de ses images ; la première est la principale. */
+	images?: string[];
 }
 export interface Defi {
 	titre: string;
@@ -258,7 +262,7 @@ function prepareEntity<K extends EntityKind>(kind: K, raw: Obj): Entities[K] {
 		const xp = isObject(raw.xp) ? raw.xp : {};
 		o.xp = { ...xp, solo: isObject(xp.solo) ? xp.solo : {}, groupe: { ...BLANK.seances().xp.groupe, ...(isObject(xp.groupe) ? xp.groupe : {}) } };
 	}
-	for (const k of ['scenes', 'quetes', 'qui']) if (k in e) o[k] = strings(o[k]);
+	for (const k of ['scenes', 'quetes', 'qui', 'images']) if (k in e) o[k] = strings(o[k]);
 	return e;
 }
 
@@ -290,6 +294,16 @@ export function prepareRegistre(source: RawRegistre | Registre | null): Registre
 		quetes: all('quetes', raw.quetes),
 		seances: all('seances', raw.seances)
 	};
+}
+
+/** Images d'un PNJ ou d'un lieu, au plus. */
+export const MAX_IMAGES = 8;
+/** Toutes les images que le registre montre. */
+export const imagesOf = (r: Registre) => [...r.pnj, ...r.lieux].flatMap((e) => e.images ?? []);
+/** Retire les images qui ne répondent pas au critère. */
+export function keepImages(r: Registre, ok: (path: string) => boolean) {
+	for (const e of [...r.pnj, ...r.lieux]) if (e.images) e.images = e.images.filter(ok);
+	return r;
 }
 
 /** La liste où un genre d'élément est rangé. */
@@ -415,7 +429,7 @@ export function textOf(e: object): string {
 	const walk = (v: unknown) => {
 		if (typeof v === 'string') parts.push(v);
 		else if (Array.isArray(v)) v.forEach(walk);
-		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'qui', 'quetes', 'scenes', 'xp', 'fiche'].includes(k)) walk(x);
+		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images'].includes(k)) walk(x);
 	};
 	walk(e);
 	return plain(parts.join(' '));

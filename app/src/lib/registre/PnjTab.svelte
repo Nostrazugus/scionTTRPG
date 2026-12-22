@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CodexPick from '#lib/fiche/CodexPick.svelte';
 	import { str } from '#lib/fiche/powers.ts';
+	import Images from './Images.svelte';
 	import Links from './Links.svelte';
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
@@ -39,6 +40,7 @@
 		<Listing
 			title="PNJ" {items} selected={id} action="Nouveau" empty="Aucun PNJ. Crée le premier."
 			onaction={() => (creating = true)} onopen={(x) => { creating = false; c.go('pnj', x); }}
+			picture={(x) => c.portrait(x)}
 			modes={[{ label: 'Tous' }, { label: 'Nature', group: by('type') }, { label: 'Attitude', group: by('attitude') }, { label: 'État', group: by('etat') }]}
 		/>
 	{/snippet}
@@ -66,15 +68,20 @@
 				<Remove label="Supprimer le PNJ" warn="Les liens qui mènent à lui partent aussi." onremove={() => c.remove('pnj', p.id)} />
 			{:else}
 				<section class="card">
-					<h2 class="title">{p.nom || 'Sans nom'}</h2>
-					{#if p.role}<p class="sub">{p.role}</p>{/if}
-					<div class="row">
-						{#if p.type !== 'À préciser'}<span class="chip">{p.type}</span>{/if}
-						{#if p.pantheon}<span class="chip">{p.pantheon}</span>{/if}
-						{#if p.attitude !== 'Inconnue' || p.attVal}<span class="chip">{p.attitude}{p.attVal && ` · ${p.attVal}`}</span>{/if}
-						{#if p.etat !== '—'}<span class={['chip', { good: p.etat === 'Vivant' }]}>{p.etat}</span>{/if}
-						{#if p.cache}<span class="chip secret">Inconnu des PJ</span>{/if}
-						{#each p.tags as t (t)}<span class="chip">#{t}</span>{/each}
+					<div class="top">
+						<Images {c} kind="pnj" e={p} size={112} to={1} />
+						<div class="stack">
+							<h2 class="title">{p.nom || 'Sans nom'}</h2>
+							{#if p.role}<p class="sub">{p.role}</p>{/if}
+							<div class="row">
+								{#if p.type !== 'À préciser'}<span class="chip">{p.type}</span>{/if}
+								{#if p.pantheon}<span class="chip">{p.pantheon}</span>{/if}
+								{#if p.attitude !== 'Inconnue' || p.attVal}<span class="chip">{p.attitude}{p.attVal && ` · ${p.attVal}`}</span>{/if}
+								{#if p.etat !== '—'}<span class={['chip', { good: p.etat === 'Vivant' }]}>{p.etat}</span>{/if}
+								{#if p.cache}<span class="chip secret">Inconnu des PJ</span>{/if}
+								{#each p.tags as t (t)}<span class="chip">#{t}</span>{/each}
+							</div>
+						</div>
 					</div>
 					<div class="row">
 						<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>
@@ -83,6 +90,7 @@
 					</div>
 					<Rich {c} text={p.description} />
 					<div class="two"><Rich {c} label="Motivations" text={p.motivations} /><Rich {c} label="Pouvoirs" text={p.pouvoirs} /></div>
+					<Images {c} kind="pnj" e={p} from={1} />
 					{#if being}
 						<details>
 							<summary>Dans le Codex : {str(being.row.nom)}</summary>
@@ -103,6 +111,16 @@
 </Split>
 
 <style>
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 20px;
+	}
+	.top > .stack {
+		flex: 1 1 260px;
+		gap: 10px;
+	}
 	.enter-combat {
 		align-self: flex-start;
 	}

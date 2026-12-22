@@ -1,4 +1,5 @@
 import { supabase } from './client.ts';
+import { keepOnly } from './images.ts';
 import type { CharacterRow } from '#lib/fiche/types.ts';
 
 export interface TableRow {
@@ -174,6 +175,8 @@ export async function unlinkCharacter(id: string, tableId: string) {
 }
 
 export async function deleteCharacter(id: string) {
+	// D'abord : la base ne laisse toucher au portrait que tant que la fiche existe.
+	await keepOnly(id);
 	ensureChanged(await supabase.from('characters').delete().eq('id', id).select('id'), 'la suppression');
 }
 

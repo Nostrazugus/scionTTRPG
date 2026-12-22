@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { ScionData } from '../src/lib/data/scion-data.ts';
 import { ARCHETYPES } from '../src/lib/registre/archetypes.ts';
 import { addPick, adjustments, applied, build, meets, newDraft, noEclats, prereq, removePick, roll, rowOf, setArchetype, talentPool } from '../src/lib/registre/generateur.ts';
-import { backup, draw, entries, place, prepareRegistre, readBackup, removeEntity, type Kind } from '../src/lib/registre/registre.ts';
+import { backup, copyEntity, draw, entries, imagesOf, keepImages, place, prepareRegistre, readBackup, removeEntity, textOf, type Kind } from '../src/lib/registre/registre.ts';
 import { encounterFor } from '../src/lib/registre/rencontres.ts';
 import { edges, layout, NODE, segment, type Link } from '../src/lib/registre/toile.ts';
 
@@ -116,4 +116,13 @@ test('sauvegarde : aller-retour, très ancien format, fichier refusé', () => {
 	assert.deepEqual([old.data.pjNotes.c1.notes, old.data.pnj[0].liens[0].id, Object.keys(old.data.seances[0].xp.solo), old.lost], ['x\n\nMotivations : y', 'c1', ['c1'], ['Parti']]);
 	assert.throws(() => readBackup('{', []), /abîmé/);
 	assert.throws(() => readBackup('{"a":1}', []), /pas une sauvegarde/);
+});
+test('images : relues, copiées, triées, hors de la recherche', () => {
+	const r = prepareRegistre({ pnj: [{ id: 'p', nom: 'Hrungr', images: ['registre/t/a.jpg', 3] }], lieux: [{ id: 'l', nom: 'Forge', images: ['registre/autre/b.jpg'] }, { id: 'm', nom: 'Sans' }] });
+	assert.deepEqual(imagesOf(r), ['registre/t/a.jpg', 'registre/autre/b.jpg']);
+	assert.equal('images' in r.lieux[1], false);
+	assert.deepEqual(copyEntity(r.pnj[0], 'pnj', 'x').images, ['registre/t/a.jpg']);
+	assert.equal(textOf(r.pnj[0]).includes('registre'), false);
+	keepImages(r, (p) => p.startsWith('registre/t/'));
+	assert.deepEqual(imagesOf(r), ['registre/t/a.jpg']);
 });

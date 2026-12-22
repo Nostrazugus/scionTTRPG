@@ -2,6 +2,7 @@
 	import Backup from './Backup.svelte';
 	import Generator from './Generator.svelte';
 	import Tables from './Tables.svelte';
+	import Versions from './Versions.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 
 	let { c, id }: { c: Campaign; id: string } = $props();
@@ -13,5 +14,14 @@
 	<button type="button" class={['btn', tables ? 'on' : 'quiet']} aria-pressed={tables} onclick={() => c.go('outils', 'tables')}>Tables aléatoires et sauvegarde</button>
 </div>
 {#if tables}
-	<div class="two"><Tables {c} /><Backup {c} /></div>
+	<div class="two"><Tables {c} /><div class="col"><Versions {c} /><Backup {c} /></div></div>
 {:else}<Generator {c} />{/if}
+
+<style>
+	.col {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+		min-width: 0;
+	}
+</style>

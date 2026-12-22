@@ -179,7 +179,7 @@ export type PrivilegeKind = keyof Privileges;
 
 /** Valeurs de départ, comme dans fiche.html. */
 const DEFAULTS = {
-	joueur: '', personnage: '', origine: '', rangTier: '' as NonNullable<FicheData['rangTier']>,
+	joueur: '', personnage: '', portrait: '', origine: '', rangTier: '' as NonNullable<FicheData['rangTier']>,
 	ichorDivin: false, titanide: false, conscienceMythos: false, heritierDraconique: false,
 	divinitePantheon: '', diviniteNom: '', titanPantheon: '', titanNom: '', seigneurMythos: '', envolee: '', ancetreDraconique: '',
 	legendTotal: 0, legendSpent: 0, mythosTotal: 0, mythosSpent: 0, heritageTotal: 0, heritageSpent: 0,

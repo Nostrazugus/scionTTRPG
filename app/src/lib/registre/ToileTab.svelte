@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Picture from '#lib/ui/Picture.svelte';
 	import { KINDS, type Campaign } from './campaign.svelte.ts';
 	import { bonds } from './pj.ts';
 	import type { Kind } from './registre.ts';
@@ -134,7 +135,7 @@
 							onpointerdown={(e) => grab(e, i.id)} onpointermove={move} onpointerup={drop} onpointercancel={() => (drag = null)}
 							onclick={() => !dropped && c.go(i.kind, i.id)} onkeydown={(e) => nudge(e, i.id)}
 							onpointerenter={(e) => e.pointerType === 'mouse' && (near = i.id)} onpointerleave={() => (near = '')} onfocus={(e) => e.currentTarget.matches(':focus-visible') && (near = i.id)} onblur={() => (near = '')}
-						><span>{i.title}</span></button>
+						>{#if c.portrait(i.id)}<Picture path={c.portrait(i.id)} name={i.title} size={38} />{/if}<span class="name">{i.title}</span></button>
 					{/each}
 				</div>
 			</div>
@@ -234,7 +235,11 @@
 		--c: var(--line2);
 		width: 168px;
 		height: 52px;
-		padding: 0 10px;
+		padding: 0 8px 0 6px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
 		border: 1.5px solid var(--c);
 		border-radius: 12px;
 		background: var(--panel);
@@ -243,7 +248,7 @@
 		cursor: pointer;
 		touch-action: none;
 	}
-	.node span {
+	.node .name {
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;

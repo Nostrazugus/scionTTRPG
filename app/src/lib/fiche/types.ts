@@ -8,6 +8,8 @@ import type { RangTier } from './sections.ts';
 export interface FicheData {
 	joueur?: string;
 	personnage?: string;
+	/** Chemin du portrait, dans les images privées. */
+	portrait?: string;
 	origine?: string;
 	pantheon?: string;
 	divinite?: string;
