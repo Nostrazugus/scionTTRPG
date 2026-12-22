@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { ScionData } from '#lib/data/scion-data.ts';
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import Choice from './Choice.svelte';
@@ -144,7 +145,8 @@
 			</div>
 		{/each}
 		<button type="button" class="btn edit-only" onclick={() => addSegment(f)}>Ajouter un Segment</button>
-		<details class="settings" open={!types(f).length}>
+		<!-- Ouvert au départ s'il n'y a aucune case ; ensuite, seul le joueur le replie. -->
+		<details class="settings" {@attach (el) => void (el.open = untrack(() => !types(f).length))}>
 			<summary>Cases de chaque Segment</summary>
 			<div class="table">
 				<span></span>

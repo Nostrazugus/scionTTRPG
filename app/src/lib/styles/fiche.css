@@ -68,6 +68,9 @@
 	-webkit-text-fill-color: currentColor;
 	border-color: transparent;
 }
+.sheet:disabled input::-webkit-calendar-picker-indicator {
+	display: none !important;
+}
 .sheet:disabled .edit-only {
 	display: none;
 }
