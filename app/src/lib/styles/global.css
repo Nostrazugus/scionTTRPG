@@ -74,6 +74,11 @@ button {
 	}
 }
 
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 0.3s;
+}
+
 /* ---------- Éléments communs aux pages ---------- */
 .page {
 	max-width: 1280px;

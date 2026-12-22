@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cancelSend, listSends, sendTo, watchSends, type Send, type Sent } from '#lib/supabase/sends.ts';
+	import { say } from '#lib/ui/toasts.svelte.ts';
 	import { relativeTime } from '#lib/time.ts';
 
 	/** Pour le MJ : envoyer une Condition ou de l'XP sur les fiches, et voir ce que chacun en a fait. */
@@ -23,7 +24,6 @@
 
 	let kind = $state<Sent['kind']>('condition');
 	let error = $state('');
-	let done = $state('');
 	let busy = $state(false);
 
 	let name = $state('');
@@ -42,10 +42,10 @@
 
 	async function run(fn: () => Promise<void>, ok: string) {
 		busy = true;
-		error = done = '';
+		error = '';
 		try {
 			await fn();
-			done = ok;
+			say(ok);
 			await load();
 		} catch (e) {
 			error = `Pas envoyé : ${(e as Error).message}.`;
@@ -54,7 +54,7 @@
 	}
 	function show(k: Sent['kind']) {
 		kind = k;
-		error = done = '';
+		error = '';
 	}
 	const names = (ids: string[]) => ids.map((id) => characters.find((c) => c.id === id)?.name ?? 'Personnage parti').join(', ');
 
@@ -135,7 +135,7 @@
 			<button class="btn primary" disabled={busy}>Envoyer l’XP</button>
 		</form>
 	{/if}
-	<p class={['message', { error }]} role="status">{error || done}</p>
+	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 	{#if unread}<p class="hint">Les envois précédents n’ont pas pu être lus.</p>{/if}
 	{#if open.length}
@@ -265,19 +265,13 @@
 		color: var(--text);
 		font: inherit;
 	}
-	.message,
+	.error,
 	.hint {
 		margin: 0;
 		color: var(--sub);
 	}
-	.message {
-		color: var(--acc2);
-	}
-	.message.error {
+	.error {
 		color: #e07a77;
-	}
-	.message:empty {
-		display: none;
 	}
 	ul {
 		margin: 0;

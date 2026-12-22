@@ -16,6 +16,7 @@
 	import { MissingScript } from '#lib/supabase/journal.ts';
 	import { getTableByCode } from '#lib/supabase/tables.ts';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
+	import { complain, say } from '#lib/ui/toasts.svelte.ts';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 
 	const code = $derived(page.url.searchParams.get('table') ?? '');
@@ -84,9 +85,7 @@
 
 	let writing = $state.raw<Writing | null>(null);
 	let exporting = $state(false);
-	let notice = $state('');
 	function write(from: ConstructorParameters<typeof Writing>[1] = {}) {
-		notice = '';
 		writing = new Writing(j!, from);
 		scrollTo({ top: 0 });
 	}
@@ -94,14 +93,15 @@
 		const made = writing;
 		writing = null;
 		scrollTo({ top: 0 });
+		if (id && made) say(made.entry ? 'Article enregistré.' : { tous: 'Article publié.', mj: 'Envoyé au MJ.', cache: 'Texte gardé, caché aux joueurs.' }[made.content.visibility]);
 		if (id) go(made?.content.visibility === 'cache' ? 'preparation' : 'articles', made?.content.visibility === 'cache' ? '' : id);
 	}
 	beforeNavigate((nav) => {
 		if (!writing || nav.willUnload) return;
 		if (writing.unsaved) {
 			nav.cancel();
-			if (writing.entry) notice = 'Enregistre ou annule tes modifications avant de quitter cette page.';
-			else void writing.save().then(() => (notice = 'Ton brouillon est enregistré : tu peux quitter cette page.'), () => {});
+			if (writing.entry) complain('Enregistre ou annule tes modifications avant de quitter cette page.');
+			else void writing.save().then(() => say('Ton brouillon est enregistré : tu peux quitter cette page.'), () => {});
 		} else writing = null;
 	});
 
@@ -128,7 +128,6 @@
 		<p class="info">{status in MESSAGES ? MESSAGES[status as keyof typeof MESSAGES] : `Impossible d’ouvrir le Journal : ${error}`}</p>
 		{#if status === 'script'}<a class="btn" href="{new URL('../', new URL(resolve('/'), page.url.href)).href}journal.html?table={encodeURIComponent(code)}">Ouvrir l’ancien Journal</a>{/if}
 	{:else}
-		{#if notice}<p class="info screen" role="status">{notice}</p>{/if}
 		{#if writing}
 			{#key writing}<Editor w={writing} {codex} onclose={written} />{/key}
 		{:else if exporting}
@@ -234,9 +233,6 @@
 		.page {
 			padding: 0;
 			max-width: none;
-		}
-		.screen {
-			display: none;
 		}
 	}
 </style>

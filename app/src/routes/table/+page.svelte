@@ -26,6 +26,7 @@
 		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
+	import { complain, say } from '#lib/ui/toasts.svelte.ts';
 	import { countNews } from '#lib/supabase/journal.ts';
 	import type { Die, Setup } from '#lib/fiche/dice.ts';
 	import InitiativeMj from '#lib/initiative/InitiativeMj.svelte';
@@ -62,7 +63,6 @@
 	let news = $state(0);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
-	let notice = $state('');
 
 	const code = $derived(page.url.searchParams.get('code') ?? '');
 	const me = $derived(auth.user?.id ?? '');
@@ -179,12 +179,11 @@
 	}
 
 	async function act(fn: () => Promise<void>, ok?: string) {
-		notice = '';
 		try {
 			await fn();
-			if (ok) notice = ok;
+			if (ok) say(ok);
 		} catch (e) {
-			notice = (e as Error).message;
+			complain((e as Error).message);
 		}
 	}
 
@@ -368,7 +367,6 @@
 			{/if}
 		</nav>
 		{#if leaving}<p class="info">Tes personnages resteront à la table, masqués aux autres joueurs.</p>{/if}
-		<p class="notice" role="status" aria-live="polite">{notice}</p>
 		{#if settings}
 			<section class="settings surface" id="reglages" aria-label="Réglages" transition:slide={{ duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 }}>
 			<div class="forms">
@@ -681,11 +679,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
-	}
-	.notice {
-		margin: -20px 0 0;
-		min-height: 1.2em;
-		color: var(--acc2);
 	}
 	.settings {
 		padding: 0 24px;

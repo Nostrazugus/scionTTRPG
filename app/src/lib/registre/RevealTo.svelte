@@ -2,6 +2,7 @@
 	import { reveal, unreveal } from '#lib/supabase/journal.ts';
 	import { copyImage, journalFolder, removeImages } from '#lib/supabase/images.ts';
 	import Picture from '#lib/ui/Picture.svelte';
+	import { say } from '#lib/ui/toasts.svelte.ts';
 	import Remove from './Remove.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { citations, type Entities } from './registre.ts';
@@ -21,10 +22,9 @@
 	let chosen = $state<string[]>([]);
 	let busy = $state(false);
 	let error = $state('');
-	let done = $state('');
 	async function start() {
 		busy = true;
-		error = done = '';
+		error = '';
 		// Ce qui est révélé a pu changer depuis le Journal.
 		try {
 			await c.readReveals();
@@ -68,7 +68,7 @@
 			});
 			if (old) void removeImages([old]);
 			if (everyone && e.cache) e.cache = false;
-			done = before ? 'Mis à jour dans le Journal.' : 'Publié dans le Journal, section « Révélés ».';
+			say(before ? 'Mis à jour dans le Journal.' : 'Publié dans le Journal, section « Révélés ».');
 			open = false;
 			await c.readReveals().catch(() => {});
 		} catch (x) {
@@ -84,7 +84,7 @@
 		try {
 			await unreveal(before);
 			await c.readReveals();
-			done = 'Retiré du Journal.';
+			say('Retiré du Journal.');
 			open = false;
 		} catch (x) {
 			error = `Non retiré : ${(x as Error).message}.`;
@@ -99,7 +99,7 @@
 {/snippet}
 
 <button type="button" class="btn" disabled={busy && !open} onclick={start}>{before ? 'Révélé · modifier' : 'Révéler aux joueurs'}</button>
-{#if !open && (error || done)}<span class="sub" role={error ? 'alert' : 'status'}>{error || done}</span>{/if}
+{#if !open && error}<span class="sub" role="alert">{error}</span>{/if}
 
 {#if open}
 	<dialog aria-label="Révéler aux joueurs" {@attach show} onclose={() => (open = false)}>
