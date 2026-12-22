@@ -2,7 +2,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
-// Le prototype est publié sous /scionTTRPG/v2 sur GitHub Pages.
+// Le site est publié sous /scionTTRPG sur GitHub Pages.
 // BASE_PATH est fourni par l'action de déploiement ; vide en développement local.
 const base = (process.env.BASE_PATH ?? '') as '' | `/${string}`;
 

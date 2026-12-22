@@ -44,9 +44,8 @@
 {:else}
 	<main class="gate">
 		<form class="card" onsubmit={submit}>
-			<p class="eyebrow">Scion · nouvelle version</p>
+			<p class="eyebrow">Scion</p>
 			<h1>{mode === 'signin' ? 'Connexion' : 'Créer un compte'}</h1>
-			<p class="hint">Les mêmes comptes que sur le site actuel.</p>
 
 			<button type="button" class="google" onclick={google} disabled={busy}>Se connecter avec Google</button>
 
@@ -116,10 +115,6 @@
 	h1 {
 		font-size: 40px;
 		line-height: 1.1;
-	}
-	.hint {
-		margin: 0 0 6px;
-		color: var(--sub);
 	}
 	label {
 		display: flex;

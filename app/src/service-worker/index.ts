@@ -7,7 +7,7 @@ import { immutable, prerendered } from '$app/manifest';
 import { resolve } from '$app/paths';
 import { version } from '$app/env';
 
-const CACHE = `scion-v2-${version}`;
+const CACHE = `scion-site-${version}`;
 const FONTS = 'scion-polices';
 const root = resolve('/');
 const files = new Set(immutable.map((f) => root + f.path.replace(/^\//, '')));
@@ -22,7 +22,7 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		caches
 			.keys()
-			.then((keys) => Promise.all(keys.filter((k) => k.startsWith('scion-v2-') && k !== CACHE).map((k) => caches.delete(k))))
+			.then((keys) => Promise.all(keys.filter((k) => k.startsWith('scion-site-') && k !== CACHE).map((k) => caches.delete(k))))
 			.then(() => self.clients.claim())
 	);
 });

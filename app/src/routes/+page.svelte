@@ -29,6 +29,15 @@
 			});
 	});
 
+	// Retour de la connexion Google, et anciens liens vers une table (?table=code).
+	$effect(() => {
+		if (!auth.user) return;
+		const back = auth.takeReturn();
+		const old = page.url.searchParams.get('table');
+		const to = back ?? (old && tableHref(old.trim().toLowerCase()));
+		if (to) void goto(to, { replaceState: true });
+	});
+
 	// Lien d'invitation (?join=code) : on rejoint la table puis on l'ouvre.
 	let joining = false;
 	$effect(() => {
@@ -74,7 +83,7 @@
 <div class="page">
 	<header class="page-head">
 		<div class="ident">
-			<p class="eyebrow">Scion · nouvelle version</p>
+			<p class="eyebrow">Scion</p>
 			<h1 class="page-title">Mes tables</h1>
 		</div>
 	</header>

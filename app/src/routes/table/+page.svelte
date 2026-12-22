@@ -65,8 +65,6 @@
 	const me = $derived(auth.user?.id ?? '');
 	const isMj = $derived(!!table && table.created_by === me);
 	const archived = $derived(!!table?.archived);
-	// Pages pas encore migrées : celles du site actuel, un niveau au-dessus de /v2/.
-	const oldSite = $derived(new URL('../', new URL(resolve('/'), page.url.href)).href);
 	const journalHref = $derived(table ? `${resolve('/journal')}?table=${encodeURIComponent(table.code)}` : '');
 
 	async function load(c: string) {
@@ -337,7 +335,7 @@
 		</header>
 
 		<nav class="links" aria-label="Pages et actions de la table" bind:this={nav}>
-			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
+			<a class="btn" href="{resolve('/')}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
 			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
 			<button type="button" class={['btn', { on: settings }]} aria-expanded={settings} aria-controls="reglages" onclick={() => (settings = !settings)}>Réglages</button>
 			{#if isMj && !archived}
