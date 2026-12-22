@@ -131,10 +131,14 @@
 		color: var(--acc2);
 	}
 	details p {
-		margin: 6px 0 10px;
+		margin: 6px 0 10px 5px;
+		padding-left: 14px;
+		border-left: 1px solid color-mix(in srgb, var(--acc) 62%, var(--bg));
 		max-width: 75ch;
 		line-height: 1.55;
 		color: var(--text2);
 		white-space: pre-line;
+		text-align: justify;
+		hyphens: auto;
 	}
 </style>

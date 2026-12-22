@@ -93,6 +93,34 @@ export interface Powers {
 	rituels: { nom: string; etapes: string[] }[];
 }
 
+/** Ce que tous les Privilèges ont en commun ; chaque sorte a ses propres champs (voir privileges.ts). */
+export interface Privilege extends Named {
+	niveau: number;
+	lienDestin?: number;
+	lienDestinNom?: string;
+}
+export interface SphereTheme {
+	name: string;
+	theme: string;
+}
+export interface GuideSkill {
+	competence: string;
+	cascadeNom: string;
+	/** Cascade créée dans l'onglet Cascades. */
+	cascadeRef: string | null;
+}
+export interface Privileges {
+	reliques: (Privilege & { spheres: string[] })[];
+	creatures: Privilege[];
+	disciples: Privilege[];
+	guides: (Privilege & { competences: GuideSkill[]; vocation: Vocation; spheres: SphereTheme[]; titresLegendaires: string[] })[];
+	sectes: (Privilege & Secte & { nom: string; competences: string[]; types: string[]; lumiere: number; ombre: number })[];
+	sanctuaires: (Privilege & { spheres: SphereTheme[] })[];
+	mutations: (Privilege & { vocation: string; avantages: string[] })[];
+	royaumes: (Privilege & { sphere: string; donSphere: string; donNom: string; talentType: string; talentGroupe: string; talentNom: string; echelleId: string | null })[];
+}
+export type PrivilegeKind = keyof Privileges;
+
 /** Valeurs de départ, comme dans fiche.html. */
 const DEFAULTS = {
 	joueur: '', personnage: '', origine: '', rangTier: '' as NonNullable<FicheData['rangTier']>,
@@ -109,7 +137,8 @@ export type AxisKey = 'vertuAxisDivin' | 'vertuAxisTitan' | 'vertuAxisMythos' | 
 
 export type Sheet = FicheData &
 	typeof DEFAULTS &
-	Powers & {
+	Powers &
+	Privileges & {
 		titres: string[];
 		attr: Record<string, Dot[]>;
 		comp: Record<string, Skill>;
@@ -147,6 +176,27 @@ export const CHEMINS: { key: string; title: string; onlyIf?: 'ichorDivin' | 'tit
 	{ key: 'draconique', title: 'Chemin Draconique', onlyIf: 'heritierDraconique' }
 ];
 export const TITLE_SLOTS = 12;
+
+const LINK = { lienDestin: 0, lienDestinNom: '' };
+const SECRET = { condNom: '', condDesc: '', condResolution: '', condCheck: false };
+/** Un Privilège neuf, avec les champs de fiche.html. */
+export const NEW_PRIVILEGE: { [K in PrivilegeKind]: () => Privileges[K][number] } = {
+	reliques: () => ({ niveau: 0, nom: '', typeObjet: '', variete: '', qualificateur: '', acquisition: '', spheres: [], theme: '', ameliorations: '', talents: '', defauts: '', lienDestinNiveau: 0, lienDestinNom: '' }),
+	creatures: () => ({
+		niveau: 0, nom: '', statut: '', type: '', motivations: '', santeActuelle: 0, santeMax: 0, initiative: 0, defense: 0,
+		primaireValeur: 0, primaireTexte: '', secondaireValeur: 0, secondaireTexte: '', tertiaireValeur: 0, tertiaireTexte: '',
+		qualites: '', capacites: '', extra: '', ...LINK
+	}),
+	disciples: () => ({ niveau: 0, nom: '', type: '', archetype: '', etiquettes: '', ...LINK }),
+	guides: () => ({
+		niveau: 0, nom: '', competences: [0, 1].map(() => ({ competence: '', cascadeNom: '', cascadeRef: null })),
+		vocation: { level: 0, name: '', talents: ['', '', '', '', ''] }, spheres: [], benefices: '', titresLegendaires: [], ...LINK
+	}),
+	sectes: () => ({ niveau: 0, nom: '', fondation: '', competences: ['', '', ''], lumiere: 0, ombre: 0, lieu: '', types: [''], avantages: '', ...LINK, ...SECRET }),
+	sanctuaires: () => ({ niveau: 0, nom: '', lieu: '', acces: '', spheres: [], gardiens: '', avantages: '', defauts: '', ...LINK }),
+	mutations: () => ({ niveau: 0, nom: '', theme: '', vocation: '', avantages: ['', '', '', '', ''] }),
+	royaumes: () => ({ niveau: 0, nom: '', sphere: '', donSphere: '', donNom: '', amelioration: '', talentType: '', talentGroupe: '', talentNom: '', echelleId: null, effetsSpeciaux: '', ...LINK })
+};
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -217,8 +267,36 @@ export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: s
 	out.domainesChoisis = complete(d.domainesChoisis, () => ({ name: '' }));
 	out.techniquesChoisies = complete(d.techniquesChoisies, () => ({ domaine: '', nom: '' }));
 	out.rituels = complete<Powers['rituels'][0]>(d.rituels, () => ({ nom: '', etapes: [] })).map((r) => ({ ...r, etapes: Array.isArray(r.etapes) ? r.etapes : [] }));
+	preparePrivileges(out, d);
 	out.echelles = complete<Echelle>(d.echelles, () => ({ id: newId('ech'), type: '', niveau: '' }));
 	return out;
+}
+
+/** Au moins `n` cases dans la liste, sans rien retirer. */
+const atLeast = <T,>(list: unknown, n: number, empty: (old: Record<string, unknown>) => T): T[] =>
+	Array.from({ length: Math.max(n, Array.isArray(list) ? list.length : 0) }, (_, i) => {
+		const old = Array.isArray(list) ? list[i] : undefined;
+		return isObject(old) ? empty(old) : ((old as T) ?? empty({}));
+	});
+const themed = (list: unknown): SphereTheme[] => (Array.isArray(list) ? list : []).map((s) => (isObject(s) ? { name: '', theme: '', ...s } : { name: String(s ?? ''), theme: '' }));
+
+function preparePrivileges(out: Sheet, d: FicheData) {
+	for (const kind of Object.keys(NEW_PRIVILEGE) as PrivilegeKind[]) (out as Record<string, unknown>)[kind] = complete<Named>(d[kind], NEW_PRIVILEGE[kind]);
+	for (const r of out.reliques) if (!Array.isArray(r.spheres)) r.spheres = [];
+	for (const s of out.sanctuaires) s.spheres = themed(s.spheres);
+	for (const m of out.mutations) m.avantages = atLeast(m.avantages, 5, () => '');
+	for (const s of out.sectes) {
+		s.competences = atLeast(s.competences, 3, () => '');
+		s.types = atLeast(s.types, 1, () => '');
+	}
+	for (const g of out.guides) {
+		g.spheres = themed(g.spheres);
+		g.competences = atLeast<GuideSkill>(g.competences, 2, (old) => ({ competence: '', cascadeNom: '', cascadeRef: null, ...old }));
+		g.vocation = { level: 0, name: '', ...(isObject(g.vocation) ? g.vocation : {}), talents: atLeast(isObject(g.vocation) ? g.vocation.talents : [], 5, () => '') };
+		// Anciennes fiches : un seul Titre, dans un autre champ.
+		if (!Array.isArray(g.titresLegendaires)) g.titresLegendaires = [];
+		if (!g.titresLegendaires.length && typeof g.titreLegendaire === 'string' && g.titreLegendaire) g.titresLegendaires = [g.titreLegendaire];
+	}
 }
 
 let counter = 0;

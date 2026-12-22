@@ -17,6 +17,9 @@
 	import DominionSection from '#lib/fiche/DominionSection.svelte';
 	import MagiesSection from '#lib/fiche/MagiesSection.svelte';
 	import MiraclesSection from '#lib/fiche/MiraclesSection.svelte';
+	import PrivilegesSection from '#lib/fiche/PrivilegesSection.svelte';
+	import { PRIVILEGES } from '#lib/fiche/privileges.ts';
+	import type { PrivilegeKind } from '#lib/fiche/sheet.ts';
 	import RituelsSection from '#lib/fiche/RituelsSection.svelte';
 	import SpheresSection from '#lib/fiche/SpheresSection.svelte';
 	import TalentsSection from '#lib/fiche/TalentsSection.svelte';
@@ -143,7 +146,7 @@
 	}
 
 	/** Onglets dont les lignes se déplient. */
-	const FOLDABLE = new Set(['talents', 'cascades', 'sphere-dons', 'dominion', 'miracles', 'magie-draconique', 'transformations-draconiques', 'domaines', 'techniques']);
+	const FOLDABLE = new Set(['talents', 'cascades', 'sphere-dons', 'dominion', 'miracles', 'magie-draconique', 'transformations-draconiques', 'domaines', 'techniques', 'royaumes']);
 
 	$effect(() => {
 		// Si la section affichée disparaît (ex. Légende qui baisse), on revient à la première de la famille.
@@ -241,6 +244,8 @@
 						<TechniquesSection {editor} {lists} ongoto={goto} />
 					{:else if section.id === 'transformations-draconiques'}
 						<TransformationsSection {editor} {lists} />
+					{:else if section.id in PRIVILEGES}
+						<PrivilegesSection {editor} {lists} kind={section.id as PrivilegeKind} codex={codexHref} ongoto={goto} />
 					{:else}
 						<section class="card">
 							<h2>{section.label}</h2>

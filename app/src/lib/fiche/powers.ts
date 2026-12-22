@@ -69,6 +69,13 @@ export function sphereItems(d: Sheet, lists: Lists): SphereItem[] {
 	return items;
 }
 
+/** Sphères qu'on peut choisir librement, les Denizens à la fin. */
+export function freeSpheres(lists: Lists): { value: string }[] {
+	const names = (lists.spheres ?? []).filter((s) => !s.pantheon).map((s) => String(s.nom)).sort(byText);
+	const denizen = (n: string) => n.startsWith('Denizen');
+	return [...names.filter((n) => !denizen(n)), ...names.filter(denizen)].map((value) => ({ value }));
+}
+
 export interface PowerView {
 	id: SpherePower;
 	label: string;
