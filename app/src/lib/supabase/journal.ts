@@ -1,4 +1,5 @@
 import { supabase } from './client.ts';
+import { removeImages } from './images.ts';
 
 export type Kind = 'recit' | 'intime' | 'lettre' | 'note';
 /** `tous` : la table ; `mj` : l'auteur et le MJ ; `cache` : préparé par le MJ, pas encore révélé. */
@@ -58,7 +59,12 @@ export interface Reveal {
 	subtitle: string;
 	body: string;
 	image: string | null;
+	/** Identifiant de l'élément dans le Registre. */
+	source: string;
+	everyone: boolean;
 	revealed_at: string;
+	/** Personnages dont le joueur le voit ; lisible par le MJ seul. */
+	targets: { character_id: string }[];
 }
 
 type Failure = { code?: string; message: string };
@@ -155,11 +161,25 @@ export async function replyDraft(id: string, note: string) {
 export async function listReveals(tableId: string): Promise<Reveal[]> {
 	const { data, error } = await supabase
 		.from('journal_reveals')
-		.select('id, kind, title, subtitle, body, image, revealed_at')
+		.select('id, kind, source, title, subtitle, body, image, everyone, revealed_at, targets:journal_reveal_targets(character_id)')
 		.eq('table_id', tableId)
 		.order('revealed_at', { ascending: false });
 	if (error) throw failure(error);
 	return (data ?? []) as Reveal[];
+}
+export interface RevealValues extends Pick<Reveal, 'kind' | 'source' | 'title' | 'subtitle' | 'body' | 'image'> {
+	/** Aucun : toute la table. */
+	characters: string[];
+}
+/** Révèle, ou met à jour ce qui l'était déjà. */
+export async function reveal(tableId: string, v: RevealValues) {
+	const { error } = await supabase.rpc('scion_reveal', { tid: tableId, what: v.kind, src: v.source, name: v.title, role: v.subtitle, words: v.body, picture: v.image, chars: v.characters });
+	if (error) throw failure(error);
+}
+/** Le retire du Journal, avec sa copie de l'image. */
+export async function unreveal(r: Reveal) {
+	changed(await supabase.from('journal_reveals').delete().eq('id', r.id).select('id'), 'le retrait');
+	if (r.image) await removeImages([r.image]);
 }
 
 /** Prévient à chaque changement lisible, et à chaque (re)connexion. */
@@ -197,14 +217,15 @@ export function markVisit(tableId: string) {
 		// Navigation privée : tout paraîtra lu.
 	}
 }
-/** Articles et commentaires des autres depuis la dernière visite. */
-export async function countNews(tableId: string, userId: string): Promise<number> {
+/** Articles, commentaires et révélations des autres depuis la dernière visite. */
+export async function countNews(tableId: string, userId: string, isMj: boolean): Promise<number> {
 	const since = lastVisit(tableId);
 	if (since === null) return 0;
 	const from = new Date(since).toISOString();
-	const [a, c] = await Promise.all([
+	const [a, c, r] = await Promise.all([
 		supabase.from('journal_entries').select('id', { count: 'exact', head: true }).eq('table_id', tableId).neq('author_id', userId).gt('created_at', from),
-		supabase.from('journal_comments').select('id, journal_entries!inner(table_id)', { count: 'exact', head: true }).eq('journal_entries.table_id', tableId).neq('author_id', userId).gt('created_at', from)
+		supabase.from('journal_comments').select('id, journal_entries!inner(table_id)', { count: 'exact', head: true }).eq('journal_entries.table_id', tableId).neq('author_id', userId).gt('created_at', from),
+		isMj ? { count: 0 } : supabase.from('journal_reveals').select('id', { count: 'exact', head: true }).eq('table_id', tableId).gt('revealed_at', from)
 	]);
-	return (a.count ?? 0) + (c.count ?? 0);
+	return (a.count ?? 0) + (c.count ?? 0) + (r.count ?? 0);
 }

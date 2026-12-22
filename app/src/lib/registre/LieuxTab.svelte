@@ -6,6 +6,7 @@
 	import MjNotes from './MjNotes.svelte';
 	import PlacesMap from './PlacesMap.svelte';
 	import Remove from './Remove.svelte';
+	import RevealTo from './RevealTo.svelte';
 	import Rich from './Rich.svelte';
 	import Split from './Split.svelte';
 	import Tags from './Tags.svelte';
@@ -61,6 +62,7 @@
 					</div>
 					<div class="row">
 						<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>
+						{#if !c.archived}<RevealTo {c} kind="lieux" e={l} />{/if}
 						<button type="button" class="btn quiet" onclick={() => c.copy('lieux', l.id)}>Copier</button>
 						{#if place(l)}<button type="button" class="btn quiet" onclick={() => (l.lat = l.lng = '')}>Retirer de la carte</button>{/if}
 					</div>

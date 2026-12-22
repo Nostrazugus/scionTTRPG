@@ -5,6 +5,7 @@
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
 	import Remove from './Remove.svelte';
+	import RevealTo from './RevealTo.svelte';
 	import Rich from './Rich.svelte';
 	import Split from './Split.svelte';
 	import Tags from './Tags.svelte';
@@ -47,7 +48,7 @@
 				</section>
 			{:else}
 				<section class="card">
-					<div class="head"><h2 class="title">{q.titre || 'Sans nom'}</h2><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button></div>
+					<div class="head"><h2 class="title">{q.titre || 'Sans nom'}</h2><div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>{#if !c.archived}<RevealTo {c} kind="quetes" e={q} />{/if}</div></div>
 					<div class="row">
 						<span class={['chip', { gold: q.type === 'Principale' }]}>{q.type}</span>
 						<span class={['chip', { good: q.statut === 'Active' }]}>{q.statut}</span>

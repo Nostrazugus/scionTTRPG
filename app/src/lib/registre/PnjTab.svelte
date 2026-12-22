@@ -9,6 +9,7 @@
 	import PnjCombat from './PnjCombat.svelte';
 	import PnjForm from './PnjForm.svelte';
 	import Remove from './Remove.svelte';
+	import RevealTo from './RevealTo.svelte';
 	import Rich from './Rich.svelte';
 	import Split from './Split.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
@@ -85,6 +86,7 @@
 					</div>
 					<div class="row">
 						<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>
+						{#if !c.archived}<RevealTo {c} kind="pnj" e={p} />{/if}
 						<button type="button" class="btn quiet" onclick={() => c.copy('pnj', p.id)}>Copier</button>
 						<button type="button" class="btn quiet" onclick={() => c.copy('pnj', p.id, true)}>Dupliquer en variante</button>
 					</div>

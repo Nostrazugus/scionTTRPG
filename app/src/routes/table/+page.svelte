@@ -113,7 +113,7 @@
 	});
 
 	async function readJournal(id: string) {
-		[journal, news] = await Promise.all([latestJournal(id, me).catch(() => journal), countNews(id, me).catch(() => news)]);
+		[journal, news] = await Promise.all([latestJournal(id, me).catch(() => journal), countNews(id, me, isMj).catch(() => news)]);
 	}
 	/* En direct : Momentum, Dés Collatéraux, message épinglé, quête, et qui est là. */
 	let live: LiveTable | null = null;

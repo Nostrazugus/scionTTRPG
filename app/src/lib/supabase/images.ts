@@ -67,6 +67,18 @@ export async function uploadImage(folder: string, file: File): Promise<string> {
 	}
 	return path;
 }
+/** Range une copie de l'image, et de sa vignette, dans un autre dossier ; rend son chemin. */
+export async function copyImage(from: string, folder: string): Promise<string> {
+	const path = `${folder}/${crypto.randomUUID()}.jpg`;
+	const first = await files().copy(from, path);
+	if (first.error) throw failure(first.error);
+	const second = await files().copy(thumb(from), thumb(path));
+	if (second.error) {
+		await files().remove([path]);
+		throw failure(second.error);
+	}
+	return path;
+}
 /** Au mieux : un fichier resté en trop n'est montré nulle part. */
 export async function removeImages(paths: string[]) {
 	if (paths.length) await files().remove(paths.flatMap((p) => [p, thumb(p)])).catch(() => {});
