@@ -5,7 +5,7 @@
 
 <div class="list" role="group" aria-label="Choisir un thème">
 	{#each THEMES as t (t.id)}
-		<button type="button" class={{ on: t.id === theme.current }} aria-pressed={t.id === theme.current} onclick={() => theme.set(t.id)}>
+		<button type="button" class={{ on: t.id === theme.current }} aria-pressed={t.id === theme.current} onclick={() => theme.choose(t.id)}>
 			<span style="--a: {t.colors.bg}; --b: {t.colors.acc}" aria-hidden="true"></span>
 			{t.name}
 		</button>

@@ -1,9 +1,20 @@
-import type { Session, User } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import { resolve } from '$app/paths';
-import { supabase } from './client.ts';
+import { dropCopies } from '#lib/fiche/offline.ts';
+import { SESSION_KEY, supabase } from './client.ts';
 
 /** Page à rouvrir après la connexion Google, qui ramène toujours à l'accueil. */
 const RETURN_KEY = 'scion:retour';
+
+/** Connexion gardée ici, même périmée : sans réseau, elle dit encore qui lit, sans donner accès à rien en ligne. */
+function savedSession(): Session | null {
+	try {
+		const saved = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null') as Session | null;
+		return saved?.user?.id ? saved : null;
+	} catch {
+		return null;
+	}
+}
 
 /**
  * Connexion : e-mail + mot de passe, ou Google.
@@ -19,11 +30,21 @@ class AuthState {
 	init() {
 		if (this.#started) return;
 		this.#started = true;
-		supabase.auth.getSession().then(({ data }) => {
-			this.session = data.session;
-			this.ready = true;
-		});
-		supabase.auth.onAuthStateChange((_event, session) => {
+		const check = () =>
+			supabase.auth.getSession().then(({ data, error }) => {
+				// Renouvellement impossible faute de réseau : la connexion n'est pas perdue pour autant.
+				this.session = data.session ?? (error && isAuthRetryableFetchError(error) ? savedSession() : null);
+				this.ready = true;
+			});
+		if (!navigator.onLine) {
+			this.session = savedSession();
+			this.ready = !!this.session;
+		}
+		void check();
+		addEventListener('online', () => void check());
+		supabase.auth.onAuthStateChange((event, session) => {
+			// Sans connexion au démarrage, c'est getSession qui dit pourquoi.
+			if (event === 'INITIAL_SESSION' && !session) return;
 			this.session = session;
 			this.ready = true;
 		});
@@ -74,6 +95,7 @@ class AuthState {
 
 	async signOut() {
 		await supabase.auth.signOut();
+		dropCopies();
 	}
 }
 
