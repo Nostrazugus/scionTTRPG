@@ -34,7 +34,7 @@
 <style>
 	.toasts {
 		position: fixed;
-		inset: auto 16px max(16px, env(safe-area-inset-bottom));
+		inset: auto 16px calc(max(16px, env(safe-area-inset-bottom)) + var(--nav-h));
 		z-index: 60;
 		display: flex;
 		flex-direction: column;
@@ -80,7 +80,7 @@
 	}
 	@media (max-width: 640px) {
 		.high {
-			bottom: calc(max(16px, env(safe-area-inset-bottom)) + 112px);
+			bottom: calc(max(16px, env(safe-area-inset-bottom)) + 112px + var(--nav-h));
 		}
 	}
 	@media print {

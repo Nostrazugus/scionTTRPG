@@ -61,7 +61,7 @@
 		{#if lost.length}
 			<button type="button" class={{ on: panel === 'lost' }} aria-expanded={panel === 'lost'} onclick={() => open('lost')}>À rattacher ({lost.length})</button>
 		{/if}
-		{#if account.tables.length && account.installed}
+		{#if account.tables.length && account.installed && !account.table}
 			<label class="table">
 				<span class="sr">Table</span>
 				<select value={account.tableId} onchange={(e) => account.setTable(e.currentTarget.value)}>

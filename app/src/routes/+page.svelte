@@ -2,8 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { listMyTables, joinTable, createTable, type TableRow } from '#lib/supabase/tables.ts';
-	import ThemePicker from '#lib/ui/ThemePicker.svelte';
-	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
@@ -79,10 +77,6 @@
 			<p class="eyebrow">Scion · nouvelle version</p>
 			<h1 class="page-title">Mes tables</h1>
 		</div>
-		<div class="tools">
-			<UserMenu />
-			<ThemePicker />
-		</div>
 	</header>
 
 	{#if status === 'loading'}
@@ -108,7 +102,7 @@
 		</ul>
 	{/if}
 
-	<section class="forms">
+	<section class="forms" id="rejoindre">
 		<form class="surface box" onsubmit={onJoin}>
 			<h2>Rejoindre une table</h2>
 			<label class="field">Code de la table <input bind:value={joinCode} autocomplete="off" /></label>

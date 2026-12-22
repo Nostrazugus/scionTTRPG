@@ -124,7 +124,7 @@ class CodexAccount {
 				if (!mine()) return;
 				this.tables = list;
 				const wanted = tableId || read(TABLE);
-				await this.setTable((list.find((t) => t.id === wanted) ?? (list.length === 1 ? list[0] : undefined))?.id ?? '');
+				await this.setTable((list.find((t) => t.id === wanted || t.code === wanted) ?? (list.length === 1 ? list[0] : undefined))?.id ?? '');
 			}),
 			this.#try(async () => {
 				const [favorites, notes] = await Promise.all((['codex_favorites', 'codex_notes'] as const).map((k) => listAttached(k, { column: 'user_id', id: userId })));
@@ -135,6 +135,11 @@ class CodexAccount {
 		]);
 	}
 
+	/** Table demandée par l'adresse (code ou identifiant), une fois les tables connues. */
+	async useTable(asked: string) {
+		const t = this.tables.find((x) => x.id === asked || x.code === asked);
+		if (t && t.id !== this.tableId) await this.setTable(t.id);
+	}
 	setCharacter(id: string) {
 		this.characterId = id;
 		write(CHARACTER, id);

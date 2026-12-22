@@ -20,11 +20,13 @@
 		next?: Entry;
 		oncompare?: () => void;
 		/** Déjà dans la sélection à imprimer. */
-		selected: boolean;
-		onselect: () => void;
-		onprint: () => void;
+		selected?: boolean;
+		onselect?: () => void;
+		onprint?: () => void;
+		/** Dans la fenêtre flottante : sans fil d'Ariane, ni impression, ni cadre. */
+		compact?: boolean;
 	}
-	let { codex, linker, entry, owned, query, options, prev, next, oncompare, selected, onselect, onprint }: Props = $props();
+	let { codex, linker, entry, owned, query, options, prev, next, oncompare, selected = false, onselect, onprint, compact = false }: Props = $props();
 	const uid = $props.id();
 
 	const tab = $derived(codex.tabs.get(entry.tab)!);
@@ -85,10 +87,10 @@
 	}
 </script>
 
-<article class="entry surface" aria-labelledby="{uid}-title">
-	<nav class="crumbs" aria-label="Fil d’Ariane">
+<article class={['entry', compact ? 'compact' : 'surface']} aria-labelledby="{uid}-title">
+	{#if !compact}<nav class="crumbs" aria-label="Fil d’Ariane">
 		<a href="#{group.tabs[0].id}">{group.label}</a> › <a href="#{tab.id}">{tab.label}</a> › <span aria-current="page">{entry.name}</span>
-	</nav>
+	</nav>{/if}
 	<header>
 		{#if account.userId && account.installed}
 			<button type="button" class={['star', { on: favorite }]} aria-pressed={favorite} aria-label={favorite ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'} title={favorite ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'} onclick={star}>{favorite ? '★' : '☆'}</button>
@@ -157,12 +159,12 @@
 
 	<footer>
 		<span class="ref">{entry.ref || 'Sans référence'}</span>
-		<div class="actions">
+		{#if !compact}<div class="actions">
 			<button type="button" class="btn small" onclick={copyLink}>{copied ? 'Adresse copiée' : 'Copier l’adresse'}</button>
 			{#if oncompare}<button type="button" class="btn small" onclick={oncompare}>Comparer</button>{/if}
 			<button type="button" class="btn small" aria-pressed={selected} onclick={onselect}>{selected ? '✓ Ajouté à l’impression' : 'Ajouter à l’impression'}</button>
 			<button type="button" class="btn small" onclick={onprint}>Imprimer</button>
-		</div>
+		</div>{/if}
 	</footer>
 	<nav class="around" aria-label="Entrées voisines">
 		{#if prev}<a href="#{prev.id}">← {prev.name}</a>{/if}
@@ -197,6 +199,13 @@
 		flex-direction: column;
 		gap: 22px;
 		overflow-wrap: anywhere;
+	}
+	.compact {
+		padding: 0;
+		gap: 18px;
+	}
+	.compact h2 {
+		font-size: 28px;
 	}
 	.crumbs {
 		font-size: 13px;

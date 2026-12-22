@@ -29,7 +29,11 @@
 		const el = buttons[i];
 		if (!el) return;
 		box = { x: el.offsetLeft, w: el.offsetWidth, ready: true };
-		el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+		// Seule la rangée d'onglets défile, jamais la page.
+		if (!list) return;
+		const [start, end] = [el.offsetLeft, el.offsetLeft + el.offsetWidth];
+		if (start < list.scrollLeft) list.scrollTo({ left: start, behavior: 'smooth' });
+		else if (end > list.scrollLeft + list.clientWidth) list.scrollTo({ left: end - list.clientWidth, behavior: 'smooth' });
 	}
 
 	$effect(() => {

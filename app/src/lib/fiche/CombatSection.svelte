@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toFloat } from '#lib/codex/float.svelte.ts';
 	import { untrack } from 'svelte';
 	import type { ScionData } from '#lib/data/scion-data.ts';
 	import Bloc, { type Fact } from './Bloc.svelte';
@@ -161,7 +162,7 @@
 		{/each}
 		<div class="actions">
 			<button type="button" class="btn edit-only" onclick={() => (d[g.key] as Gear[]).push({ equipe: false, nom: '', ...(g.key === 'armes' && { portee: '' }), etiquettes: [] })}>Ajouter une {g.one}</button>
-			<a class="btn" href="{codex}#{g.key}">{g.title} dans le Codex</a>
+			<a class="btn" href="{codex}#{g.key}" onclick={toFloat}>{g.title} dans le Codex</a>
 		</div>
 	</Bloc>
 {/each}

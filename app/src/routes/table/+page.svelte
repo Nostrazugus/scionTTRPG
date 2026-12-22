@@ -45,8 +45,6 @@
 	import { characterName } from '#lib/fiche/types.ts';
 	import QuestBlock from '#lib/table/QuestBlock.svelte';
 	import LinksBlock from '#lib/table/LinksBlock.svelte';
-	import ThemePicker from '#lib/ui/ThemePicker.svelte';
-	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import CharacterCard from '#lib/table/CharacterCard.svelte';
 	import JournalBlock from '#lib/table/JournalBlock.svelte';
 
@@ -60,7 +58,6 @@
 	let online: OnlineUser[] = $state([]);
 	let journal: JournalPreview[] = $state([]);
 	/** Articles et commentaires depuis la dernière visite du Journal. */
-	let news = $state(0);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
 
@@ -113,7 +110,7 @@
 	});
 
 	async function readJournal(id: string) {
-		[journal, news] = await Promise.all([latestJournal(id, me).catch(() => journal), countNews(id, me, isMj).catch(() => news)]);
+		journal = await latestJournal(id, me).catch(() => journal);
 	}
 	/* En direct : Momentum, Dés Collatéraux, message épinglé, quête, et qui est là. */
 	let live: LiveTable | null = null;
@@ -317,8 +314,6 @@
 </svelte:head>
 
 <div class="page">
-	<a class="back" href={resolve('/')}>← Mes tables</a>
-
 	{#if status === 'loading'}
 		<p class="info" aria-busy="true">Chargement de la table…</p>
 	{:else if status === 'error'}
@@ -339,16 +334,9 @@
 					{/each}
 				</ul>
 			</div>
-			<div class="tools">
-				<UserMenu />
-				<ThemePicker />
-			</div>
 		</header>
 
 		<nav class="links" aria-label="Pages et actions de la table" bind:this={nav}>
-			<a class="btn" href={journalHref}>Journal{#if news}<span class="news">{news} {news > 1 ? 'nouveaux' : 'nouveau'}</span>{/if}</a>
-			{#if isMj}<a class="btn" href="{resolve('/registre')}?table={encodeURIComponent(table.code)}">Registre du MJ</a>{/if}
-			<a class="btn" href="{resolve('/codex')}?table={table.id}" target="_blank" rel="noopener">Codex</a>
 			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
 			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
 			<button type="button" class={['btn', { on: settings }]} aria-expanded={settings} aria-controls="reglages" onclick={() => (settings = !settings)}>Réglages</button>
@@ -612,14 +600,6 @@
 	.mj-members .who {
 		flex: 1;
 		min-width: 120px;
-	}
-	.news {
-		padding: 2px 9px;
-		border-radius: 999px;
-		background: var(--acc);
-		color: var(--bg);
-		font-size: 12px;
-		font-weight: 700;
 	}
 	.btn.small {
 		min-height: 40px;

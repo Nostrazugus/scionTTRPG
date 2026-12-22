@@ -17,7 +17,6 @@
 	import { getTableByCode } from '#lib/supabase/tables.ts';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import { complain, say } from '#lib/ui/toasts.svelte.ts';
-	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 
 	const code = $derived(page.url.searchParams.get('table') ?? '');
 	const me = $derived(auth.user?.id ?? '');
@@ -79,7 +78,7 @@
 		else url.searchParams.delete('article');
 		void goto(`${url.pathname}${url.search}`, { reset: false }).then(() => {
 			const top = body?.getBoundingClientRect().top ?? 0;
-			if (top < 0) scrollBy({ top: top - 16 });
+			if (top < 0) body!.scrollIntoView();
 		});
 	}
 
@@ -138,9 +137,7 @@
 					<p class="eyebrow">Journal de campagne</p>
 					<h1>{j.table.name}</h1>
 				</div>
-				<ThemePicker />
 				<button type="button" class="btn quiet" onclick={() => (exporting = true)}>Exporter</button>
-				<a class="btn quiet" href={back}>Retour à la table</a>
 				<button type="button" class="btn primary" onclick={() => write()}>Nouvel article</button>
 			</header>
 			<AnimatedTabs items={tabs} value={view} label="Parties du Journal" variant="underline" idPrefix="journal" onchange={(t) => go(t)} />

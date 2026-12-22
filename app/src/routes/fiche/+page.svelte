@@ -1,8 +1,6 @@
 <script lang="ts">
 	import '#lib/styles/fiche.css';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
-	import ThemePicker from '#lib/ui/ThemePicker.svelte';
-	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import { loadScionData, type ScionData } from '#lib/data/scion-data.ts';
 	import AttributsSection from '#lib/fiche/AttributsSection.svelte';
 	import CheminsSection from '#lib/fiche/CheminsSection.svelte';
@@ -13,6 +11,8 @@
 	import TableReserves from '#lib/fiche/TableReserves.svelte';
 	import Checks from '#lib/fiche/Checks.svelte';
 	import { checks } from '#lib/fiche/checks.ts';
+	import CodexFloat from '#lib/codex/CodexFloat.svelte';
+	import { codexFloat, toFloat } from '#lib/codex/float.svelte.ts';
 	import { codexLinks } from '#lib/fiche/codexLinks.svelte.ts';
 	import Portrait from '#lib/fiche/Portrait.svelte';
 	import SaveDock from '#lib/fiche/SaveDock.svelte';
@@ -113,12 +113,24 @@
 	$effect(() => initiative?.start());
 	let fighting = $state(false);
 	$effect(() => {
-		if (tray.open && innerWidth < 960) fighting = false;
+		if (!tray.open || innerWidth >= 960) return;
+		fighting = false;
+		codexFloat.open = false;
+	});
+	$effect(() => {
+		if (!codexFloat.open) return;
+		if (innerWidth < 960) tray.open = false;
+		if (innerWidth < 1400) fighting = false;
 	});
 	function openInitiative() {
 		fighting = !fighting;
-		if (fighting && innerWidth < 960) tray.open = false;
+		if (!fighting) return;
+		if (innerWidth < 960) tray.open = false;
+		if (innerWidth < 1400) codexFloat.open = false;
 	}
+	$effect(() => () => (codexFloat.open = false));
+	/** Côte à côte depuis la droite : le lanceur, l'initiative, le Codex. */
+	const beside = $derived((tray.open && editor?.editable ? 436 : 0) + 16);
 	const tableCode = $derived(page.url.searchParams.get('table'));
 	async function readTable(id: string, code: string | null) {
 		const t = await getCharacterTable(id, code).catch(() => undefined);
@@ -150,7 +162,6 @@
 		e.preventDefault();
 	}
 
-	const backHref = $derived(tableCode ? `${resolve('/table')}?code=${encodeURIComponent(tableCode)}` : resolve('/'));
 	const codexHref = $derived(`${resolve('/codex')}${tableCode ? `?table=${encodeURIComponent(tableCode)}` : ''}`);
 	$effect(() => codexLinks.setBase(codexHref));
 	const oldSheet = $derived(new URL(`../fiche.html${page.url.search}`, new URL(resolve('/'), page.url.href)).href);
@@ -200,7 +211,6 @@
 
 {#if status !== 'ready' || !editor || !data}
 	<div class="page">
-		<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
 		<p class="info" aria-busy={status === 'loading'}>
 			{#if status === 'loading'}Chargement de la fiche…{:else if status === 'error'}Impossible de charger la fiche : {error}{:else}Ce personnage est introuvable, ou tu n'y as pas accès.{/if}
 		</p>
@@ -211,7 +221,6 @@
 	<div class="page">
 		{#if session}
 			<div class="brief">
-				<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
 				<h1>{data.personnage || 'Sans nom'}</h1>
 				<p class="sub">{subtitle}</p>
 			</div>
@@ -219,7 +228,6 @@
 			<fieldset class="sheet" disabled={locked}><SessionView {editor} {table} /></fieldset>
 		{:else}
 		<div class="top">
-			<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
 			<header class="hero">
 				{#key editor}<Portrait {editor} />{/key}
 				<div class="ident">
@@ -230,12 +238,8 @@
 				{#if table}<TableReserves {table} />{/if}
 			</header>
 			<div class="tools">
-				<UserMenu />
-				<ThemePicker />
-				<div class="actions">
-					<a class="btn" href={codexHref}>Codex</a>
-					<FileActions {editor} />
-				</div>
+				<a class="btn" href={codexHref} onclick={toFloat}>Codex</a>
+				<FileActions {editor} />
 			</div>
 		</div>
 
@@ -319,7 +323,8 @@
 		{#if initiative?.track}<InitiativeTab track={initiative.track} mine={[editor.id]} open={fighting} onclick={openInitiative} />{/if}
 	</div>
 	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} />{/key}{/if}
-	{#if fighting && initiative?.track}<InitiativePlayer track={initiative.track} mine={[editor.id]} right={tray.open ? 452 : 16} onclose={() => (fighting = false)} />{/if}
+	{#if fighting && initiative?.track}<InitiativePlayer track={initiative.track} mine={[editor.id]} right={beside} onclose={() => (fighting = false)} />{/if}
+	{#if codexFloat.open}<CodexFloat codex={codexLinks.codex} {data} table={tableCode ?? ''} href={codexHref} right={beside + (fighting && initiative?.track ? 436 : 0)} />{/if}
 	{#snippet imported()}
 		<p>Fiche importée.</p>
 		<div class="actions">
@@ -336,11 +341,10 @@
 		/* La pastille d'enregistrement ne recouvre jamais le dernier champ. */
 		padding-bottom: 110px;
 	}
-	/* Trois lignes à droite : le milieu de l'en-tête tombe sur le bouton Exporter. */
 	.top {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-rows: auto 1fr;
+		align-items: center;
 		gap: 8px 32px;
 	}
 	.brief {
@@ -355,7 +359,7 @@
 		position: fixed;
 		z-index: 21;
 		left: max(16px, env(safe-area-inset-left));
-		bottom: max(16px, env(safe-area-inset-bottom));
+		bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--nav-h));
 		display: flex;
 		flex-wrap: wrap-reverse;
 		gap: 8px;
@@ -363,19 +367,6 @@
 	}
 	.bar :global(.btn) {
 		box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
-	}
-	.back {
-		justify-self: start;
-	}
-	.tools {
-		grid-column: 2;
-		grid-row: 1 / 3;
-	}
-	.actions {
-		display: flex;
-		flex-direction: column;
-		align-self: stretch;
-		gap: 8px;
 	}
 	.identity {
 		gap: 0;
@@ -385,9 +376,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		align-self: end;
-		/* Trois boutons de 44 px et leurs écarts. */
-		min-height: 148px;
 		gap: 24px 32px;
 	}
 	.ident {
@@ -411,7 +399,6 @@
 	.tools {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-end;
 		gap: 8px;
 	}
 	.nav {
@@ -455,26 +442,13 @@
 	@media (max-width: 760px) {
 		.top {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: none;
 		}
 		.tools {
-			grid-column: 1;
-			grid-row: auto;
-			flex-direction: row;
-			flex-wrap: wrap;
-			align-items: center;
-			justify-content: space-between;
-		}
-		.actions {
-			flex: 1 1 100%;
 			flex-direction: row;
 		}
-		.actions > :global(.btn) {
+		.tools > :global(.btn) {
 			flex: 1;
 			padding-inline: 8px;
-		}
-		.hero {
-			margin-block: 8px 16px;
 		}
 	}
 </style>
