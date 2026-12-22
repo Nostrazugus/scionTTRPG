@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DiceFaces from './DiceFaces.svelte';
 	import { outcome, plural, signed, SPECIALS, thresholds, VERDICTS } from './dice.ts';
+	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { RollFeed } from './rolls.svelte.ts';
 
 	/** Jets de la séance, le plus récent en haut ; chacun se déplie pour montrer ses dés. */
@@ -8,8 +9,12 @@
 		feed: RollFeed;
 		/** Le MJ peut supprimer un jet du fil. */
 		removable?: boolean;
+		/** Pseudo d'un joueur, pour dire au MJ à qui il a montré un jet. */
+		nameOf?: (id: string) => string;
 	}
-	let { feed, removable = false }: Props = $props();
+	let { feed, removable = false, nameOf }: Props = $props();
+	const AUDIENCE = { tous: '', mj: ' · pour le MJ', choix: ' · montré par le MJ' };
+	const audience = (r: Roll) => (r.audience === 'choix' && nameOf ? ` · pour ${r.viewers.map(nameOf).join(', ')}` : AUDIENCE[r.audience]);
 	let confirming = $state('');
 	let error = $state('');
 	function remove(id: string) {
@@ -25,7 +30,7 @@
 	{const o = $derived(outcome(r.dice, r.setup))}
 	<details class="roll">
 		<summary>
-			<span class="who">{r.character}{#if r.title}<em>{r.title}</em>{/if}<small>{r.label}{r.setup.momentum ? ` + ${r.setup.momentum} Momentum` : ''} = {r.setup.pool} · {hour(r.at)}{r.audience === 'mj' ? ' · pour le MJ' : ''}</small></span>
+			<span class="who">{r.character}{#if r.title}<em>{r.title}</em>{/if}<small>{r.label ? `${r.label}${r.setup.momentum ? ` + ${r.setup.momentum} Momentum` : ''} = ${r.setup.pool}` : plural(r.setup.pool, 'dé')} · {hour(r.at)}{audience(r)}</small></span>
 			<b class={o.state}>{signed(o.total)}<small>{o.special ? SPECIALS[o.special][0] : VERDICTS[o.state]}</small></b>
 		</summary>
 		<DiceFaces dice={r.dice} threshold={r.setup.threshold} small />

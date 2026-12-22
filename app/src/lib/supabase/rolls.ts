@@ -10,7 +10,10 @@ export interface Roll {
 	title: string;
 	/** « Athlétisme + Force ». */
 	label: string;
-	audience: Audience;
+	/** « choix » : jet du MJ montré à quelques joueurs. */
+	audience: Audience | 'choix';
+	/** Joueurs choisis, pour « choix » seulement. */
+	viewers: string[];
 	at: string;
 	dice: Die[];
 	setup: Setup;
@@ -20,7 +23,7 @@ interface Row extends Omit<Roll, 'character' | 'at'> {
 	character_name: string;
 	created_at: string;
 }
-const toRoll = ({ character_name, created_at, id, title, label, audience, dice, setup }: Row): Roll => ({ id, character: character_name, title, label, audience, at: created_at, dice, setup });
+const toRoll = ({ character_name, created_at, id, title, label, audience, viewers, dice, setup }: Row): Roll => ({ id, character: character_name, title, label, audience, viewers: viewers ?? [], at: created_at, dice, setup });
 
 /** Durée d'une séance : les jets plus anciens ne sont plus montrés. */
 export const SESSION_MS = 12 * 3600_000;
@@ -29,7 +32,7 @@ export const SESSION_MS = 12 * 3600_000;
 export async function listRolls(tableId: string): Promise<Roll[]> {
 	const { data, error } = await supabase
 		.from('table_rolls')
-		.select('id, character_name, title, label, audience, dice, setup, created_at')
+		.select('*')
 		.eq('table_id', tableId)
 		.gte('created_at', new Date(Date.now() - SESSION_MS).toISOString())
 		.order('created_at', { ascending: false })
@@ -41,7 +44,7 @@ export async function listRolls(tableId: string): Promise<Roll[]> {
 export async function sendRoll(tableId: string, r: Roll) {
 	const { error } = await supabase
 		.from('table_rolls')
-		.insert({ id: r.id, table_id: tableId, character_name: r.character.slice(0, 200), title: r.title, label: r.label, audience: r.audience, dice: r.dice, setup: r.setup });
+		.insert({ id: r.id, table_id: tableId, character_name: r.character.slice(0, 200), title: r.title, label: r.label, audience: r.audience, dice: r.dice, setup: r.setup, ...(r.audience === 'choix' ? { viewers: r.viewers } : {}) });
 	if (error) throw new Error(error.message);
 }
 
