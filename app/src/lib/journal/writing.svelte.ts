@@ -1,11 +1,12 @@
 import type { SaveState } from '#lib/autosave.svelte.ts';
 import { removeImages, uploadImage } from '#lib/supabase/images.ts';
-import { addArticle, addDraft, deleteDraft, removeOldImages, updateArticle, updateDraft, type Article, type ArticleValues, type Draft, type DraftContent, type JournalImage, type Visibility } from '#lib/supabase/journal.ts';
+import { addArticle, addDraft, deleteDraft, linkPlaces, removeOldImages, suggestionEntry, updateArticle, updateDraft, type Article, type ArticleValues, type Draft, type DraftContent, type JournalImage, type Visibility } from '#lib/supabase/journal.ts';
+import { complain } from '#lib/ui/toasts.svelte.ts';
 import type { Journal } from './live.svelte.ts';
 
 export const MAX_IMAGES = 4;
 const WAIT = 900;
-const BLANK: DraftContent = { title: '', body: '', kind: 'recit', session_number: null, session_date: null, signed_as: null, signed_character: null, visibility: 'tous', images: [], ignored: [] };
+const BLANK: DraftContent = { title: '', body: '', kind: 'recit', session_number: null, session_date: null, signed_as: null, signed_character: null, visibility: 'tous', images: [], ignored: [], places: [], suggested: [] };
 
 /** Un article en cours d'écriture : nouveau (gardé en brouillon sur le compte), repris, ou déjà publié. */
 export class Writing {
@@ -20,16 +21,21 @@ export class Writing {
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	#saving: Promise<void> | null = null;
 	#closed = false;
+	/** Lieux déjà reliés à l'ouverture. */
+	readonly #linked: string[];
 	/** Images retirées : leur fichier ne part qu'une fois le texte enregistré. */
 	#dropped: JournalImage[] = [];
 
-	constructor(j: Journal, from: { entry?: Article; draft?: Draft; visibility?: Visibility } = {}) {
+	constructor(j: Journal, from: { entry?: Article; draft?: Draft; visibility?: Visibility; places?: string[] } = {}) {
 		this.j = j;
 		this.entry = from.entry ?? null;
 		this.draft = from.draft?.id ?? '';
 		const { entry } = from;
 		const values = entry && Object.fromEntries((Object.keys(BLANK) as (keyof DraftContent)[]).flatMap((k) => (k in entry ? [[k, entry[k as keyof ArticleValues]]] : [])));
 		this.content = structuredClone({ ...BLANK, ...(from.visibility && { visibility: from.visibility }), ...from.draft?.content, ...values });
+		this.#linked = entry ? j.placesOf(entry.id).map((r) => r.id) : [];
+		if (entry) this.content.places = [...this.#linked];
+		else if (from.places) this.content.places = from.places;
 		this.#kept = this.#now;
 	}
 	get #now() {
@@ -121,12 +127,18 @@ export class Writing {
 		if (!this.content.body.trim()) throw new Error('le texte est vide');
 		clearTimeout(this.#timer);
 		await this.#saving?.catch(() => {});
-		const { ignored: _, ...values } = $state.snapshot(this.content) as DraftContent;
+		const { ignored: _, places, suggested, ...values } = $state.snapshot(this.content) as DraftContent;
 		values.title = values.title.trim();
 		values.body = values.body.trim();
 		const id = this.entry?.id ?? (await addArticle(this.j.table.id, this.j.me, values));
 		if (this.entry) await updateArticle(id, values);
 		this.#closed = true;
+		// L'article est en ligne : un lien manqué se refait en le modifiant.
+		const known = places.filter((p) => this.j.places.some((r) => r.id === p));
+		await Promise.all([
+			linkPlaces(id, known.filter((p) => !this.#linked.includes(p)), this.#linked.filter((p) => !places.includes(p))),
+			...suggested.map((s) => suggestionEntry(s, id))
+		]).catch((e: Error) => complain(`Les lieux de l’article ne sont pas tous reliés : ${e.message}.`));
 		this.#forget(this.#dropped);
 		// L'article est en ligne : un brouillon resté en trop se supprime à la main.
 		if (this.draft) await deleteDraft(this.draft).catch(() => {});

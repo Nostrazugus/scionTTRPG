@@ -7,6 +7,8 @@
 	import ImageInput from '#lib/ui/ImageInput.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
 	import SavePill from '#lib/ui/SavePill.svelte';
+	import { placeMentions } from './places.ts';
+	import SuggestPlace from './SuggestPlace.svelte';
 	import Leaf from './Leaf.svelte';
 	import { KINDS, longDate, sessionDate } from './journal.ts';
 	import { BULLET, HEADING, linkMention, makeMentions, QUOTE, SEPARATOR } from './text.ts';
@@ -103,6 +105,11 @@
 		}, () => {});
 	});
 	const mentions = $derived(find ? find(d.body, d.ignored) : []);
+
+	/* ---------- Lieux ---------- */
+	let suggesting = $state(false);
+	const nearby = $derived(placeMentions(`${d.title}\n${d.body}`, j.places, [...d.places, ...d.ignored]));
+	const pending = $derived(j.suggestions.filter((s) => d.suggested.includes(s.id)));
 
 	/* ---------- Séance et signature ---------- */
 	const digits = (v: string) => (v.trim() && Number(v) > 0 ? Math.floor(Number(v)) : null);
@@ -219,6 +226,24 @@
 			</div>
 			{#if suggested && d.session_date === suggested}<p class="sub">{longDate(suggested)} : date reprise des autres articles de la séance {d.session_number}.</p>{/if}
 		</div>
+		{#if j.places.length || !j.isMj}
+			<fieldset class="card choices">
+				<legend><h2>Lieux de l’article</h2></legend>
+				{#if j.places.length && !j.isMj}<p class="sub">Seuls les lieux que le MJ t’a révélés sont proposés.</p>{/if}
+				{#each nearby.slice(0, 3) as m (m.place.id)}
+					<div class="mention" role="group" aria-label="{m.text}, lieu révélé">
+						<p>« {m.text} » est dans ton texte. <span class="sub">Relier l’article à {m.place.title} ?</span></p>
+						<div class="row"><button type="button" class="btn" onclick={() => d.places.push(m.place.id)}>Relier</button><button type="button" class="btn quiet" onclick={() => d.ignored.push(m.place.id)}>Non</button></div>
+					</div>
+				{/each}
+				{#each j.places as p (p.id)}<label class="check"><input type="checkbox" bind:group={d.places} value={p.id} />{p.title}</label>{/each}
+				{#each pending as s (s.id)}<p class="sub">« {s.name} », suggéré au MJ : relié s’il est révélé.</p>{/each}
+				{#if !j.isMj}
+					<p class="sub">{j.places.length ? 'Le lieu n’est pas dans la liste ?' : 'Le MJ n’a encore révélé aucun lieu.'}</p>
+					<button type="button" class="btn quiet" onclick={() => (suggesting = true)}>Suggérer un lieu au MJ</button>
+				{/if}
+			</fieldset>
+		{/if}
 		<fieldset class="card choices">
 			<legend><h2>Signature</h2></legend>
 			{#each signs as s, i (i)}<label class="check"><input type="radio" name="signature" checked={signed(s)} onchange={() => { d.signed_as = s.as; d.signed_character = s.id; }} />{s.label}</label>{/each}
@@ -237,6 +262,7 @@
 		{#if w.draft}<Remove label="Supprimer le brouillon" onremove={() => act('Brouillon non supprimé', async () => { await w.discard(); onclose(); })} />{/if}
 	</div>
 </div>
+{#if suggesting}<SuggestPlace {j} onlink={(id) => d.suggested.push(id)} onclose={() => (suggesting = false)} />{/if}
 
 <style>
 	header {

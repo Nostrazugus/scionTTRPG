@@ -47,6 +47,9 @@
 		{ id: 'outils', label: 'Outils' }
 	];
 
+	/** Le nombre de lieux suggérés qui attendent, sur l'onglet Lieux. */
+	const tabs = $derived(TABS.map((t) => (t.id === 'lieux' && c?.suggested.length ? { ...t, badge: c.suggested.length } : t)));
+
 	const code = $derived(page.url.searchParams.get('table') ?? '');
 	const wanted = $derived(page.url.searchParams.get('vue') ?? '');
 	const view = $derived(TABS.some((t) => t.id === wanted) ? wanted : 'accueil');
@@ -163,8 +166,8 @@
 				{/if}
 			</Strip>
 		</div>
-		<div class="tabs"><AnimatedTabs items={TABS} value={view} label="Parties du registre" variant="underline" idPrefix="registre" onchange={(t) => go(t)} /></div>
-		<label class="pick field">Partie du registre <select value={view} onchange={(e) => go(e.currentTarget.value)}>{#each TABS as t (t.id)}<option value={t.id}>{t.label}</option>{/each}</select></label>
+		<div class="tabs"><AnimatedTabs items={tabs} value={view} label="Parties du registre" variant="underline" idPrefix="registre" onchange={(t) => go(t)} /></div>
+		<label class="pick field">Partie du registre <select value={view} onchange={(e) => go(e.currentTarget.value)}>{#each tabs as t (t.id)}<option value={t.id}>{t.label}{'badge' in t ? ` · ${t.badge} à voir` : ''}</option>{/each}</select></label>
 		{#if c.missing}<p class="info" role="alert">{c.missing} <button type="button" class="go" onclick={() => c?.reload()}>Réessayer</button></p>{/if}
 
 		<div class="body" role="tabpanel" id="registre-panel" aria-labelledby="registre-{view}" bind:this={body}>
