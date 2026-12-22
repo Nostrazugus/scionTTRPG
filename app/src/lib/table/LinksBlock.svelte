@@ -3,7 +3,7 @@
 	import type { TableCharacter } from '#lib/supabase/tables.ts';
 
 	interface Props {
-		/** Personnages visibles de la table (ceux que tous les joueurs voient). */
+		/** Tous les personnages de la table, masqués compris : ce bloc n'est montré qu'au MJ. */
 		characters: TableCharacter[];
 	}
 	let { characters }: Props = $props();
@@ -40,8 +40,9 @@
 
 <section class="links surface" aria-labelledby="links-title">
 	<h2 id="links-title">Liens des personnages</h2>
+	<p class="faint">Visible par toi seul, en tant que MJ.</p>
 	{#if groups.length === 0}
-		<p class="faint">Aucun lien pour l’instant. Ils viennent de l’onglet Contacts des fiches visibles.</p>
+		<p class="faint">Aucun lien pour l’instant. Ils viennent de l’onglet Contacts des fiches.</p>
 	{:else}
 		<div class="groups">
 			{#each groups as g (g.id)}

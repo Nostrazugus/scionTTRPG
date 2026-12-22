@@ -3,7 +3,7 @@
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import { visibleFamilies, type FicheSummary } from '#lib/fiche/sections.ts';
-	import { characterName, parentage, RANG_LABELS, type CharacterRow } from '#lib/fiche/types.ts';
+	import { characterName, levels, parentage, RANG_LABELS, type CharacterRow } from '#lib/fiche/types.ts';
 	import { getCharacter } from '#lib/supabase/characters.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { page } from '$app/state';
@@ -42,7 +42,7 @@
 		rangTier: data.rangTier ?? ''
 	});
 	const subtitle = $derived(
-		[RANG_LABELS[summary.rangTier], data.pantheon, parentage(data), `Légende ${summary.legendTotal}`]
+		[RANG_LABELS[summary.rangTier], data.pantheon, parentage(data), ...levels(data).map((l) => `${l.label} ${l.value}`)]
 			.filter(Boolean)
 			.join(' · ')
 	);
