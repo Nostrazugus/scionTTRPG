@@ -3,6 +3,7 @@
 	import { codexOption } from '#lib/fiche/powers.ts';
 	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
 	import { ARCHETYPES } from './archetypes.ts';
+	import Images from './Images.svelte';
 	import Tags from './Tags.svelte';
 	import Txt from './Txt.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
@@ -54,6 +55,7 @@
 </section>
 <section class="card">
 	<h2>Portrait</h2>
+	<Images {c} kind="pnj" e={p} editing size={88} />
 	<Txt label="Description" bind:value={p.description} area />
 	<div class="two"><Txt label="Motivations" bind:value={p.motivations} area /><Txt label="Pouvoirs" bind:value={p.pouvoirs} area /></div>
 </section>

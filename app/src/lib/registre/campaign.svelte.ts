@@ -4,10 +4,12 @@ import type { LiveTrack } from '#lib/initiative/live.svelte.ts';
 import type { Track } from '#lib/initiative/initiative.ts';
 import { getRegistre, listArticles, saveRegistre, sheetDates, type Article } from '#lib/supabase/registre.ts';
 import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supabase/images.ts';
+import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
 import { RANG_LABELS } from '#lib/fiche/types.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
-	bySession, copyEntity, dateText, fighterName, isComing, listOf, momentumMax, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, BLANK,
+	bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, BLANK,
 	type Entities, type EntityKind, type Kind, type Lien, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
 } from './registre.ts';
 
@@ -223,7 +225,76 @@ export class Campaign {
 	}
 	remove(kind: EntityKind, id: string) {
 		this.go(kind);
+		const e = this.get(kind, id);
+		const images = e && 'images' in e ? (e.images ?? []) : [];
 		removeEntity(this.data, kind, id);
+		this.#forget(images);
+	}
+
+	/* ---------- Images ---------- */
+	/** Au moins un portrait : les autres montrent alors leur initiale, pour rester alignés. */
+	readonly pictured = $derived(this.data.pnj.some((p) => p.images?.length) || this.sheets.some((s) => s.sheet.portrait));
+	/** Portrait d'un personnage, ou image principale d'un lieu. */
+	portrait(id: string): string | undefined {
+		const e = this.get('pnj', id) ?? this.get('lieux', id);
+		const sheet = e ? 'fiche' in e && e.fiche : id;
+		return e?.images?.[0] ?? (this.sheets.find((s) => s.id === sheet)?.sheet.portrait || undefined);
+	}
+	async addImage(kind: 'pnj' | 'lieux', id: string, file: File) {
+		const path = await uploadImage(registreFolder(this.table.id), file);
+		// Entre-temps, l'élément a pu disparaître ou se remplir.
+		const e = this.get(kind, id);
+		if (e && (e.images?.length ?? 0) < MAX_IMAGES) e.images = [...(e.images ?? []), path];
+		else await removeImages([path]);
+	}
+	dropImage(kind: 'pnj' | 'lieux', id: string, path: string) {
+		const e = this.get(kind, id);
+		if (e) e.images = e.images?.filter((x) => x !== path);
+		this.#forget([path]);
+	}
+	/** Une copie peut encore montrer la même image : son fichier reste. */
+	#forget(paths: string[]) {
+		const used = new Set(imagesOf(this.data));
+		void removeImages(paths.filter((p) => !used.has(p)));
+	}
+
+	/* ---------- Versions ---------- */
+	/** Attend que l'écran et la base soient d'accord. */
+	async saved() {
+		for (let i = 0; i < 20; i++) {
+			await this.editor.save();
+			if (!this.editor.unsaved) return;
+			if (this.editor.status !== 'pending') break;
+			await new Promise((r) => setTimeout(r, 250));
+		}
+		throw new Error('tes dernières modifications ne sont pas encore enregistrées');
+	}
+	/** Le registre redevient cette version ; celui d'avant est gardé d'abord. */
+	async restore(id: string) {
+		await this.saved();
+		const data = prepareRegistre(await readVersion(id));
+		const files = await listImages(registreFolder(this.table.id)).catch(() => null);
+		if (files) keepImages(data, (p) => files.includes(p));
+		await keepVersion(this.table.id, 'retour');
+		this.editor.data = data;
+	}
+	/** Garde le registre au lancement d'une séance, une fois par soirée. */
+	async #keepSession() {
+		if (!this.session) return;
+		const label = titleOf('seances', this.session);
+		try {
+			await this.saved();
+			const kept = await listVersions(this.table.id);
+			if (kept.some((v) => v.kind === 'seance' && v.label === label && Date.now() - Date.parse(v.created_at) < 12 * 3_600_000)) return;
+			await keepVersion(this.table.id, 'seance', label);
+		} catch {
+			// La partie continue ; l'onglet Outils dit pourquoi les versions manquent.
+		}
+	}
+	/** Ouvre une scène dans « En direct ». */
+	play(scene: string) {
+		void this.#keepSession();
+		this.v2.scene = scene;
 	}
 
 	/* ---------- En séance ---------- */

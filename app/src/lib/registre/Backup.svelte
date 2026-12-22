@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Campaign } from './campaign.svelte.ts';
-	import { backup, plain, readBackup, today, type Imported, type Registre } from './registre.ts';
+	import { registreFolder } from '#lib/supabase/images.ts';
+	import { backup, keepImages, plain, readBackup, today, type Imported, type Registre } from './registre.ts';
 
 	/** Tout le registre dans un fichier, et l'inverse, avec confirmation. */
 	let { c }: { c: Campaign } = $props();
@@ -33,7 +34,8 @@
 	}
 	function replace() {
 		before = $state.snapshot(c.data) as Registre;
-		c.editor.data = read!.data;
+		// Les images d'une autre table ne s'ouvriraient pas ici.
+		c.editor.data = keepImages(read!.data, (p) => p.startsWith(`${registreFolder(c.table.id)}/`));
 		read = null;
 	}
 	const counts = (r: Registre) => ([['PNJ', 'PNJ', r.pnj], ['lieu', 'lieux', r.lieux], ['quête', 'quêtes', r.quetes], ['séance', 'séances', r.seances], ['scène', 'scènes', r.meta.v2.scenes]] as const).map(([one, many, l]) => `${l.length} ${l.length > 1 ? many : one}`).join(', ');
@@ -41,7 +43,7 @@
 
 <section class="card">
 	<h2>Sauvegarde</h2>
-	<p class="sub">Tout le registre dans un fichier, à garder chez toi. L’import demande une confirmation avant de remplacer quoi que ce soit.</p>
+	<p class="sub">Tous les textes du registre dans un fichier, à garder chez toi. Les images n’y sont pas. L’import demande une confirmation avant de remplacer quoi que ce soit.</p>
 	<div class="row">
 		<button type="button" class="btn" onclick={save}>Exporter</button>
 		<label class="btn quiet file">Importer <input type="file" accept=".json,application/json" onchange={choose} /></label>

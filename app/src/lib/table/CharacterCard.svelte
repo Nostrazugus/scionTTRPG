@@ -11,6 +11,7 @@
 		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
+	import Picture from '#lib/ui/Picture.svelte';
 	import { relativeTime } from '#lib/time.ts';
 
 	interface Props {
@@ -140,6 +141,7 @@
 				{/each}
 			</span>
 		{/if}
+		{#if d.portrait}<Picture path={d.portrait} name={characterName(row)} size={64} />{/if}
 		<div class="body">
 			<a class="name" {href} title="Ouvrir la fiche">{characterName(row)}</a>
 			{#if line}<span class="meta">{line}</span>{/if}
@@ -337,7 +339,7 @@
 		overflow: hidden;
 	}
 	.body {
-		flex: 1 1 150px;
+		flex: 1 1 100px;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;

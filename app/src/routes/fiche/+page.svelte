@@ -14,6 +14,7 @@
 	import Checks from '#lib/fiche/Checks.svelte';
 	import { checks } from '#lib/fiche/checks.ts';
 	import { codexLinks } from '#lib/fiche/codexLinks.svelte.ts';
+	import Portrait from '#lib/fiche/Portrait.svelte';
 	import SaveDock from '#lib/fiche/SaveDock.svelte';
 	import CascadesSection from '#lib/fiche/CascadesSection.svelte';
 	import DomainesSection from '#lib/fiche/DomainesSection.svelte';
@@ -220,9 +221,7 @@
 		<div class="top">
 			<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
 			<header class="hero">
-				<div class="legend-ring" aria-hidden="true">
-					<span>{data.legendTotal}</span>
-				</div>
+				{#key editor}<Portrait {editor} />{/key}
 				<div class="ident">
 					<p class="eyebrow">{locked ? `Lecture seule${ownerName ? ` · ${ownerName}` : ''}` : 'Ma fiche'}</p>
 					<h1>{data.personnage || 'Sans nom'}</h1>
@@ -390,28 +389,6 @@
 		/* Trois boutons de 44 px et leurs écarts. */
 		min-height: 148px;
 		gap: 24px 32px;
-	}
-	.legend-ring {
-		position: relative;
-		width: 120px;
-		height: 120px;
-		flex-shrink: 0;
-		border-radius: 50%;
-		border: 1px solid var(--dotoff);
-		display: grid;
-		place-items: center;
-	}
-	.legend-ring::after {
-		content: '';
-		position: absolute;
-		inset: 14px;
-		border-radius: 50%;
-		border: 1px dashed var(--line2);
-	}
-	.legend-ring span {
-		font: 400 48px var(--disp);
-		font-variant-numeric: lining-nums;
-		color: var(--acc);
 	}
 	.ident {
 		display: flex;

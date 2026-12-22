@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Lightbox from '#lib/ui/Lightbox.svelte';
+	import Picture from '#lib/ui/Picture.svelte';
 	import Links from './Links.svelte';
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
@@ -15,6 +17,8 @@
 	/** Ses articles : signés de son nom, écrits par son joueur, ou qui parlent de lui. */
 	const articles = $derived(p ? c.articles.filter((a) => a.author_id === p.owner || plain(a.signed_as) === plain(p.name) || plain(`${a.title} ${a.body}`).includes(plain(p.name))) : []);
 	const earned = $derived(p ? c.data.seances.reduce((n, s) => n + xpFor(s, p.id), 0) : 0);
+	const portrait = $derived(p?.sheet.portrait);
+	let shown = $state(false);
 	let reloading = $state(false);
 	async function reload() {
 		reloading = true;
@@ -27,16 +31,18 @@
 	{#snippet list()}
 		<Listing
 			title="PJ" items={c.of('pj')} selected={id} onopen={(x) => c.go('pj', x)} action={reloading ? 'Lecture…' : 'Recharger les fiches'} onaction={reload} empty="Aucun personnage à cette table."
+			picture={(x) => c.portrait(x)}
 			modes={[{ label: 'Actifs', keep: (i) => active.has(i.id) }, { label: 'Inactifs', keep: (i) => !active.has(i.id) }]}
 		/>
 	{/snippet}
 	{#if p}
 		<section class="card">
-			<div class="head"><h2 class="title">{p.name}</h2><a class="btn" href={sheetHref(p.id)} target="_blank" rel="noopener">Ouvrir la fiche complète</a></div>
+			<div class="head"><div class="row">{#if portrait}<button type="button" class="photo" aria-label="Portrait de {p.name}, voir en grand" onclick={() => (shown = true)}><Picture path={portrait} name={p.name} size={72} /></button>{/if}<h2 class="title">{p.name}</h2></div><a class="btn" href={sheetHref(p.id)} target="_blank" rel="noopener">Ouvrir la fiche complète</a></div>
 			<p class="sub">{[describe(p), `Joué par ${p.player}`, p.row.updated_at && `fiche modifiée ${relativeTime(p.row.updated_at)}`].filter(Boolean).join(' · ')}</p>
 			<PjSheet {c} {p} />
 			<p class="sub">XP donnée dans les séances du registre : {earned}. Total sur la fiche : {p.sheet.xpTotale}.</p>
 		</section>
+		{#if shown && portrait}<Lightbox path={portrait} name="Portrait de {p.name}" onclose={() => (shown = false)} />{/if}
 		<MjNotes {c} e={c.pjNote(p.id)} onwrite={(patch) => c.writePjNote(p.id, patch)} />
 		<div class="two">
 			{#key p.id}<Links {c} id={p.id} />{/key}
@@ -63,6 +69,12 @@
 </Split>
 
 <style>
+	.photo {
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+	}
 	details {
 		flex: 1;
 	}

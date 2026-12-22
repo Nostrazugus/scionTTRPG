@@ -33,14 +33,14 @@ export class SheetEditor extends AutoSaver<Sheet, FicheData> {
 		this.id = row.id;
 	}
 
-	/** Le fichier remplace les champs qu'il contient, comme sur la fiche d'origine. */
+	/** Le fichier remplace les champs qu'il contient, comme sur la fiche d'origine. Le portrait reste celui de ce personnage. */
 	importData(incoming: FicheData) {
 		const before = $state.snapshot(this.data) as FicheData;
 		this.beforeImport = before;
-		this.data = prepareSheet({ ...before, ...incoming });
+		this.data = prepareSheet({ ...before, ...incoming, portrait: before.portrait });
 	}
 	undoImport() {
-		if (this.beforeImport) this.data = prepareSheet(this.beforeImport);
+		if (this.beforeImport) this.data = prepareSheet({ ...this.beforeImport, portrait: this.data.portrait });
 		this.beforeImport = null;
 	}
 }

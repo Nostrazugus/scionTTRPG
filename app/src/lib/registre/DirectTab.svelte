@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { back, next, position, taker } from '#lib/initiative/initiative.ts';
 	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
+	import Picture from '#lib/ui/Picture.svelte';
 	import Health from './Health.svelte';
 	import Rich from './Rich.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
@@ -48,6 +49,7 @@
 						{const npc = $derived(c.get('pnj', who.id))}
 						<li class={[s.side, { on: s.id === track.current }]} aria-current={s.id === track.current || undefined}>
 							<b class="score">{s.score}</b>
+							{#if c.pictured}<Picture path={c.portrait(who.id)} name={who.name} size={48} />{/if}
 							<div class="stack">
 								{#if npc}<button type="button" class="go" onclick={() => c.go('pnj', npc.id)}>{who.name}</button>{:else}<span>{who.name}</span>{/if}
 								<span class="sub">{s.side === 'pj' ? 'Joueur' : ['PNJ', npc?.antArch, npc?.antDef && `Défense ${npc.antDef}`].filter(Boolean).join(' · ')}</span>
@@ -103,7 +105,7 @@
 						{#each others as x (x.id)}
 							<li>
 								<div class="stack"><button type="button" class="go" onclick={() => c.go('scenes', x.id)}>{x.titre || 'Sans nom'}</button><span class="sub">{[x.faite ? 'Déroulée' : 'À venir', c.item(x.lieu)?.title].filter(Boolean).join(' · ')}</span></div>
-								<button type="button" class="btn quiet" aria-label="Jouer {x.titre}" onclick={() => (c.v2.scene = x.id)}>Jouer</button>
+								<button type="button" class="btn quiet" aria-label="Jouer {x.titre}" onclick={() => c.play(x.id)}>Jouer</button>
 							</li>
 						{/each}
 					</ul>
@@ -121,6 +123,7 @@
 			<ul class="lines">
 				{#each c.active as p (p.id)}
 					<li>
+						{#if c.pictured}<Picture path={c.portrait(p.id)} name={p.name} size={48} />{/if}
 						<div class="stack">
 							<button type="button" class="go" onclick={() => c.go('pj', p.id)}>{p.name}</button>
 							<span class="sub">{[levelText(p), p.sheet.desDivins && `Dés Divins ${p.sheet.desDivins}`].filter(Boolean).join(' · ')}</span>

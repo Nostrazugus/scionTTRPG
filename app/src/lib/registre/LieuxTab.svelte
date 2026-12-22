@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tray } from '#lib/fiche/dice.svelte.ts';
+	import Images from './Images.svelte';
 	import Links from './Links.svelte';
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
@@ -22,6 +23,7 @@
 	{#snippet list()}
 		<Listing
 			title="Lieux" {items} selected={id} action="Nouveau" empty="Aucun lieu. Crée le premier." onaction={() => c.add('lieux')} onopen={(x) => c.go('lieux', x)}
+			picture={(x) => c.portrait(x)}
 			modes={[{ label: 'Tous' }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }, { label: 'Zone', group: (i) => c.get('lieux', i.id)?.zone || 'Sans zone' }]}
 		/>
 	{/snippet}
@@ -44,6 +46,7 @@
 						<Txt label="Champ de scène : zones, couverture, dangers" bind:value={l.champ} area />
 						<Txt label="Atmosphère" bind:value={l.atmosphere} ph="+1, oppressante" />
 					</div>
+					<div class="stack"><h3>Images</h3><Images {c} kind="lieux" e={l} editing size={88} /></div>
 					<Tags e={l} />
 				</section>
 				<Remove label="Supprimer le lieu" warn="Les liens qui mènent à lui partent aussi." onremove={() => c.remove('lieux', l.id)} />
@@ -68,6 +71,7 @@
 						<Rich {c} label="Champ de scène" text={l.champ} />
 						<Rich {c} label="Atmosphère" text={l.atmosphere} />
 					</div>
+					<Images {c} kind="lieux" e={l} />
 				</section>
 				<div class="two"><Links {c} id={l.id} /><MjNotes {c} e={l} onwrite={(patch) => Object.assign(l, patch)} /></div>
 			{/if}

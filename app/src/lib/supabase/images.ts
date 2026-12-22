@@ -1,0 +1,85 @@
+import { supabase } from './client.ts';
+
+/** Images privées, en JPEG : `registre/<table>/…` pour le MJ, `personnages/<personnage>/…` pour qui peut lire la fiche. */
+const files = () => supabase.storage.from('scion-images');
+/** Côté le plus long, comme les images du Journal. */
+const LARGE = 1600;
+/** La vignette est carrée. */
+const SMALL = 256;
+
+/** Vignette rangée à côté de l'image. */
+export const thumb = (path: string) => path.replace(/\.jpg$/, '-p.jpg');
+export const registreFolder = (tableId: string) => `registre/${tableId}`;
+export const portraitFolder = (characterId: string) => `personnages/${characterId}`;
+
+/** « Bucket not found » : l'espace des images n'existe pas encore. */
+const failure = (e: { message: string }) => new Error(/bucket not found/i.test(e.message) ? 'le script Supabase des images n’a pas encore été lancé' : e.message);
+
+function draw(image: HTMLImageElement, width: number, height: number, from: { x: number; y: number; w: number; h: number }): Promise<Blob> {
+	const canvas = document.createElement('canvas');
+	canvas.width = width;
+	canvas.height = height;
+	const g = canvas.getContext('2d')!;
+	// Le JPEG n'a pas de transparence.
+	g.fillStyle = '#ffffff';
+	g.fillRect(0, 0, width, height);
+	g.drawImage(image, from.x, from.y, from.w, from.h, 0, 0, width, height);
+	return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('image illisible'))), 'image/jpeg', 0.82));
+}
+async function shrink(file: File): Promise<{ large: Blob; small: Blob }> {
+	const url = URL.createObjectURL(file);
+	try {
+		const image = new Image();
+		image.src = url;
+		await image.decode().catch(() => {
+			throw new Error('ce fichier n’est pas une image que ton navigateur sait lire (essaie en JPEG ou PNG)');
+		});
+		const [w, h] = [image.naturalWidth, image.naturalHeight];
+		const k = Math.min(1, LARGE / Math.max(w, h));
+		const side = Math.min(w, h);
+		return {
+			large: await draw(image, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), { x: 0, y: 0, w, h }),
+			// En hauteur, le visage est plutôt vers le haut.
+			small: await draw(image, SMALL, SMALL, { x: (w - side) / 2, y: (h - side) * 0.2, w: side, h: side })
+		};
+	} finally {
+		URL.revokeObjectURL(url);
+	}
+}
+
+/** Réduit et range une image ; rend son chemin. */
+export async function uploadImage(folder: string, file: File): Promise<string> {
+	const { large, small } = await shrink(file);
+	const path = `${folder}/${crypto.randomUUID()}.jpg`;
+	const options = { contentType: 'image/jpeg', cacheControl: '31536000' };
+	const first = await files().upload(path, large, options);
+	if (first.error) throw failure(first.error);
+	const second = await files().upload(thumb(path), small, options);
+	if (second.error) {
+		await files().remove([path]);
+		throw failure(second.error);
+	}
+	return path;
+}
+/** Au mieux : un fichier resté en trop n'est montré nulle part. */
+export async function removeImages(paths: string[]) {
+	if (paths.length) await files().remove(paths.flatMap((p) => [p, thumb(p)])).catch(() => {});
+}
+/** Chemins des fichiers d'un dossier, ou rien s'il est illisible. */
+export async function listImages(folder: string): Promise<string[] | null> {
+	const { data, error } = await files().list(folder, { limit: 1000 });
+	return error ? null : data.map((f) => `${folder}/${f.name}`);
+}
+/** Ne garde qu'un portrait dans le dossier d'un personnage. */
+export async function keepOnly(characterId: string, path = '') {
+	const found = (await listImages(portraitFolder(characterId)).catch(() => null)) ?? [];
+	const extra = found.filter((f) => f !== path && f !== thumb(path));
+	if (extra.length) await files().remove(extra).catch(() => {});
+}
+
+/** Adresses temporaires ; '' pour une image absente ou interdite. */
+export async function signImages(paths: string[], seconds: number): Promise<Map<string, string>> {
+	const { data, error } = await files().createSignedUrls(paths, seconds);
+	if (error) throw failure(error);
+	return new Map(data.map((d) => [d.path ?? '', d.error ? '' : (d.signedUrl ?? '')]));
+}

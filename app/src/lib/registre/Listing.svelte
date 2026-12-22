@@ -9,6 +9,8 @@
 </script>
 
 <script lang="ts">
+	import Picture from '#lib/ui/Picture.svelte';
+
 	/** Liste de gauche d'un onglet. */
 	interface Props {
 		title: string;
@@ -20,8 +22,10 @@
 		onaction: () => void;
 		onopen: (id: string) => void;
 		empty: string;
+		/** Image de chaque élément, s'il en a une. */
+		picture?: (id: string) => string | undefined;
 	}
-	let { title, items, modes, selected, action, onaction, onopen, empty }: Props = $props();
+	let { title, items, modes, selected, action, onaction, onopen, empty, picture }: Props = $props();
 	let mode = $state(0);
 	const groups = $derived.by(() => {
 		const { keep, group } = modes[mode];
@@ -30,6 +34,7 @@
 		const names = [...new Set(shown.map(group))].sort((a, b) => a.localeCompare(b, 'fr'));
 		return names.map((name) => ({ name, items: shown.filter((i) => group(i) === name) }));
 	});
+	const pictured = $derived(!!picture && items.some((i) => picture(i.id)));
 	const count = $derived(groups.reduce((n, g) => n + g.items.length, 0));
 </script>
 
@@ -44,8 +49,11 @@
 			{#each g.items as i (i.id)}
 				<li>
 					<button type="button" class={['item', { on: i.id === selected }]} aria-current={i.id === selected || undefined} onclick={() => onopen(i.id)}>
-						<span>{i.title}</span>
-						<span class="sub">{i.sub}{#if i.hidden}{i.sub && ' · '}<span class="secret">inconnu des PJ</span>{/if}</span>
+						{#if pictured}<Picture path={picture!(i.id)} name={i.title} />{/if}
+						<span class="text">
+							<span>{i.title}</span>
+							<span class="sub">{i.sub}{#if i.hidden}{i.sub && ' · '}<span class="secret">inconnu des PJ</span>{/if}</span>
+						</span>
 					</button>
 				</li>
 			{/each}
@@ -81,11 +89,17 @@
 		border-radius: 14px;
 		background: none;
 		display: flex;
-		flex-direction: column;
-		gap: 2px;
+		align-items: center;
+		gap: 12px;
 		text-align: left;
 		cursor: pointer;
 		overflow-wrap: anywhere;
+	}
+	.text {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
 	}
 	.item:hover {
 		background: var(--chip);
