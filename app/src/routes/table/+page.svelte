@@ -468,7 +468,7 @@
 		{#if feed}
 			<details class="rolls surface" open>
 				<summary><h2>Jets de la séance</h2></summary>
-				<div class="rolls-list"><RollLog {feed} /></div>
+				<div class="rolls-list"><RollLog {feed} removable={isMj} /></div>
 			</details>
 		{/if}
 

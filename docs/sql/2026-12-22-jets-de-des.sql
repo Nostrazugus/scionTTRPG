@@ -25,9 +25,9 @@ create index if not exists table_rolls_recent on public.table_rolls (table_id, c
 
 alter table public.table_rolls enable row level security;
 
--- Un jet envoyé ne se modifie pas et ne s'efface pas ; l'auteur et l'heure sont posés par la base.
+-- Un jet envoyé ne se modifie pas, et seul le MJ peut le supprimer ; l'auteur et l'heure sont posés par la base.
 revoke all on public.table_rolls from anon, authenticated;
-grant select on public.table_rolls to authenticated;
+grant select, delete on public.table_rolls to authenticated;
 grant insert (id, table_id, character_name, title, label, audience, dice, setup) on public.table_rolls to authenticated;
 
 drop policy if exists table_rolls_read on public.table_rolls;
@@ -38,6 +38,10 @@ create policy table_rolls_read on public.table_rolls for select
 drop policy if exists table_rolls_send on public.table_rolls;
 create policy table_rolls_send on public.table_rolls for insert
   with check (author_id = auth.uid() and (public.scion_is_member(table_id) or public.scion_is_mj(table_id)));
+
+drop policy if exists table_rolls_delete on public.table_rolls;
+create policy table_rolls_delete on public.table_rolls for delete
+  using (public.scion_is_mj(table_id));
 
 -- Diffusion en direct (elle suit les mêmes règles de lecture).
 do $$

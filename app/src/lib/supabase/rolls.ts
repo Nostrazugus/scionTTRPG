@@ -45,12 +45,21 @@ export async function sendRoll(tableId: string, r: Roll) {
 	if (error) throw new Error(error.message);
 }
 
+/** Réservé au MJ de la table : la base refuse les autres. */
+export async function deleteRoll(id: string) {
+	const { data, error } = await supabase.from('table_rolls').delete().eq('id', id).select('id');
+	if (error) throw new Error(error.message);
+	if (!data?.length) throw new Error('la base a refusé la suppression');
+}
+
 /** Jets des autres en direct. `onready` est appelé à chaque (re)connexion, pour rattraper ce qui a été manqué. */
-export function watchRolls(tableId: string, onroll: (r: Roll) => void, onready: () => void): () => void {
+export function watchRolls(tableId: string, onroll: (r: Roll) => void, onremoved: (id: string) => void, onready: () => void): () => void {
 	const channel = supabase
 		// Nom unique : deux abonnements du même nom s'arrêteraient l'un l'autre.
 		.channel(`jets:${tableId}:${crypto.randomUUID()}`)
 		.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'table_rolls', filter: `table_id=eq.${tableId}` }, (p) => onroll(toRoll(p.new as Row)))
+		// Une suppression n'annonce que l'identifiant du jet, et ne peut pas être filtrée par table.
+		.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'table_rolls' }, (p) => onremoved((p.old as { id: string }).id))
 		.subscribe((status) => status === 'SUBSCRIBED' && onready());
 	return () => void supabase.removeChannel(channel);
 }

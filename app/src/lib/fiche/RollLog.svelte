@@ -4,10 +4,23 @@
 	import type { RollFeed } from './rolls.svelte.ts';
 
 	/** Jets de la séance, le plus récent en haut ; chacun se déplie pour montrer ses dés. */
-	let { feed }: { feed: RollFeed } = $props();
+	interface Props {
+		feed: RollFeed;
+		/** Le MJ peut supprimer un jet du fil. */
+		removable?: boolean;
+	}
+	let { feed, removable = false }: Props = $props();
+	let confirming = $state('');
+	let error = $state('');
+	function remove(id: string) {
+		if (confirming !== id) return void (confirming = id);
+		confirming = error = '';
+		feed.remove(id).catch((e: Error) => (error = `Jet non supprimé : ${e.message}`));
+	}
 	const hour = (at: string) => new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 </script>
 
+{#if error}<p class="why" role="alert">{error}</p>{/if}
 {#each feed.list as r (r.id)}
 	{const o = $derived(outcome(r.dice, r.setup))}
 	<details class="roll">
@@ -17,6 +30,12 @@
 		</summary>
 		<DiceFaces dice={r.dice} threshold={r.setup.threshold} small />
 		<p class="why">Difficulté {r.setup.difficulty}{r.setup.enhancements ? `, ${plural(r.setup.enhancements, 'Amélioration')}` : ''}{r.setup.complications ? `, ${plural(r.setup.complications, 'Complication')}` : ''}, {thresholds(r.setup.threshold, r.setup.again)}</p>
+		{#if removable}
+			<div class="remove">
+				<button type="button" class={['btn', { primary: confirming === r.id }]} onclick={() => remove(r.id)}>{confirming === r.id ? 'Confirmer la suppression' : 'Supprimer ce jet'}</button>
+				{#if confirming === r.id}<button type="button" class="btn" onclick={() => (confirming = '')}>Annuler</button>{/if}
+			</div>
+		{/if}
 	</details>
 {:else}
 	<p class="why">{feed.unread ? 'Les jets de la table ne peuvent pas être lus pour l’instant.' : 'Aucun jet pour l’instant.'}</p>
@@ -39,6 +58,12 @@
 		font-size: 14px;
 		line-height: 1.45;
 		color: var(--sub);
+	}
+	.remove {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 10px;
 	}
 	.success {
 		--c: #6fc48d;
