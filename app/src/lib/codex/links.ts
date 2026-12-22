@@ -58,7 +58,7 @@ const ANYWHERE = new Set(['pantheons']);
 /** Leurs textes sont des titres (« Dieu de la Conscience ») : pas de termes de règles dedans. */
 const TITLES = new Set(['divinites', 'titans', 'dragons']);
 /** Titres de paragraphes (« 1 point », « Titre Légendaire »), jamais cités comme des entrées. */
-const NEVER = new Set(['reliques', 'creationreliques', 'disciples', 'disciplestag', 'creatures', 'guides', 'sectes', 'sanctuaires', 'mutationpoints', 'royaumes', 'xp', 'momentum', 'legende', 'conscience', 'desdivins', 'collateraux', 'echelle', 'mecades', 'dominion', 'mutations', 'incantations']);
+export const NEVER = new Set(['reliques', 'creationreliques', 'disciples', 'disciplestag', 'creatures', 'guides', 'sectes', 'sanctuaires', 'mutationpoints', 'royaumes', 'xp', 'momentum', 'legende', 'conscience', 'desdivins', 'collateraux', 'echelle', 'mecades', 'dominion', 'mutations', 'incantations']);
 
 const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const plain = (v: string) => v.replace(/’/g, "'");

@@ -21,7 +21,7 @@
 		<ul>
 			{#each entries as e (e.id)}
 				<li>
-					<a {href}>
+					<a href="{href}&article={e.id}">
 						<span class="title">{e.title || 'Sans titre'}</span>
 						<span class="meta">
 							{author(e)} · {relativeTime(e.created_at)}{#if e.session_number}{` · séance ${e.session_number}`}{/if}

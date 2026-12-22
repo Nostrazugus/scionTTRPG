@@ -117,8 +117,7 @@
 	let body: HTMLElement | undefined = $state();
 	const wins = new Windows({ des: 420, envois: 480, initiative: 420 }, () => strip);
 
-	const oldSite = $derived(new URL('../', new URL(resolve('/'), page.url.href)).href);
-	const journalHref = $derived(`${oldSite}journal.html?table=${encodeURIComponent(code)}`);
+	const journalHref = $derived(`${resolve('/journal')}?table=${encodeURIComponent(code)}`);
 	const sheetHref = (char: string) => `${resolve('/fiche')}?table=${encodeURIComponent(code)}&char=${encodeURIComponent(char)}`;
 	const people = $derived(c ? c.active.map((p) => ({ id: p.id, name: p.name, player: p.player })) : []);
 	function rollNpc(character: string, dice: Die[], setup: Setup) {

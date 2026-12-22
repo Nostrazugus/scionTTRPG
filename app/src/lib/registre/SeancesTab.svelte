@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import ArticleText from '#lib/journal/ArticleText.svelte';
 	import Stepper from '#lib/fiche/Stepper.svelte';
 	import { listSends, sendTo, watchSends, type Send } from '#lib/supabase/sends.ts';
 	import Chooser from './Chooser.svelte';
@@ -14,6 +16,7 @@
 	import { dateText, isComing, num, titleOf, XP, xpFor, xpGroup, type XpSolo } from './registre.ts';
 
 	let { c, id, editing, onedit, journalHref }: { c: Campaign; id: string; editing: boolean; onedit: (on: boolean) => void; journalHref: string } = $props();
+	const codexHref = $derived(`${resolve('/codex')}?table=${c.table.id}`);
 	const s = $derived(c.get('seances', id));
 	const items = $derived(c.sessions.map((x) => c.item(x.id)!));
 	const scenes = $derived((s?.scenes ?? []).flatMap((x) => c.get('scenes', x) ?? []));
@@ -137,7 +140,7 @@
 					</div>
 					<div class="stack">
 						<h3>Articles du Journal</h3>
-						{#each articles as a (a.id)}<details><summary>{a.title || 'Sans titre'}<span class="sub">{a.signed_as || c.nameOf(a.author_id)}</span></summary><p class="sub prose">{a.body}</p></details>
+						{#each articles as a (a.id)}<details><summary>{a.title || 'Sans titre'}<span class="sub">{a.signed_as || c.nameOf(a.author_id)}</span></summary><ArticleText text={a.body ?? ''} codex={codexHref} /></details>
 						{:else}<p class="sub">Aucun article pour cette séance.</p>{/each}
 						<a class="btn quiet" href={journalHref} target="_blank" rel="noopener">Ouvrir le Journal</a>
 					</div>

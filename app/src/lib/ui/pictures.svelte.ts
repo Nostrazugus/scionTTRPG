@@ -1,5 +1,5 @@
 import { SvelteMap } from 'svelte/reactivity';
-import { signImages } from '#lib/supabase/images.ts';
+import { isAddress, signImages } from '#lib/supabase/images.ts';
 
 const HOUR = 3_600_000;
 /** Une image introuvable, ou une panne : on redemande plus tard. */
@@ -11,11 +11,11 @@ class Pictures {
 	#wanted = new Set<string>();
 
 	/** L'adresse connue ; undefined tant qu'on ne sait pas, '' si l'image n'existe pas. */
-	url = (path: string) => this.#urls.get(path)?.url;
+	url = (path: string) => (isAddress(path) ? path : this.#urls.get(path)?.url);
 
 	/** À appeler dans un $effect. */
 	want(path: string) {
-		if (!path || (this.#urls.get(path)?.until ?? 0) > Date.now()) return;
+		if (!path || isAddress(path) || (this.#urls.get(path)?.until ?? 0) > Date.now()) return;
 		if (!this.#wanted.size) setTimeout(() => void this.#ask());
 		this.#wanted.add(path);
 	}
