@@ -64,6 +64,9 @@
 .reg .two.even {
 	align-items: stretch;
 }
+.reg .lines .boxes {
+	margin-block: 3px;
+}
 /* Rangée de petits champs ou de chiffres. */
 .reg .small {
 	display: grid;

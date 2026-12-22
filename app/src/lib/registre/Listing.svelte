@@ -45,7 +45,7 @@
 				<li>
 					<button type="button" class={['item', { on: i.id === selected }]} aria-current={i.id === selected || undefined} onclick={() => onopen(i.id)}>
 						<span>{i.title}</span>
-						<span class="sub">{i.sub}{#if i.hidden}<span class="secret"> · inconnu des PJ</span>{/if}</span>
+						<span class="sub">{i.sub}{#if i.hidden}{i.sub && ' · '}<span class="secret">inconnu des PJ</span>{/if}</span>
 					</button>
 				</li>
 			{/each}

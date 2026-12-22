@@ -51,7 +51,7 @@
 </section>
 
 <style>
-	.edit {
+	.stack.edit {
 		flex: 1;
 		gap: 12px;
 	}

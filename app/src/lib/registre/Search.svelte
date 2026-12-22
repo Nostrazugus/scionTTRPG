@@ -75,11 +75,12 @@
 	@media (max-width: 760px) {
 		.search {
 			max-width: none;
-			flex-basis: 100%;
+			flex-basis: 140px;
 		}
 		ul {
+			right: auto;
 			left: 0;
-			width: auto;
+			width: calc(100vw - 32px);
 		}
 	}
 </style>

@@ -25,7 +25,7 @@
 <div class="dock">
 	{#if editor.status === 'conflict'}
 		<div class="message" role="alertdialog" aria-label="{what} a changé ailleurs">
-			<p><b>{what} a changé ailleurs</b> (autre onglet, autre appareil ou ancien site) pendant que tu la modifiais. Quelle version garder ?</p>
+			<p><b>{what} a changé ailleurs</b> (autre onglet, autre appareil ou ancien site) en même temps que tes modifications. Quelle version garder ?</p>
 			<div class="actions">
 				<button type="button" class="btn" onclick={() => editor.takeTheirs()}>Reprendre l’autre version</button>
 				<button type="button" class="btn primary" onclick={() => editor.keepMine()}>Garder ce que j’ai à l’écran</button>

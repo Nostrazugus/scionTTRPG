@@ -24,7 +24,7 @@
 <section class="strip surface" aria-label="Réserves et outils">
 	<div class="pools">
 		{#each POOLS as p (p.key)}
-			<div class="pool" role="group" aria-label={p.label}>
+			<div class={['pool', { open: help === p.key }]} role="group" aria-label={p.label}>
 				<button type="button" class="name" aria-expanded={help === p.key} title="Rappel des règles" onclick={() => (help = help === p.key ? '' : p.key)}>{p.label}</button>
 				{#if !c.archived}<button type="button" class="step" aria-label="{p.label} : un de moins" disabled={value(p.key) <= 0} onclick={() => bump(p.key, -1)}>−</button>{/if}
 				<output class={{ full: p.key === 'momentum' && full }}>{value(p.key)}{#if p.key === 'momentum'}<small>/{c.momentumMax}</small>{/if}</output>
@@ -125,16 +125,36 @@
 		.strip {
 			padding: 12px 14px;
 		}
+		/* Les trois tiennent sur une ligne ; toucher un nom montre ses boutons et son rappel. */
 		.pools {
 			width: 100%;
-			flex-direction: column;
-			gap: 2px;
+			justify-content: space-between;
+			gap: 8px;
 		}
-		.pool .name {
-			margin-right: auto;
+		.pool {
+			display: grid;
+			grid-template-columns: auto auto auto;
+			justify-content: center;
+			gap: 0 6px;
 		}
-		.pool output {
-			min-width: 48px;
+		.name {
+			grid-column: 1 / -1;
+			min-height: 36px;
+		}
+		output {
+			align-self: center;
+			grid-column: 2;
+		}
+		.pool:not(.open) .step {
+			display: none;
+		}
+		.row {
+			width: 100%;
+		}
+		.row > :global(.btn) {
+			flex: 1 0 auto;
+			padding: 0 8px;
+			font-size: 14px;
 		}
 	}
 </style>
