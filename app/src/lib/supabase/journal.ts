@@ -41,6 +41,10 @@ export interface Article extends ArticleValues {
 /** Un brouillon garde aussi les mots du Codex que l'auteur a choisi de laisser en texte. */
 export interface DraftContent extends ArticleValues {
 	ignored: string[];
+	/** Lieux révélés dont parle l'article. */
+	places: string[];
+	/** Lieux suggérés au MJ pendant l'écriture, à relier s'ils sont révélés. */
+	suggested: string[];
 }
 export interface Draft {
 	id: string;
@@ -63,8 +67,27 @@ export interface Reveal {
 	source: string;
 	everyone: boolean;
 	revealed_at: string;
+	/** Sa place sur la carte, si le MJ la montre. */
+	lat: number | null;
+	lng: number | null;
+	/** Articles qui en parlent, parmi ceux que je peux lire. */
+	entries: { entry_id: string }[];
 	/** Personnages dont le joueur le voit ; lisible par le MJ seul. */
 	targets: { character_id: string }[];
+}
+/** Un lieu suggéré au MJ par un joueur. Eux seuls le voient. */
+export interface Suggestion {
+	id: string;
+	author_id: string;
+	name: string;
+	words: string;
+	lat: number | null;
+	lng: number | null;
+	entry_id: string | null;
+	status: 'attente' | 'revele' | 'refuse';
+	created_at: string;
+	/** Le lieu du Registre qu'il est devenu ; lisible par le MJ seul. */
+	place: { source: string } | null;
 }
 
 type Failure = { code?: string; message: string };
@@ -161,19 +184,19 @@ export async function replyDraft(id: string, note: string) {
 export async function listReveals(tableId: string): Promise<Reveal[]> {
 	const { data, error } = await supabase
 		.from('journal_reveals')
-		.select('id, kind, source, title, subtitle, body, image, everyone, revealed_at, targets:journal_reveal_targets(character_id)')
+		.select('id, kind, source, title, subtitle, body, image, everyone, revealed_at, lat, lng, entries:journal_entry_places(entry_id), targets:journal_reveal_targets(character_id)')
 		.eq('table_id', tableId)
 		.order('revealed_at', { ascending: false });
 	if (error) throw failure(error);
 	return (data ?? []) as Reveal[];
 }
-export interface RevealValues extends Pick<Reveal, 'kind' | 'source' | 'title' | 'subtitle' | 'body' | 'image'> {
+export interface RevealValues extends Pick<Reveal, 'kind' | 'source' | 'title' | 'subtitle' | 'body' | 'image' | 'lat' | 'lng'> {
 	/** Aucun : toute la table. */
 	characters: string[];
 }
 /** Révèle, ou met à jour ce qui l'était déjà. */
 export async function reveal(tableId: string, v: RevealValues) {
-	const { error } = await supabase.rpc('scion_reveal', { tid: tableId, what: v.kind, src: v.source, name: v.title, role: v.subtitle, words: v.body, picture: v.image, chars: v.characters });
+	const { error } = await supabase.rpc('scion_reveal', { tid: tableId, what: v.kind, src: v.source, name: v.title, role: v.subtitle, words: v.body, picture: v.image, chars: v.characters, at_lat: v.lat, at_lng: v.lng });
 	if (error) throw failure(error);
 }
 /** Le retire du Journal, avec sa copie de l'image. */
@@ -182,18 +205,69 @@ export async function unreveal(r: Reveal) {
 	if (r.image) await removeImages([r.image]);
 }
 
+/** Relie et délie des lieux d'un article. Ceux que je ne connais pas ne sont jamais touchés. */
+export async function linkPlaces(entryId: string, add: string[], drop: string[]) {
+	const table = () => supabase.from('journal_entry_places');
+	if (drop.length) {
+		const { error } = await table().delete().eq('entry_id', entryId).in('reveal_id', drop);
+		if (error) throw failure(error);
+	}
+	for (const reveal_id of add) {
+		const { error } = await table().insert({ entry_id: entryId, reveal_id });
+		// Déjà relié depuis un autre appareil, ou par le MJ.
+		if (error && error.code !== '23505') throw failure(error);
+	}
+}
+
+export async function listSuggestions(tableId: string): Promise<Suggestion[]> {
+	const { data, error } = await supabase
+		.from('journal_suggestions')
+		.select('id, author_id, name, words, lat, lng, entry_id, status, created_at, place:journal_suggestion_places(source)')
+		.eq('table_id', tableId)
+		.order('created_at', { ascending: false });
+	if (error) throw failure(error);
+	return (data ?? []) as unknown as Suggestion[];
+}
+export async function suggestPlace(tableId: string, v: Pick<Suggestion, 'name' | 'words' | 'lat' | 'lng'>): Promise<string> {
+	const { data, error } = await supabase.from('journal_suggestions').insert({ table_id: tableId, ...v }).select('id').single();
+	if (error) throw failure(error);
+	return data.id as string;
+}
+export async function dropSuggestion(id: string) {
+	changed(await supabase.from('journal_suggestions').delete().eq('id', id).select('id'), 'le retrait');
+}
+async function call(name: string, args: Record<string, string>) {
+	const { error } = await supabase.rpc(name, args);
+	if (error) throw failure(error);
+}
+/** L'article publié parle du lieu suggéré. */
+export const suggestionEntry = (id: string, entry: string) => call('scion_suggestion_entry', { sid: id, entry });
+/** Le MJ en a fait ce lieu de son Registre. */
+export const takeSuggestion = (id: string, source: string) => call('scion_suggestion_take', { sid: id, src: source });
+export const refuseSuggestion = (id: string) => call('scion_suggestion_refuse', { sid: id });
+/** Prévient le MJ à chaque suggestion envoyée, rattachée à son article ou retirée, et à chaque (re)connexion. */
+export function watchSuggestions(tableId: string, onchange: () => void): () => void {
+	const channel = supabase
+		.channel(`suggestions-journal:${tableId}:${crypto.randomUUID()}`)
+		.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'journal_suggestions', filter: `table_id=eq.${tableId}` }, onchange)
+		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'journal_suggestions', filter: `table_id=eq.${tableId}` }, onchange)
+		.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'journal_suggestions' }, onchange)
+		.subscribe((status) => status === 'SUBSCRIBED' && onchange());
+	return () => void supabase.removeChannel(channel);
+}
+
 /** Prévient à chaque changement lisible, et à chaque (re)connexion. */
 export function watchJournal(tableId: string, onchange: () => void): () => void {
 	const filter = `table_id=eq.${tableId}`;
 	let channel = supabase.channel(`journal:${tableId}:${crypto.randomUUID()}`);
-	for (const table of ['journal_entries', 'journal_drafts', 'journal_reveals']) {
+	for (const table of ['journal_entries', 'journal_drafts', 'journal_reveals', 'journal_suggestions']) {
 		channel = channel
 			.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter }, onchange)
 			.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter }, onchange)
 			// Une suppression n'annonce que l'identifiant, et ne peut pas être filtrée.
 			.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, onchange);
 	}
-	for (const table of ['journal_comments', 'journal_reactions']) channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, onchange);
+	for (const table of ['journal_comments', 'journal_reactions', 'journal_entry_places']) channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, onchange);
 	channel
 		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tables', filter: `id=eq.${tableId}` }, onchange)
 		.subscribe((status) => status === 'SUBSCRIBED' && onchange());

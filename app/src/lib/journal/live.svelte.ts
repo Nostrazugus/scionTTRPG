@@ -1,8 +1,8 @@
 import { characterName } from '#lib/fiche/types.ts';
 import { journalFolder, removeImages } from '#lib/supabase/images.ts';
 import {
-	deleteArticle, getPinned, lastVisit, listArticles, listDrafts, listReveals, markVisit, react, removeOldImages, watchJournal,
-	type Article, type Draft, type Reveal
+	deleteArticle, getPinned, lastVisit, listArticles, listDrafts, listReveals, listSuggestions, markVisit, react, removeOldImages, watchJournal,
+	type Article, type Draft, type Reveal, type Suggestion
 } from '#lib/supabase/journal.ts';
 import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 
@@ -14,6 +14,8 @@ export class Journal {
 	articles = $state.raw<Article[]>([]);
 	drafts = $state.raw<Draft[]>([]);
 	reveals = $state.raw<Reveal[]>([]);
+	/** Les lieux que j'ai suggérés ; ceux de tous les joueurs pour le MJ. */
+	suggestions = $state.raw<Suggestion[]>([]);
 	pinned = $state<string | null>(null);
 	members = $state.raw<Member[]>([]);
 	characters = $state.raw<TableCharacter[]>([]);
@@ -39,12 +41,13 @@ export class Journal {
 	}
 	async #read() {
 		const asked = ++this.#asked;
-		const [articles, drafts, reveals, pinned] = await Promise.all([listArticles(this.table.id), listDrafts(this.table.id), listReveals(this.table.id), getPinned(this.table.id)]);
+		const [articles, drafts, reveals, suggestions, pinned] = await Promise.all([listArticles(this.table.id), listDrafts(this.table.id), listReveals(this.table.id), listSuggestions(this.table.id), getPinned(this.table.id)]);
 		// Une réponse plus récente est déjà affichée.
 		if (asked !== this.#asked) return;
 		this.articles = articles;
 		this.drafts = drafts;
 		this.reveals = reveals;
+		this.suggestions = suggestions;
 		this.pinned = pinned;
 		if (document.visibilityState === 'visible') markVisit(this.table.id);
 	}
@@ -98,6 +101,13 @@ export class Journal {
 	readonly secrets = $derived.by(() => (this.isMj ? this.articles.filter((a) => a.visibility === 'mj' && a.author_id !== this.me) : []));
 	readonly myDrafts = $derived(this.drafts.filter((d) => d.author_id === this.me));
 	readonly toReview = $derived(this.drafts.filter((d) => d.author_id !== this.me));
+
+	/* ---------- Lieux ---------- */
+	readonly places = $derived(this.reveals.filter((r) => r.kind === 'lieu').sort((a, b) => a.title.localeCompare(b.title, 'fr')));
+	readonly placed = $derived(this.places.filter((r) => r.lat !== null));
+	placesOf = (entry: string) => this.places.filter((r) => r.entries.some((e) => e.entry_id === entry));
+	/** Ce qui s'est passé dans ce lieu, le plus récent d'abord. */
+	articlesAt = (r: Reveal) => this.shown.filter((a) => r.entries.some((e) => e.entry_id === a.id));
 
 	#fresh = (x: { author_id: string; created_at: string }) => this.#since !== null && x.author_id !== this.me && Date.parse(x.created_at) > this.#since;
 	isNew = (a: Article) => this.#fresh(a);

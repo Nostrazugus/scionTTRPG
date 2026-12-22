@@ -3,14 +3,14 @@ import type { ScionData } from '#lib/data/scion-data.ts';
 import type { LiveTrack } from '#lib/initiative/live.svelte.ts';
 import type { Track } from '#lib/initiative/initiative.ts';
 import { getRegistre, listArticles, saveRegistre, sheetDates, type Article } from '#lib/supabase/registre.ts';
-import { listReveals, type Reveal } from '#lib/supabase/journal.ts';
+import { listReveals, listSuggestions, refuseSuggestion, takeSuggestion, watchSuggestions, type Reveal, type Suggestion } from '#lib/supabase/journal.ts';
 import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supabase/images.ts';
 import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
 import { RANG_LABELS } from '#lib/fiche/types.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
-	bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, BLANK,
+	bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, BLANK,
 	type Entities, type EntityKind, type Kind, type Lien, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
 } from './registre.ts';
 
@@ -56,6 +56,10 @@ export class Campaign {
 	articles = $state.raw<Article[]>([]);
 	/** Ce que les joueurs voient déjà dans le Journal. */
 	reveals = $state.raw<Reveal[]>([]);
+	/** Lieux suggérés par les joueurs, traités ou non. */
+	suggestions = $state.raw<Suggestion[]>([]);
+	/** Le lieu dont « Révéler aux joueurs » doit s'ouvrir tout seul. */
+	revealing = $state('');
 	lists = $state.raw<ScionData['lists']>({});
 	/** Fiches ou Journal illisibles pour l'instant. */
 	missing = $state('');
@@ -73,6 +77,7 @@ export class Campaign {
 		const c = new Campaign(table, me, first, initiative, go, openInitiative);
 		// Sans le Journal, le registre s'ouvre quand même.
 		await Promise.all([c.reload(), c.readReveals().catch(() => {})]);
+		await c.readSuggestions();
 		return c;
 	}
 	private constructor(table: TableRow, me: string, first: Awaited<ReturnType<typeof getRegistre>>, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void) {
@@ -116,6 +121,26 @@ export class Campaign {
 	async readReveals() {
 		this.reveals = await listReveals(this.table.id);
 	}
+	/** Au mieux : sans le Journal, le registre continue. */
+	readSuggestions = async () => {
+		this.suggestions = await listSuggestions(this.table.id).catch(() => this.suggestions);
+		// L'article qui en parle vient d'être publié.
+		if (this.suggested.some((s) => s.entry_id && !this.articles.some((a) => a.id === s.entry_id))) await this.reload();
+	};
+	/** Celles qui attendent une décision, la plus ancienne d'abord. Un lieu supprimé depuis la remet en attente. */
+	readonly suggested = $derived(this.suggestions.filter((s) => s.status === 'attente' && !(s.place && this.get('lieux', s.place.source))).toReversed());
+	/** La suggestion devient un lieu du registre, encore inconnu des joueurs. */
+	async accept(s: Suggestion, reveal: boolean) {
+		const id = newId('lieux');
+		await takeSuggestion(s.id, id);
+		this.revealing = reveal ? id : '';
+		this.add('lieux', { id, nom: s.name, description: s.words, cache: true, ...(s.lat !== null && { lat: s.lat.toFixed(6), lng: s.lng!.toFixed(6) }) }, false);
+		await this.readSuggestions();
+	}
+	async refuse(s: Suggestion) {
+		await refuseSuggestion(s.id);
+		await this.readSuggestions();
+	}
 	/** À appeler dans un $effect. */
 	follow(): () => void {
 		const look = async () => {
@@ -126,12 +151,15 @@ export class Campaign {
 		const back = () => {
 			if (document.visibilityState !== 'visible') return;
 			void this.reload();
+			void this.readSuggestions();
 			void this.editor.refresh();
 		};
 		const timer = setInterval(() => void look(), POLL);
+		const stop = watchSuggestions(this.table.id, () => void this.readSuggestions());
 		document.addEventListener('visibilitychange', back);
 		return () => {
 			clearInterval(timer);
+			stop();
 			document.removeEventListener('visibilitychange', back);
 		};
 	}

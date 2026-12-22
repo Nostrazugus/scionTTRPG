@@ -1,11 +1,13 @@
 <script lang="ts" generics="K extends Revealable">
+	import { untrack } from 'svelte';
 	import { reveal, unreveal } from '#lib/supabase/journal.ts';
 	import { copyImage, journalFolder, removeImages } from '#lib/supabase/images.ts';
+	import PinMap from '#lib/ui/PinMap.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
 	import { say } from '#lib/ui/toasts.svelte.ts';
 	import Remove from './Remove.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
-	import { citations, type Entities } from './registre.ts';
+	import { citations, place, type Entities } from './registre.ts';
 	import { bodyOf, REVEAL_KIND, revealable, ticked, type Part, type Revealable } from './reveal.ts';
 
 	/** « Révéler aux joueurs » : choisir ce qu'ils verront dans le Journal, et qui le verra. */
@@ -14,6 +16,10 @@
 	const what = $derived(revealable(kind, e));
 	const image = $derived(kind === 'quetes' ? undefined : c.portrait(e.id));
 
+	const at = $derived('lat' in e ? place(e) : null);
+	/** L'épingle des joueurs n'est plus là où le registre place le lieu. */
+	const moved = $derived(!!at && before?.lat != null && (Math.abs(before.lat - at.lat) > 1e-6 || Math.abs(before.lng! - at.lng) > 1e-6));
+
 	/** Personnages à qui c'est réservé ; vide si toute la table le voit. */
 	const only = $derived(before && !before.everyone ? c.pjs.filter((p) => before.targets.some((t) => t.character_id === p.id)).map((p) => p.name).join(', ') || 'personne' : '');
 
@@ -21,6 +27,7 @@
 	let name = $state('');
 	let on = $state<string[]>([]);
 	let picture = $state(false);
+	let mapped = $state(false);
 	let everyone = $state(true);
 	let chosen = $state<string[]>([]);
 	let busy = $state(false);
@@ -34,6 +41,8 @@
 			name = before?.title ?? what.name;
 			on = ticked(what, before);
 			picture = before ? !!before.image : true;
+			// Déjà révélé sans sa place : elle ne part pas par mégarde.
+			mapped = !!at && (!before || before.lat !== null);
 			everyone = before?.everyone ?? true;
 			chosen = before?.targets.map((t) => t.character_id).filter((id) => c.pjs.some((p) => p.id === id)) ?? [];
 			open = true;
@@ -42,6 +51,11 @@
 		}
 		busy = false;
 	}
+	$effect(() => {
+		if (c.revealing !== e.id) return;
+		c.revealing = '';
+		untrack(() => void start());
+	});
 	const parts = $derived(what.parts.filter((p) => on.includes(p.id)));
 	/** Noms cités dans ce qui part, que les joueurs ne connaissent pas encore. */
 	const leaks = $derived.by(() => {
@@ -67,6 +81,8 @@
 				subtitle: on.includes(what.line.id) ? what.line.text.slice(0, 500) : '',
 				body: bodyOf(parts),
 				image: copy,
+				lat: mapped && at ? at.lat : null,
+				lng: mapped && at ? at.lng : null,
 				characters: everyone ? [] : $state.snapshot(chosen)
 			});
 			if (old) void removeImages([old]);
@@ -115,6 +131,12 @@
 			{#if image}<label class="check"><input type="checkbox" bind:checked={picture} /><Picture path={image} {name} size={48} />{kind === 'pnj' ? 'Portrait' : 'Image principale'}</label>{/if}
 			{#if what.line.text}{@render part(what.line)}{/if}
 			{#each what.parts as p (p.id)}{@render part(p)}{/each}
+			{#if at}
+				<label class="check"><input type="checkbox" bind:checked={mapped} />Sa place sur la carte du Journal</label>
+				{#if mapped}<PinMap label="Sa place" height="190px" pins={[{ id: e.id, name: name.trim() || 'Sans nom', at, look: 'known' }]} />
+				{:else}<p class="sub">Le lieu sera dans « Révélés », sans son emplacement.</p>{/if}
+				{#if moved}<p class="sub">Tu as déplacé ce lieu depuis : les joueurs voient encore l’ancienne place.</p>{/if}
+			{/if}
 			{#if leaks.length}<p role="alert">Ce texte nomme {leaks.join(', ')}, encore marqué « Inconnu des PJ ».</p>{/if}
 			<h3>Qui le voit</h3>
 			<label class="check"><input type="checkbox" bind:checked={everyone} />Tout le monde</label>

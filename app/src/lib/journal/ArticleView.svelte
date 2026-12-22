@@ -3,6 +3,7 @@
 	import { pinArticle, revealArticle, type Article } from '#lib/supabase/journal.ts';
 	import Picture from '#lib/ui/Picture.svelte';
 	import { say } from '#lib/ui/toasts.svelte.ts';
+	import ArticlePlaces from './ArticlePlaces.svelte';
 	import Comments from './Comments.svelte';
 	import Leaf from './Leaf.svelte';
 	import { EMOJIS, KINDS, longDate, moment, sessionDate } from './journal.ts';
@@ -13,10 +14,11 @@
 		a: Article;
 		codex: string;
 		sheetHref: (id: string) => string;
+		onplace: (id: string) => void;
 		onedit: () => void;
 		onremoved: () => void;
 	}
-	let { j, a, codex, sheetHref, onedit, onremoved }: Props = $props();
+	let { j, a, codex, sheetHref, onplace, onedit, onremoved }: Props = $props();
 	const mine = $derived(a.author_id === j.me);
 	const signer = $derived(j.signer(a));
 	const date = $derived(longDate(a.session_date ?? sessionDate(j.articles, a.session_number)));
@@ -51,6 +53,7 @@
 			</div>
 		{/snippet}
 	</Leaf>
+	{#key a.id}<ArticlePlaces {j} {a} {onplace} />{/key}
 	{#if mine || j.isMj}
 		<div class="row">
 			{#if mine && a.visibility === 'cache'}<button type="button" class="btn primary" onclick={() => act('Texte non révélé', async () => { await revealArticle(a.id); await j.reload(); say('Révélé à toute la table.'); })}>Révéler maintenant</button>{/if}

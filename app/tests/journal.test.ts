@@ -5,7 +5,8 @@ import { buildCodex } from '../src/lib/codex/catalog.ts';
 import type { ScionData } from '../src/lib/data/scion-data.ts';
 import { chapters, filterArticles, sessionDate, timeline } from '../src/lib/journal/journal.ts';
 import { bare, blocks, dropCap, linkMention, makeMentions } from '../src/lib/journal/text.ts';
-import type { Article } from '../src/lib/supabase/journal.ts';
+import { placeMentions } from '../src/lib/journal/places.ts';
+import type { Article, Reveal } from '../src/lib/supabase/journal.ts';
 
 let n = 0;
 const article = (v: Partial<Article>): Article =>
@@ -61,4 +62,16 @@ test('Codex : proposé une fois, jamais imposé', () => {
 	assert.deepEqual(find(linked, []), []);
 	assert.deepEqual(find(body, ['Baldr']), []);
 	assert.deepEqual(find('Baldrique', []), []);
+});
+
+test('lieux : nommés en entier ou par leur nom propre', () => {
+	const place = (id: string, title: string) => ({ id, title }) as Reveal;
+	const places = [place('a', 'Tour de la Babote'), place('b', 'Phare de Palavas'), place('c', 'Marché de Palavas'), place('d', 'Caverne')];
+	const found = (body: string, skip: string[] = []) => placeMentions(body, places, skip).map((m) => `${m.place.id}:${m.text}`);
+	assert.deepEqual(found('Rendez-vous à la Babote.'), ['a:Babote']);
+	assert.deepEqual(found('La Tour de la Babote brûle'), ['a:Tour de la Babote']);
+	assert.deepEqual(found('Vers Palavas'), [], 'deux lieux portent ce nom');
+	assert.deepEqual(found('le Phare de Palavas'), ['b:Phare de Palavas']);
+	assert.deepEqual(found('Babotement dans la caverne'), []);
+	assert.deepEqual(found('Babote', ['a']), []);
 });

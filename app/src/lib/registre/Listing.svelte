@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Picture from '#lib/ui/Picture.svelte';
 
 	/** Liste de gauche d'un onglet. */
@@ -24,8 +25,10 @@
 		empty: string;
 		/** Image de chaque élément, s'il en a une. */
 		picture?: (id: string) => string | undefined;
+		/** Avant la liste. */
+		first?: Snippet;
 	}
-	let { title, items, modes, selected, action, onaction, onopen, empty, picture }: Props = $props();
+	let { title, items, modes, selected, action, onaction, onopen, empty, picture, first }: Props = $props();
 	let mode = $state(0);
 	const groups = $derived.by(() => {
 		const { keep, group } = modes[mode];
@@ -40,6 +43,7 @@
 
 <nav class="card list" aria-label={title}>
 	<div class="head"><h2>{title}</h2><button type="button" class="btn primary" onclick={onaction}>{action}</button></div>
+	{@render first?.()}
 	<div class="row" role="group" aria-label="Ranger la liste">
 		{#each modes as m, i (m.label)}<button type="button" class={['btn', i === mode ? 'on' : 'quiet']} aria-pressed={i === mode} onclick={() => (mode = i)}>{m.label}</button>{/each}
 	</div>

@@ -8,7 +8,7 @@
 	import type { Journal } from './live.svelte.ts';
 
 	/** Ce que le MJ a révélé : seulement le texte choisi, jamais son registre. */
-	let { j }: { j: Journal } = $props();
+	let { j, onplace }: { j: Journal; onplace: (id: string) => void } = $props();
 	const GROUPS: [RevealKind, string][] = [['pnj', 'PNJ'], ['lieu', 'Lieux'], ['quete', 'Quêtes']];
 	let kind = $state<RevealKind | ''>('');
 	let text = $state('');
@@ -45,6 +45,7 @@
 						{#if r.body}<ArticleText text={r.body} />{/if}
 						<p class="sub">Révélé le {longDate(r.revealed_at)}{#if j.isMj && r.everyone}{' à toute la table'}{/if}</p>
 						{#if !r.everyone}<span class="chip">{only(r)}</span>{/if}
+						{#if r.lat !== null}<button type="button" class="btn quiet onmap" onclick={() => onplace(r.id)}>Voir sur la carte</button>{/if}
 						{#if j.isMj}<Remove label="Retirer du Journal" warn="Les joueurs ne le verront plus. Ton registre ne change pas." onremove={() => drop(r)} />{/if}
 					</article>
 				{/each}
@@ -85,6 +86,9 @@
 	.top h3 {
 		font: 400 22px/1.25 var(--disp);
 		color: var(--text);
+	}
+	.onmap {
+		align-self: flex-start;
 	}
 	.chip {
 		align-self: flex-start;

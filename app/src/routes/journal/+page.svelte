@@ -9,6 +9,7 @@
 	import Editor from '#lib/journal/Editor.svelte';
 	import Export from '#lib/journal/Export.svelte';
 	import { Journal } from '#lib/journal/live.svelte.ts';
+	import Places from '#lib/journal/Places.svelte';
 	import Preparation from '#lib/journal/Preparation.svelte';
 	import Reveals from '#lib/journal/Reveals.svelte';
 	import { Writing } from '#lib/journal/writing.svelte.ts';
@@ -22,6 +23,8 @@
 	const me = $derived(auth.user?.id ?? '');
 	const wanted = $derived(page.url.searchParams.get('vue') ?? '');
 	const asked = $derived(page.url.searchParams.get('article') ?? '');
+
+	const place = $derived(page.url.searchParams.get('lieu') ?? '');
 
 	let j = $state.raw<Journal | null>(null);
 	let status = $state<'loading' | 'ready' | 'missing' | 'refused' | 'script' | 'error'>('loading');
@@ -58,6 +61,7 @@
 			? [
 					{ id: 'articles', label: 'Articles' },
 					...(j.reveals.length ? [{ id: 'reveles', label: count('Révélés', j.reveals.length) }] : []),
+					...(j.placed.length ? [{ id: 'carte', label: count('Carte', j.placed.length) }] : []),
 					{ id: 'preparation', label: count(j.isMj ? 'En préparation' : 'Mes brouillons', toPrepare) }
 				]
 			: []
@@ -70,17 +74,22 @@
 
 	let body: HTMLElement | undefined = $state();
 	/** L'onglet et l'article sont dans l'adresse : « Précédent » y revient. */
-	function go(to: string, id = '') {
+	function go(to: string, id = '', lieu = '') {
 		const url = new URL(page.url.href);
 		if (to === 'articles') url.searchParams.delete('vue');
 		else url.searchParams.set('vue', to);
 		if (id) url.searchParams.set('article', id);
 		else url.searchParams.delete('article');
+		if (lieu) url.searchParams.set('lieu', lieu);
+		else url.searchParams.delete('lieu');
 		void goto(`${url.pathname}${url.search}`, { reset: false }).then(() => {
 			const top = body?.getBoundingClientRect().top ?? 0;
 			if (top < 0) body!.scrollIntoView();
 		});
 	}
+
+	/** Le lieu sur la carte ; dans « Révélés » si aucun lieu n'y a sa place. */
+	const goPlace = (id: string) => go(j?.placed.length ? 'carte' : 'reveles', '', id);
 
 	let writing = $state.raw<Writing | null>(null);
 	let exporting = $state(false);
@@ -148,11 +157,12 @@
 						<div class="right">
 							<button type="button" class="btn quiet return" onclick={() => go('articles')}>← Les articles</button>
 							{#if read}
-								{#key read.id}<div class="enter"><ArticleView {j} a={read} {codex} {sheetHref} onedit={() => write({ entry: read })} onremoved={() => go(read.visibility === 'cache' ? 'preparation' : 'articles')} /></div>{/key}
+								{#key read.id}<div class="enter"><ArticleView {j} a={read} {codex} {sheetHref} onplace={goPlace} onedit={() => write({ entry: read })} onremoved={() => go(read.visibility === 'cache' ? 'preparation' : 'articles')} /></div>{/key}
 							{:else if asked}<p class="info">Cet article n’existe plus, ou il ne t’est pas destiné.</p>{/if}
 						</div>
 					</div>
-				{:else if view === 'reveles'}<Reveals {j} />
+				{:else if view === 'reveles'}<Reveals {j} onplace={goPlace} />
+				{:else if view === 'carte'}<Places {j} asked={place} onplace={(id) => go('carte', '', id)} onarticle={(id) => go('articles', id)} onwrite={(r) => write({ places: [r.id] })} />
 				{:else}<Preparation {j} {codex} onopen={(id) => go('articles', id)} onedit={(entry) => write({ entry })} onresume={(draft) => write({ draft })} onprepare={() => write({ visibility: 'cache' })} />{/if}
 			</div>
 		{/if}

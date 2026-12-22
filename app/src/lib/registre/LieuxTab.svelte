@@ -8,28 +8,42 @@
 	import Remove from './Remove.svelte';
 	import RevealTo from './RevealTo.svelte';
 	import Rich from './Rich.svelte';
+	import SuggestedPlace from './SuggestedPlace.svelte';
 	import Split from './Split.svelte';
 	import Tags from './Tags.svelte';
 	import Txt from './Txt.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
+	import { moment } from '#lib/journal/journal.ts';
 	import { place, TYPES_LIEU } from './registre.ts';
 
 	let { c, id, editing, onedit }: { c: Campaign; id: string; editing: boolean; onedit: (on: boolean) => void } = $props();
 	const l = $derived(c.get('lieux', id));
 	const items = $derived(c.of('lieux').sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true })));
+	const suggestion = $derived(l ? undefined : c.suggested.find((s) => s.id === id));
 	const zones = $derived([...new Set(c.data.lieux.map((x) => x.zone).filter(Boolean))]);
 </script>
 
-<Split open={!!l} back="Les lieux" onback={() => c.go('lieux')}>
+{#snippet suggested()}
+	<h3>Suggérés par les joueurs · {c.suggested.length}</h3>
+	<ul>
+		{#each c.suggested as s (s.id)}
+			<li><button type="button" class={['suggestion', { on: s.id === id }]} aria-current={s.id === id || undefined} onclick={() => c.go('lieux', s.id)}><span>{s.name}</span><span class="sub">{c.nameOf(s.author_id)} · {moment(s.created_at)}</span></button></li>
+		{/each}
+	</ul>
+{/snippet}
+
+<Split open={!!l || !!suggestion} back="Les lieux" onback={() => c.go('lieux')}>
 	{#snippet list()}
 		<Listing
 			title="Lieux" {items} selected={id} action="Nouveau" empty="Aucun lieu. Crée le premier." onaction={() => c.add('lieux')} onopen={(x) => c.go('lieux', x)}
 			picture={(x) => c.portrait(x)}
+			first={c.suggested.length ? suggested : undefined}
 			modes={[{ label: 'Tous' }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }, { label: 'Zone', group: (i) => c.get('lieux', i.id)?.zone || 'Sans zone' }]}
 		/>
 	{/snippet}
 	{#snippet top()}
-		{#if tray.prefs.sansCarte}
+		{#if suggestion}<!-- La suggestion montre sa propre carte. -->
+		{:else if tray.prefs.sansCarte}
 			<button type="button" class="btn quiet" onclick={() => tray.setPref('sansCarte', false)}>Afficher la carte</button>
 		{:else}<PlacesMap {c} selected={id} onhide={() => tray.setPref('sansCarte', true)} />{/if}
 	{/snippet}
@@ -78,7 +92,44 @@
 				<div class="two"><Links {c} id={l.id} /><MjNotes {c} e={l} onwrite={(patch) => Object.assign(l, patch)} /></div>
 			{/if}
 		{/key}
+	{:else if suggestion}
+		{#key suggestion.id}<SuggestedPlace {c} s={suggestion} />{/key}
 	{:else}
 		<p class="info">Choisis un lieu dans la liste ou sur la carte.</p>
 	{/if}
 </Split>
+
+<style>
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0 0 8px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.suggestion {
+		width: 100%;
+		min-height: 44px;
+		padding: 10px 12px;
+		border: 1px solid var(--line2);
+		border-radius: 14px;
+		background: none;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		text-align: left;
+		cursor: pointer;
+		overflow-wrap: anywhere;
+	}
+	.suggestion:hover,
+	.suggestion.on {
+		background: var(--chip);
+	}
+	.suggestion.on {
+		border-color: var(--acc);
+	}
+	.suggestion .sub {
+		font-size: 13px;
+	}
+</style>
