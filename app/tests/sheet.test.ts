@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { applyChemins, competenceTaken, openTalentSlots, removeEchelle, setApproche, setRang } from '../src/lib/fiche/rules.ts';
+import { COMPETENCES, prepareSheet, readExport, sameContent } from '../src/lib/fiche/sheet.ts';
+
+test('ouvrir une fiche ne perd aucun champ, même inconnu ou pas encore repris', () => {
+	const raw = {
+		personnage: 'Brann', champInconnu: { a: [1] }, reliques: [{ nom: 'Mjöllnir', x: 1 }], notes: 'ancien format',
+		comp: { culture: { v: [1, 2, 0, 0, 0], check: true, spec: 'Runes', cheminLocked: [false, false, false, false, false], extra: 1 }, vieille: 3 },
+		vocations: [{ level: 2, name: 'Sage', talents: ['A', 'B', '', '', ''], extra: 'x' }],
+		conditions: [{ name: 'Blessé', effet: '', resolution: '', check: true, mj: true }]
+	};
+	const d = prepareSheet(raw) as Record<string, any>;
+	for (const k of ['champInconnu', 'reliques', 'notes', 'conditions'] as const) assert.deepEqual(d[k], raw[k]);
+	assert.deepEqual(d.comp.culture, raw.comp.culture);
+	assert.equal(d.comp.vieille, 3);
+	assert.deepEqual(d.vocations[0], raw.vocations[0]);
+	assert.equal(d.vocations.length, 3);
+	// Une fiche déjà préparée ne bouge plus : l'ouvrir n'est pas la modifier.
+	assert.deepEqual(prepareSheet(d as never), d);
+});
+
+test('fiche vide ou ancienne : nom repris, anciens niveaux chiffrés convertis', () => {
+	const d = prepareSheet({ attr: { force: 3 } } as never, 'Astrid');
+	assert.equal(d.personnage, 'Astrid');
+	assert.deepEqual(d.attr.force, [1, 1, 1, 0, 0]);
+	assert.deepEqual(d.attr.ruse, [0, 0, 0, 0, 0]);
+	assert.equal(prepareSheet(null, '(Sans nom)').personnage, '');
+	assert.equal(Object.keys(d.comp).length, COMPETENCES.length);
+});
+
+test('Chemins : points verrouillés, meilleure priorité, points du joueur décalés', () => {
+	const d = prepareSheet(null);
+	d.comp.culture.v = [1, 2, 3, 0, 0];
+	d.chemins.origine = { ...d.chemins.origine, priorite: '3', comp1: 'Culture' };
+	d.chemins.role = { ...d.chemins.role, priorite: '1', comp1: 'Culture' };
+	applyChemins(d);
+	assert.deepEqual(d.comp.culture.cheminLocked, [true, true, true, false, false]);
+	assert.deepEqual(d.comp.culture.v, [0, 0, 0, 1, 2]);
+	assert.equal(d.comp.culture.check, true);
+	assert.ok(competenceTaken(d, 'pantheon', 'comp1', 'Culture'));
+	assert.ok(competenceTaken(d, 'role', 'comp2', 'Culture'));
+	assert.ok(!competenceTaken(d, 'role', 'comp1', 'Culture'));
+	d.chemins.role.comp1 = '';
+	applyChemins(d);
+	assert.deepEqual(d.comp.culture.v, [0, 1, 2, 0, 0]);
+});
+
+test('Approche, Rang et Talents Immortels', () => {
+	const d = prepareSheet(null);
+	setApproche(d, 'finesse');
+	setApproche(d, 'puissance');
+	assert.deepEqual([d.attr.ruse[1], d.attr.force[1], d.approche], [0, 1, 'puissance']);
+	setApproche(d, 'puissance');
+	assert.deepEqual([d.attr.force[0], d.approche], [0, '']);
+	Object.assign(d, { legendTotal: 9, legendSpent: 6 });
+	setRang(d, 'heros');
+	assert.deepEqual([d.legendTotal, d.legendSpent], [4, 4]);
+	const immortal = (n: string) => n === 'I';
+	const v = (level: number, ...talents: string[]) => ({ level, name: 'Sage', talents });
+	assert.deepEqual(openTalentSlots(v(3, 'a', 'b', 'c'), immortal), [0, 1, 2]);
+	assert.deepEqual(openTalentSlots(v(3, 'I', 'b', 'c'), immortal), [0, 1]);
+	assert.deepEqual(openTalentSlots(v(4, 'a', '', 'I', ''), immortal), [0, 1, 2]);
+});
+
+test('supprimer une Échelle défait son lien avec un Royaume', () => {
+	const d = prepareSheet({ echelles: [{ id: 'e1', type: 'Taille', niveau: 2 }], royaumes: [{ nom: 'R', echelleId: 'e1' }] });
+	removeEchelle(d, 'e1');
+	assert.deepEqual([d.echelles, d.royaumes], [[], [{ nom: 'R', echelleId: null }]]);
+});
+
+test('comparaison sans tenir compte de l’ordre, et lecture d’un export', () => {
+	assert.ok(sameContent({ a: 1, b: [{ c: 2, d: 3 }] }, { b: [{ d: 3, c: 2 }], a: 1 }));
+	assert.ok(!sameContent({ a: 1 }, { a: 1, b: 0 }));
+	assert.equal(readExport('{"personnage":"Brann"}').personnage, 'Brann');
+	for (const bad of ['zut', '[]', '{"x":1}']) assert.throws(() => readExport(bad), /pas une fiche/);
+});

@@ -1,0 +1,88 @@
+import type { RangTier } from './sections.ts';
+import { APPROCHES, CHEMINS, COMPETENCES, type Dot, type Sheet, type Vocation } from './sheet.ts';
+
+/** Règles de calcul de fiche.html : elles modifient la fiche reçue, et rien d'autre. */
+
+/** Points de Légende accessibles selon le Rang. */
+export const LEGEND_MAX: Record<RangTier, number> = { '': 0, mortel: 0, heros: 4, 'demi-dieu': 8, dieu: 12, alliance: 12, sorcier: 12 };
+
+export const nextDot = (v: Dot): Dot => ((v + 1) % 4) as Dot;
+
+/** Cliquer sur le dernier point rempli le retire ; sinon on remplit jusqu'au point cliqué. */
+export const levelAfterClick = (current: number, pos: number) => (pos === current ? pos - 1 : pos);
+
+/** Un Rang plus bas ramène la Légende à son plafond ; les Titres écrits restent dans la fiche. */
+export function setRang(d: Sheet, rang: RangTier) {
+	d.rangTier = rang;
+	d.legendTotal = Math.min(d.legendTotal, LEGEND_MAX[rang] ?? 0);
+	d.legendSpent = Math.min(d.legendSpent, d.legendTotal);
+}
+
+/** Une seule Approche à la fois : deux points or dans chaque Attribut de sa ligne, repris si on en change. */
+export function setApproche(d: Sheet, key: string) {
+	const fill = (approche: string, value: Dot) => {
+		for (const a of APPROCHES.find((x) => x.key === approche)?.attrs ?? []) d.attr[a].splice(0, 2, value, value);
+	};
+	fill(d.approche, 0);
+	d.approche = d.approche === key ? '' : key;
+	fill(d.approche, 1);
+}
+
+const COMP_FIELDS = ['comp1', 'comp2', 'comp3'] as const;
+export type CompField = (typeof COMP_FIELDS)[number];
+const PRIORITY_POINTS: Record<string, number> = { '1': 3, '2': 2, '3': 1 };
+
+/**
+ * Compétences choisies dans les Chemins : case cochée et 3, 2 ou 1 points verrouillés selon la priorité
+ * (la meilleure l'emporte). Les points du joueur se décalent juste après ; au-delà du cinquième, ils sortent.
+ */
+export function applyChemins(d: Sheet) {
+	const points = new Map<string, number>();
+	for (const { key } of CHEMINS)
+		for (const f of COMP_FIELDS) {
+			const name = d.chemins[key][f];
+			if (name) points.set(name, Math.max(points.get(name) ?? 0, PRIORITY_POINTS[String(d.chemins[key].priorite)] ?? 0));
+		}
+	for (const [key, name] of COMPETENCES) {
+		const c = d.comp[key];
+		const before = c.cheminLocked.filter(Boolean).length;
+		const now = points.get(name) ?? 0;
+		if (now !== before) {
+			const own = c.v.slice(before).filter((v) => v > 0);
+			c.v = Array.from({ length: 5 }, (_, i) => own[i - now] ?? 0);
+		}
+		c.check = points.has(name);
+		c.cheminLocked = Array.from({ length: 5 }, (_, i) => i < now);
+	}
+}
+
+/** Une Compétence ne se prend pas deux fois sur un même Chemin, ni sur plus de deux Chemins. */
+export function competenceTaken(d: Sheet, chemin: string, field: CompField, name: string): boolean {
+	const own = d.chemins[chemin];
+	if (COMP_FIELDS.some((f) => f !== field && own[f] === name)) return true;
+	const users = CHEMINS.filter(({ key }) => COMP_FIELDS.some((f) => d.chemins[key][f] === name));
+	return users.length >= 2 && !users.some((c) => c.key === chemin);
+}
+
+/**
+ * Emplacements de Talents ouverts : un par niveau de Vocation, un de moins par Talent Immortel (il en coûte deux).
+ * Un emplacement fermé garde son Talent dans la fiche : il revient si le niveau remonte.
+ */
+export function openTalentSlots(v: Vocation, isImmortal: (name: string) => boolean): number[] {
+	const slots = Array.from({ length: Math.min(v.level || 0, 5) }, (_, i) => i);
+	const immortal = slots.filter((i) => isImmortal(v.talents[i]));
+	const count = Math.max(0, slots.length - immortal.length);
+	const open = new Set(immortal);
+	for (const i of slots) if (open.size < count) open.add(i);
+	return [...open].sort((a, b) => a - b);
+}
+
+/** L'Apothéose se joue entre 4 et 9 de Légende. */
+export const apotheoseOpen = (d: Sheet) => d.legendTotal >= 4 && d.legendTotal <= 9;
+export const divineDiceOpen = (d: Sheet) => ['demi-dieu', 'dieu', 'alliance', 'sorcier'].includes(d.rangTier);
+
+/** Une Échelle peut venir d'un Royaume : on défait le lien avec elle. */
+export function removeEchelle(d: Sheet, id: string) {
+	d.echelles = d.echelles.filter((e) => e.id !== id);
+	for (const r of (Array.isArray(d.royaumes) ? d.royaumes : []) as { echelleId?: string | null }[]) if (r?.echelleId === id) r.echelleId = null;
+}

@@ -1,0 +1,110 @@
+/* Éléments partagés par les sections de la fiche. */
+.sheet {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+.sheet .card {
+	background: color-mix(in srgb, var(--panel) 85%, transparent);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: clamp(18px, 3vw, 28px);
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+.sheet .card > h2,
+.sheet .head h2 {
+	font-size: 26px;
+	color: var(--acc2);
+}
+.sheet .head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 20px;
+}
+.sheet .hint {
+	margin: 0;
+	max-width: 75ch;
+	font-size: 14px;
+	line-height: 1.5;
+	color: var(--sub);
+}
+.sheet .grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+	gap: 16px;
+}
+.sheet .plain {
+	width: 100%;
+	min-width: 0;
+	min-height: 44px;
+	padding: 0 14px;
+	border-radius: 12px;
+	border: 1px solid var(--line);
+	background: var(--bg);
+	color: var(--text);
+	font: inherit;
+	font-size: 16px;
+	transition: border-color 0.2s;
+}
+.sheet textarea {
+	padding-block: 10px;
+	line-height: 1.45;
+	resize: vertical;
+	field-sizing: content;
+	min-height: 68px;
+}
+.sheet :is(.plain, .field input, .field textarea):focus {
+	border-color: var(--acc);
+	outline: none;
+}
+/* En lecture seule, les champs restent aussi lisibles que les autres. */
+.sheet:disabled :is(input, textarea, select) {
+	opacity: 1;
+	color: var(--text2);
+	-webkit-text-fill-color: currentColor;
+	border-color: transparent;
+}
+.sheet:disabled .edit-only {
+	display: none;
+}
+/* Case à cocher : une seule forme partout. */
+.sheet .tick {
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+}
+.sheet .tick::before {
+	content: '';
+	width: 24px;
+	height: 24px;
+	border-radius: 7px;
+	border: 1.5px solid var(--line2);
+	transition:
+		background-color 0.25s,
+		transform 0.35s var(--ease-spring);
+}
+.sheet .tick:active::before {
+	transform: scale(1.2);
+}
+.sheet .tick.on::before {
+	background: var(--c, var(--acc));
+	border-color: var(--c, var(--acc));
+}
+.sheet .tick:disabled {
+	cursor: default;
+}

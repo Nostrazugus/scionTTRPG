@@ -29,9 +29,10 @@ export function ownedEntries(codex: Codex, d: FicheData): Set<string> {
 			for (const l of e.sections.find((s) => s.label === label)?.links ?? []) if (l.to) out.add(l.to);
 	};
 
-	for (const v of rows<{ name?: string; talents?: Named[] }>(d.vocations)) {
+	for (const v of rows<{ name?: string; level?: number; talents?: Named[] }>(d.vocations)) {
 		add('vocations', v.name);
-		for (const t of rows<Named>(v.talents)) add('talents', t, v.name);
+		// Un Talent au-delà du niveau reste écrit dans la fiche, mais n'est plus acquis.
+		for (const t of rows<Named>(v.talents?.slice(0, v.level))) add('talents', t, v.name);
 	}
 	for (const t of rows<Named>(d.talentsEchelle)) add('talents', t);
 	for (const t of rows<{ voie?: string; nom?: string }>(d.talentsSurnatAjoutes)) add('surnat', t, t.voie);
