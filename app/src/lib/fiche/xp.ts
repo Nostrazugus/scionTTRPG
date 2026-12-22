@@ -1,6 +1,6 @@
 import type { ScionData } from '#lib/data/scion-data.ts';
 import { setApproche } from './rules.ts';
-import { APPROCHES, ATTR_NAMES, COMPETENCES, newId, type Dot, type Sheet, type XpExpense } from './sheet.ts';
+import { APPROCHES, ATTR_NAMES, COMPETENCES, newId, type Dot, type Sheet, type XpExpense, type XpGain } from './sheet.ts';
 
 /** Dépenses d'XP : ce que coûte chaque amélioration, l'achat et son remboursement. */
 
@@ -19,6 +19,8 @@ export const costOf = (lists: ScionData['lists'], nature: string) => prices(list
 export const xpLeft = (d: Sheet) => d.xpTotale - d.xpDepensee;
 /** XP dépensée sans ligne dans le tableau : saisie à la main, ou venue de l'ancienne fiche. */
 export const undetailed = (d: Sheet) => Math.max(0, d.xpDepensee - d.xpDepenses.reduce((n, x) => n + x.cout, 0));
+/** XP gagnée sans ligne au tableau, de la même façon. */
+export const undetailedGains = (d: Sheet) => Math.max(0, d.xpTotale - d.xpGains.reduce((n, x) => n + x.montant, 0));
 
 /** Un Attribut ou une Compétence, dont chaque achat pose un point « XP ». */
 export type Raised = NonNullable<XpExpense['trait']>;
@@ -37,8 +39,19 @@ export const traitLevel = (d: Sheet, t: Raised) => {
 	return dots.filter((v, i) => v || locked[i]).length;
 };
 
+const day = (date: Date) => date.toISOString().slice(0, 10);
+/** `counted` : le joueur l'avait déjà mise dans son total, seule la ligne manque. */
+export function gain(d: Sheet, label: string, montant: number, counted = false, date = new Date(), id = newId('xp')) {
+	d.xpGains.push({ id, date: day(date), label, montant });
+	if (!counted) d.xpTotale += montant;
+}
+export function removeGain(d: Sheet, line: XpGain) {
+	d.xpGains = d.xpGains.filter((x) => x.id !== line.id);
+	d.xpTotale = Math.max(0, d.xpTotale - line.montant);
+}
+
 export function spend(d: Sheet, line: Omit<XpExpense, 'id' | 'date'>, date = new Date()) {
-	d.xpDepenses.push({ id: newId('xp'), date: date.toISOString().slice(0, 10), ...line });
+	d.xpDepenses.push({ id: newId('xp'), date: day(date), ...line });
 	d.xpDepensee += line.cout;
 }
 /** Achète un point ; rend le message à montrer, ou rien si le trait est déjà au maximum. */

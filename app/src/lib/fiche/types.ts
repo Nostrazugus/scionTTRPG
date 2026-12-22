@@ -80,5 +80,12 @@ export function parentage(d: FicheData): string {
 	if (d.ichorDivin && d.diviniteNom) return `Enfant de ${d.diviniteNom}`;
 	if (d.titanide && d.titanNom) return `Enfant de ${d.titanNom}`;
 	if (d.conscienceMythos && d.seigneurMythos) return `Éveillé par ${d.seigneurMythos}`;
+	if (d.heritierDraconique && d.ancetreDraconique) return `Héritier de ${d.ancetreDraconique}`;
 	return '';
+}
+
+/** Vocations remplies, avec leur niveau : « Guerrier 3 · Gardien 2 ». */
+export function vocationLine(d: FicheData): string {
+	const all = Array.isArray(d.vocations) ? (d.vocations as ({ name?: string; level?: number } | null)[]) : [];
+	return all.filter((v) => v?.name).map((v) => [v!.name, v!.level || ''].filter(Boolean).join(' ')).join(' · ');
 }

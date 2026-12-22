@@ -34,6 +34,8 @@
 	import SessionView from '#lib/fiche/SessionView.svelte';
 	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import { SheetEditor } from '#lib/fiche/editor.svelte.ts';
+	import { Inbox } from '#lib/fiche/inbox.svelte.ts';
+	import InboxAlerts from '#lib/fiche/InboxAlerts.svelte';
 	import { blocs, folds } from '#lib/fiche/folds.svelte.ts';
 	import { visibleFamilies } from '#lib/fiche/sections.ts';
 	import { levels, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
@@ -84,6 +86,10 @@
 		};
 	});
 	$effect(() => editor?.watch());
+
+	/* Conditions et XP envoyées par le MJ. */
+	const inbox = $derived(editor?.editable ? new Inbox(editor) : null);
+	$effect(() => inbox?.start());
 
 	// Listes du Codex (Panthéons, Talents, rappels de règles). Sans elles, la fiche reste lisible et modifiable.
 	let lists = $state.raw<ScionData['lists']>({});
@@ -153,9 +159,14 @@
 		sectionId = families.find((f) => f.id === id)!.sections[0].id;
 	}
 	function goto(id: string) {
+		// Les onglets n'existent pas en Mode séance.
+		if (tray.prefs.session) tray.setPref('session', false);
 		familyId = families.find((f) => f.sections.some((s) => s.id === id))?.id ?? familyId;
 		sectionId = id;
 	}
+
+	/** Pastille sur l'onglet Conditions, et sur sa famille. */
+	const withBadge = <T extends { id: string }>(items: T[], id: string) => items.map((i) => (i.id === id ? { ...i, badge: inbox?.fresh.length } : i));
 
 	/** Onglets dont les lignes se déplient. */
 	const FOLDABLE = new Set(['talents', 'cascades', 'sphere-dons', 'dominion', 'miracles', 'magie-draconique', 'transformations-draconiques', 'domaines', 'techniques', 'royaumes', 'combat']);
@@ -189,6 +200,7 @@
 				<h1>{data.personnage || 'Sans nom'}</h1>
 				<p class="sub">{subtitle}</p>
 			</div>
+			{#if inbox}<InboxAlerts {inbox} ongoto={goto} />{/if}
 			<fieldset class="sheet" disabled={locked}><SessionView {editor} {table} /></fieldset>
 		{:else}
 		<div class="top">
@@ -218,13 +230,15 @@
 			<p class="info" role="alert">Les listes du Codex n’ont pas pu être chargées : les menus (Panthéons, Talents…) sont vides, mais tes choix sont conservés. Recharge la page pour réessayer.</p>
 		{/if}
 
+		{#if inbox}<InboxAlerts {inbox} ongoto={goto} />{/if}
+
 		<fieldset class="sheet identity" disabled={locked}>
 			{#key editor}<IdentitySection {editor} {lists} />{/key}
 		</fieldset>
 
 		<nav class="nav" aria-label="Sections de la fiche">
-			<AnimatedTabs items={families} value={family.id} label="Familles de sections" idPrefix="famille" onchange={onFamily} />
-			<AnimatedTabs items={family.sections} bind:value={sectionId} label="Sections de {family.label}" variant="underline" idPrefix="section" />
+			<AnimatedTabs items={withBadge(families, 'personnage')} value={family.id} label="Familles de sections" idPrefix="famille" onchange={onFamily} />
+			<AnimatedTabs items={withBadge(family.sections, 'conditions')} bind:value={sectionId} label="Sections de {family.label}" variant="underline" idPrefix="section" />
 		</nav>
 
 		<Checks charId={editor.id} checks={checks(data, lists)} ongoto={goto} />
@@ -246,7 +260,7 @@
 					{:else if section.id === 'attributs-competences'}
 						<AttributsSection {editor} {lists} />
 					{:else if section.id === 'conditions'}
-						<ConditionsSection {editor} ongoto={goto} />
+						<ConditionsSection {editor} {inbox} ongoto={goto} />
 					{:else if section.id === 'cascades'}
 						<CascadesSection {editor} {lists} ongoto={goto} />
 					{:else if section.id === 'domaines'}

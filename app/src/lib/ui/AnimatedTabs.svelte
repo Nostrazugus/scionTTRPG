@@ -6,6 +6,8 @@
 	interface Item {
 		id: string;
 		label: string;
+		/** Nouveautés à lire dans cet onglet. */
+		badge?: number;
 	}
 	interface Props {
 		items: Item[];
@@ -80,7 +82,7 @@
 			bind:this={buttons[i]}
 			onclick={() => select(item.id)}
 		>
-			{item.label}
+			{item.label}{#if item.badge}<span class="badge" role="img" aria-label="{item.badge} à lire">{item.badge}</span>{/if}
 		</button>
 	{/each}
 </div>
@@ -126,6 +128,21 @@
 	}
 	button:hover {
 		color: var(--text);
+	}
+
+	.badge {
+		display: inline-grid;
+		place-items: center;
+		min-width: 20px;
+		height: 20px;
+		margin-left: 8px;
+		padding: 0 5px;
+		box-sizing: border-box;
+		border-radius: 10px;
+		background: #cf5b58;
+		font-size: 12px;
+		font-weight: 600;
+		color: #fff;
 	}
 
 	/* Pastille lumineuse (rangée principale) */

@@ -1,15 +1,18 @@
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
+	import type { Inbox } from './inbox.svelte.ts';
 	import Go from './Go.svelte';
 	import RemoveButton from './RemoveButton.svelte';
 	import { CHEMINS, newId, type Condition, type Secte } from './sheet.ts';
 
 	interface Props {
 		editor: SheetEditor;
+		inbox: Inbox | null;
 		ongoto: (section: string) => void;
 	}
-	let { editor, ongoto }: Props = $props();
+	let { editor, inbox, ongoto }: Props = $props();
 	const d = $derived(editor.data);
 	const sectes = $derived((Array.isArray(d.sectes) ? d.sectes : []) as Secte[]);
 
@@ -17,7 +20,16 @@
 	const fromChemins = $derived([...CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]).map((c) => d.chemins[c.key]), ...sectes]);
 	const undefinedCount = $derived(fromChemins.filter((c) => !c.condNom).length);
 	const wounds = $derived(d.conditions.filter((c) => c.blessure));
-	const others = $derived(d.conditions.filter((c) => !c.blessure));
+	const others = $derived(d.conditions.filter((c) => !c.blessure && !c.mj));
+	const received = $derived(d.conditions.filter((c) => c.mj));
+
+	/* Ouvrir l'onglet éteint la notification ; « Nouvelle » reste écrit jusqu'à ce qu'on le quitte. */
+	const fresh = new SvelteSet<string>();
+	$effect(() => {
+		for (const c of inbox?.fresh ?? []) fresh.add(c.mj!.id);
+		inbox?.seen();
+	});
+	let resolving = $state('');
 	const resume = (list: Condition[], color: string): Fact[][] => [list.map((c) => ({ value: c.name || 'Sans nom', box: c.check ? color : '' }))];
 </script>
 
@@ -49,6 +61,31 @@
 		</div>
 	</div>
 {/snippet}
+
+{#if received.length}
+	<Bloc id="conditions-mj" title="Envoyées par le MJ" help="Le MJ a écrit ces Conditions : tu ne peux pas les modifier. Toi seul peux les retirer, une fois résolues." resume={resume(received, 'var(--acc)')}>
+		{#each received as c (c.mj!.id)}
+			{const id = $derived(c.mj!.id)}
+			<div class="line">
+				<div class="body">
+					<p class="title">{c.name}{#if fresh.has(id)} <span class="new">Nouvelle</span>{/if}</p>
+					{#if c.effet}<p>{c.effet}</p>{/if}
+					{#if c.resolution}<p><b>Résolution :</b> {c.resolution}</p>{/if}
+					{#if inbox}
+						<div class="top edit-only">
+							{#if resolving === id}
+								<button type="button" class="btn primary" onclick={() => inbox.resolve(id)}>Confirmer, elle est résolue</button>
+								<button type="button" class="btn" onclick={() => (resolving = '')}>Annuler</button>
+							{:else}
+								<button type="button" class="btn" onclick={() => (resolving = id)}>C’est résolu</button>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			</div>
+		{/each}
+	</Bloc>
+{/if}
 
 <Bloc
 	id="conditions-chemins" title="Conditions des Chemins" help="Coche une Condition quand elle est active."
@@ -113,6 +150,13 @@
 	.title span {
 		font: 400 14px var(--body);
 		color: var(--muted);
+	}
+	.title .new {
+		margin-left: 8px;
+		padding: 3px 10px;
+		border-radius: 999px;
+		background: #cf5b58;
+		color: #fff;
 	}
 	b {
 		font-weight: 500;

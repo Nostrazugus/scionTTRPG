@@ -31,6 +31,8 @@
 	import { rollFeed } from '#lib/fiche/rolls.svelte.ts';
 	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
 	import Counters from '#lib/table/Counters.svelte';
+	import MjSends from '#lib/table/MjSends.svelte';
+	import { characterName } from '#lib/fiche/types.ts';
 	import QuestBlock from '#lib/table/QuestBlock.svelte';
 	import LinksBlock from '#lib/table/LinksBlock.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
@@ -464,6 +466,10 @@
 				{/if}
 			{/if}
 		</section>
+
+		{#if isMj && !archived}
+			<MjSends tableId={table.id} characters={others.active.map((c) => ({ id: c.id, name: characterName(c), player: nameOf(c.owner_id) }))} />
+		{/if}
 
 		<Counters {table} editable={isMj && !archived} onsaved={(key, value) => (table = { ...table!, [key]: value })} />
 
