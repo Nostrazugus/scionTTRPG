@@ -10,9 +10,9 @@
 		await navigator.clipboard.writeText(combatText(p)).then(() => (copied = true), () => {});
 		setTimeout(() => (copied = false), 2000);
 	}
-	/** « Régénération (feu) » se lit sous « Régénération ». */
+	/** « Régénération (feu) » se lit sous « Régénération » ; un Talent de Titan sert parfois de Qualité. */
 	const find = (list: 'qualites' | 'eclats', name: string) => {
-		const at = (n: string) => c.lists[list]?.find((r) => plain(r.nom) === plain(n));
+		const at = (n: string) => [c.lists[list], c.lists.talents].flatMap((l) => l ?? []).find((r) => plain(r.nom) === plain(n));
 		return at(name) ?? at(name.replace(/\s*\([^)]*\)\s*$/, ''));
 	};
 	const FIGURES = [['antPrim', 'Primaire'], ['antSec', 'Secondaire'], ['antDes', 'Désespoir'], ['antDef', 'Défense'], ['antInit', 'Initiative']] as const;

@@ -131,6 +131,12 @@ export interface NoteRapide {
 	texte: string;
 	seance: string;
 }
+/** Table aléatoire : une entrée par ligne. */
+export interface Tirage {
+	id: string;
+	nom: string;
+	entrees: string;
+}
 export type PjNote = Pick<Base, 'tags' | 'liens' | 'notes' | 'secrets' | 'pistes'>;
 
 export interface Registre {
@@ -147,6 +153,11 @@ export interface Registre {
 			scene: string;
 			/** Tension dépensée dans le combat en cours. */
 			depensee: number;
+			tables: Tirage[];
+			/** Places choisies sur la Toile. */
+			toile: Record<string, { x: number; y: number }>;
+			/** Vue de départ de la carte des lieux. */
+			carte: { lat: number; lng: number; zoom: number } | null;
 		};
 		[key: string]: unknown;
 	};
@@ -191,6 +202,11 @@ export const num = (v: unknown) => {
 /** Sans accents ni majuscules, pour comparer et chercher. */
 export const plain = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’`]/g, "'").trim();
 export const newId = (kind: string) => `${kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+/** Coordonnées sur la carte, ou rien si elles manquent ou n'ont pas de sens. */
+export function place(l: { lat?: unknown; lng?: unknown }): { lat: number; lng: number } | null {
+	const [lat, lng] = [l.lat, l.lng].map((v) => parseFloat(String(v ?? '').replace(',', '.')));
+	return Math.abs(lat) <= 90 && Math.abs(lng) <= 360 ? { lat, lng } : null;
+}
 export const splitTags = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v.map(String) : String(v ?? '').split(',')).map((s) => s.trim()).filter(Boolean))];
 
 const base = (kind: EntityKind): Base => ({ id: newId(kind), tags: [], cache: false, liens: [], notes: '', secrets: '', pistes: '' });
@@ -261,7 +277,10 @@ export function prepareRegistre(source: RawRegistre | Registre | null): Registre
 			v2: {
 				...fill({ seance: '', scene: '', depensee: 0 }, v2),
 				scenes: all('scenes', v2.scenes),
-				rapides: objects(v2.rapides).map((n) => fill({ id: '', at: '', texte: '', seance: '' }, n))
+				rapides: objects(v2.rapides).map((n) => fill({ id: '', at: '', texte: '', seance: '' }, n)),
+				tables: objects(v2.tables).map((t) => fill({ id: '', nom: '', entrees: '' }, t)),
+				toile: Object.fromEntries(Object.entries(isObject(v2.toile) ? v2.toile : {}).filter(([, p]) => isObject(p) && Number.isFinite(p.x) && Number.isFinite(p.y))) as Registre['meta']['v2']['toile'],
+				carte: isObject(v2.carte) && place(v2.carte) ? { ...place(v2.carte)!, zoom: num(v2.carte.zoom) || 11 } : null
 			}
 		},
 		pools: { ...pools, tension: Math.max(0, num(pools.tension)) },
@@ -280,6 +299,7 @@ export const listOf = <K extends EntityKind>(r: Registre, kind: K) => (kind === 
 export function removeEntity(r: Registre, kind: EntityKind, id: string) {
 	const list = listOf(r, kind);
 	list.splice(list.findIndex((e) => e.id === id), 1);
+	delete r.meta.v2.toile[id];
 	const without = (ids: string[]) => ids.filter((x) => x !== id);
 	for (const e of [...r.pnj, ...r.lieux, ...r.quetes, ...r.seances, ...r.meta.v2.scenes, ...Object.values(r.pjNotes)]) if (e.liens.some((l) => l.id === id)) e.liens = e.liens.filter((l) => l.id !== id);
 	for (const s of r.seances) {
@@ -415,3 +435,56 @@ export function search<T extends { title: string; text: string }>(items: T[], qu
 /** Coupe un texte autour des [[Noms]] qu'il cite. */
 export const citations = (text: string): { text: string; cited: boolean }[] =>
 	text.split(/\[\[([^\]]+)\]\]/).map((t, i) => ({ text: t, cited: i % 2 === 1 })).filter((p) => p.text);
+
+/* ---------- Tables aléatoires ---------- */
+export const entries = (t: Tirage) => t.entrees.split('\n').map((l) => l.trim()).filter(Boolean);
+/** Une entrée au hasard, différente de la précédente quand c'est possible. */
+export function draw(t: Tirage, last = '', random = Math.random): string {
+	const all = entries(t);
+	const others = all.filter((e) => e !== last);
+	const pool = others.length ? others : all;
+	return pool[Math.floor(random() * pool.length)] ?? '';
+}
+
+/* ---------- Fichier de sauvegarde ---------- */
+/** Contenu d'un fichier : le registre et ce qu'il faut dire avant de remplacer quoi que ce soit. */
+export interface Imported {
+	data: Registre;
+	/** Table d'où vient le fichier. */
+	from: string;
+	/** PJ d'un très ancien registre, sans fiche à leur nom : leurs notes ne sont pas reprises. */
+	lost: string[];
+}
+/** Lit un fichier de sauvegarde, de ce site ou de l'ancien. Lève une erreur lisible s'il ne convient pas. */
+export function readBackup(text: string, sheets: { id: string; name: string; player: string }[]): Imported {
+	let raw: unknown;
+	try {
+		raw = JSON.parse(text);
+	} catch {
+		throw new Error('Ce fichier est abîmé, ou n’est pas une sauvegarde.');
+	}
+	if (!isObject(raw) || !['pnj', 'lieux', 'quetes', 'seances'].some((k) => Array.isArray(raw[k]))) throw new Error('Ce fichier n’est pas une sauvegarde de registre.');
+	const { table, pj, ...rest } = raw;
+	const data = prepareRegistre(rest);
+	const lost: string[] = [];
+	// Très anciens registres : les PJ y étaient tenus à la main. On les rattache aux fiches par leur nom ou celui du joueur.
+	const now = new Map<string, string>();
+	for (const old of objects(pj)) {
+		const keys = [plain(old.nom), plain(old.joueur)].filter(Boolean);
+		const sheet = sheets.find((s) => keys.includes(plain(s.name)) || keys.includes(plain(s.player)));
+		if (!sheet) {
+			lost.push(String(old.nom || old.joueur || 'Sans nom'));
+			continue;
+		}
+		now.set(String(old.id), sheet.id);
+		const notes = [old.notes, old.motivations && `Motivations : ${old.motivations}`].filter(Boolean).join('\n\n');
+		data.pjNotes[sheet.id] = { ...fill({ notes: '', secrets: '', pistes: '' }, { secrets: old.secrets, pistes: old.pistes, notes }), tags: splitTags(old.tags), liens: liens(old.liens) };
+	}
+	if (now.size) {
+		for (const e of [...data.pnj, ...data.lieux, ...data.quetes, ...data.seances, ...Object.values(data.pjNotes)]) for (const l of e.liens) l.id = now.get(l.id) ?? l.id;
+		for (const s of data.seances) s.xp.solo = Object.fromEntries(Object.entries(s.xp.solo).map(([id, x]) => [now.get(id) ?? id, x]));
+	}
+	return { data, from: isObject(table) ? String(table.name ?? '') : '', lost };
+}
+/** Fichier de sauvegarde, lisible aussi par l'ancien site. */
+export const backup = (r: Registre, table: { code: string; name: string }) => JSON.stringify({ table: { code: table.code, name: table.name }, ...r }, null, 2);
