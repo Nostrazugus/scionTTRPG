@@ -228,25 +228,6 @@
 	.head:has(+ :global(.track)) {
 		margin-bottom: 16px;
 	}
-	.won {
-		--c: #55ad74;
-	}
-	.lost {
-		--c: #cf5b58;
-	}
-	.won::before,
-	.lost::before {
-		font: 700 14px/1 var(--body);
-		display: grid;
-		place-items: center;
-		color: #0f0e14;
-	}
-	.won::before {
-		content: '✓' !important;
-	}
-	.lost::before {
-		content: '✕' !important;
-	}
 	.struck {
 		text-decoration: line-through;
 		color: var(--muted) !important;
