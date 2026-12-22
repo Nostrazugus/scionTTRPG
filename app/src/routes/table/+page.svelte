@@ -288,7 +288,7 @@
 		<nav class="links" aria-label="Pages et actions de la table">
 			<a class="btn" href={journalHref}>Journal</a>
 			{#if isMj}<a class="btn" href="{oldSite}mj.html?table={encodeURIComponent(table.code)}">Registre du MJ</a>{/if}
-			<a class="btn" href="{oldSite}codex.html" target="_blank" rel="noopener">Codex</a>
+			<a class="btn" href={resolve('/codex')} target="_blank" rel="noopener">Codex</a>
 			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
 			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
 			{#if !isMj}

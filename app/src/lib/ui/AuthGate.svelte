@@ -2,7 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 
-	let { children }: { children: Snippet } = $props();
+	/** open : page lisible sans être connecté. */
+	let { children, open = false }: { children: Snippet; open?: boolean } = $props();
 
 	let mode = $state<'signin' | 'signup'>('signin');
 	let email = $state('');
@@ -34,7 +35,9 @@
 	}
 </script>
 
-{#if !auth.ready}
+{#if open}
+	{@render children()}
+{:else if !auth.ready}
 	<div class="wait" aria-busy="true" aria-label="Chargement"></div>
 {:else if auth.user}
 	{@render children()}
