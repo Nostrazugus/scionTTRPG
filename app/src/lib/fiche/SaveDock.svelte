@@ -50,7 +50,7 @@
 	.dock {
 		position: fixed;
 		right: max(16px, env(safe-area-inset-right));
-		bottom: max(16px, env(safe-area-inset-bottom));
+		bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--nav-h));
 		left: 16px;
 		z-index: 20;
 		display: flex;
@@ -90,7 +90,7 @@
 	/* Au-dessus des boutons « Lancer les dés » et « Mode séance ». */
 	@media (max-width: 640px) {
 		.dock {
-			bottom: calc(max(16px, env(safe-area-inset-bottom)) + 54px);
+			bottom: calc(max(16px, env(safe-area-inset-bottom)) + 54px + var(--nav-h));
 		}
 	}
 	@keyframes rise {

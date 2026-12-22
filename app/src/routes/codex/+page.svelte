@@ -2,7 +2,6 @@
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { loadScionData } from '#lib/data/scion-data.ts';
@@ -11,14 +10,13 @@
 	import { ownedEntries } from '#lib/codex/owned.ts';
 	import AccountBar from '#lib/codex/AccountBar.svelte';
 	import { makeLinker } from '#lib/codex/links.ts';
-	import { correct, DEFAULT_OPTIONS, fold, makeMatcher, makeVocabulary, parseQuery, unique, type Query, type Term } from '#lib/codex/search.ts';
+	import { makeNames } from '#lib/codex/names.ts';
+	import { correct, DEFAULT_OPTIONS, makeMatcher, makeVocabulary, parseQuery, unique, type Query, type Term } from '#lib/codex/search.ts';
 	import EntryView from '#lib/codex/EntryView.svelte';
 	import EntryList from '#lib/codex/EntryList.svelte';
 	import PrintSheet from '#lib/codex/PrintSheet.svelte';
 	import SearchBar from '#lib/codex/SearchBar.svelte';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
-	import ThemePicker from '#lib/ui/ThemePicker.svelte';
-	import UserMenu from '#lib/ui/UserMenu.svelte';
 
 	let codex = $state.raw<Codex | null>(null);
 	let error = $state('');
@@ -37,6 +35,11 @@
 		if (me === null) return;
 		const table = untrack(() => page.url.searchParams.get('table') ?? '');
 		untrack(() => account.load(me, table));
+	});
+	// Table changée dans la barre.
+	const askedTable = $derived(page.url.searchParams.get('table') ?? '');
+	$effect(() => {
+		if (askedTable) untrack(() => void account.useTable(askedTable));
 	});
 	let onlyFavorites = $state(false);
 	let onlyMine = $state(false);
@@ -103,18 +106,8 @@
 	});
 	const searching = $derived(query.terms.length > 0);
 
-	/** Noms qui commencent par le texte, puis dont un mot commence ainsi, puis qui le contiennent. */
-	const names = $derived(codex ? [...codex.entries.values()].map((e) => ({ entry: e, name: fold(e.name, DEFAULT_OPTIONS) })) : []);
-	function suggest(text: string) {
-		const t = fold(text, DEFAULT_OPTIONS);
-		const rank = (n: string) => (n.startsWith(t) ? 0 : n.includes(` ${t}`) || n.includes(`'${t}`) ? 1 : n.includes(t) ? 2 : 3);
-		return names
-			.map(({ entry, name }) => ({ entry, r: rank(name), length: name.length }))
-			.filter((x) => x.r < 3 && !concealed(x.entry))
-			.sort((a, b) => a.r - b.r || a.length - b.length)
-			.slice(0, 8)
-			.map(({ entry }) => ({ entry, tab: codex!.tabs.get(entry.tab)!.label }));
-	}
+	const names = $derived(codex && makeNames(codex));
+	const suggest = (text: string) => names!(text, concealed).map((entry) => ({ entry, tab: codex!.tabs.get(entry.tab)!.label }));
 
 	/** Relu seulement quand une recherche ne donne rien. */
 	const vocabulary = $derived(codex && makeVocabulary([...codex.entries.values()].map((e) => e.name), [...codex.entries.values()].map((e) => e.text)));
@@ -234,10 +227,6 @@
 			<p class="eyebrow">Scion</p>
 			<h1 class="page-title">Codex</h1>
 		</div>
-		<div class="tools">
-			{#if auth.user}<UserMenu />{:else if auth.ready}<a class="login" href={resolve('/')}>Se connecter</a>{/if}
-			<ThemePicker />
-		</div>
 	</header>
 
 	{#if error}
@@ -353,13 +342,6 @@
 {#if sheet.length}<PrintSheet entries={sheet} />{/if}
 
 <style>
-	.login {
-		min-height: 44px;
-		display: inline-flex;
-		align-items: center;
-		color: var(--sub);
-		font-size: 14px;
-	}
 	.hits {
 		display: flex;
 		flex-wrap: wrap;
@@ -415,7 +397,7 @@
 	/* Le nom suit la lecture le long du bandeau. */
 	.rail span {
 		position: sticky;
-		top: 20px;
+		top: calc(var(--bar-h) + 20px);
 		padding: 24px 0;
 		writing-mode: vertical-rl;
 		transform: rotate(180deg);
@@ -489,7 +471,7 @@
 	.selection {
 		position: sticky;
 		z-index: 10;
-		bottom: 12px;
+		bottom: calc(12px + var(--nav-h));
 		background: var(--panel);
 	}
 	.selection p {
@@ -534,7 +516,7 @@
 		}
 		.list {
 			position: sticky;
-			top: 20px;
+			top: calc(var(--bar-h) + 20px);
 		}
 		.folded {
 			grid-template-columns: 52px minmax(0, 1fr);

@@ -21,9 +21,11 @@
 		top?: number;
 		bottom?: number;
 		panel?: HTMLElement;
+		/** À côté du titre, avant la croix. */
+		tools?: Snippet;
 		children: Snippet;
 	}
-	let { title, what, place, onplace, onclose, width = 420, right = 16, top = 16, bottom = 72, panel = $bindable(), children }: Props = $props();
+	let { title, what, place, onplace, onclose, width = 420, right = 16, top = 16, bottom = 72, panel = $bindable(), tools, children }: Props = $props();
 
 	/* Par son titre à la souris ou au doigt, avec les flèches du clavier sur la poignée. */
 	let grab: { dx: number; dy: number } | null = null;
@@ -32,7 +34,7 @@
 		onplace({ x: Math.round(Math.max(8, Math.min(x, innerWidth - box.width - 8))), y: Math.round(Math.max(8, Math.min(y, innerHeight - 320))) });
 	}
 	function onpointerdown(e: PointerEvent & { currentTarget: HTMLElement }) {
-		if (innerWidth <= 640 || e.button || (e.target as Element).closest('.close')) return;
+		if (innerWidth <= 640 || e.button || (e.target as Element).closest('.close, a')) return;
 		const box = panel!.getBoundingClientRect();
 		grab = { dx: e.clientX - box.left, dy: e.clientY - box.top };
 		e.currentTarget.setPointerCapture(e.pointerId);
@@ -44,9 +46,9 @@
 		const box = panel!.getBoundingClientRect();
 		moveTo(box.left + step[0], box.top + step[1]);
 	}
-	/** Échap ne ferme pas pendant qu'on écrit : le texte serait perdu. */
+	/** Échap ne ferme pas pendant qu'on écrit : le texte serait perdu. Un menu ouvert se ferme avant elle. */
 	function onkeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && !(e.target as Element).closest?.('textarea, input[type="text"]')) onclose();
+		if (e.key === 'Escape' && !document.querySelector(':popover-open, dialog[open]') && !(e.target as Element).closest?.('textarea, input[type="text"], input[type="search"]:not(:placeholder-shown)')) onclose();
 	}
 </script>
 
@@ -60,6 +62,7 @@
 	<header {onpointerdown} onpointermove={(e) => grab && moveTo(e.clientX - grab.dx, e.clientY - grab.dy)} onpointerup={() => (grab = null)} onpointercancel={() => (grab = null)}>
 		<button type="button" class="handle" aria-label="Déplacer {what}" title="Glisse pour déplacer" onkeydown={onhandle}>⠿</button>
 		<h2>{title}</h2>
+		{@render tools?.()}
 		{#if place}<button type="button" class="close back" title="Remettre à droite" aria-label="Remettre {what} à droite" onclick={() => onplace(null)}>⇥</button>{/if}
 		<button type="button" class="close" aria-label="Fermer {what}" onclick={onclose}>✕</button>
 	</header>
@@ -70,9 +73,9 @@
 	.panel {
 		position: fixed;
 		z-index: 25;
-		top: var(--from);
+		top: max(var(--from), calc(var(--bar-h) + 16px));
 		right: max(16px, env(safe-area-inset-right), var(--right));
-		bottom: var(--bottom);
+		bottom: calc(var(--bottom) + var(--nav-h));
 		width: var(--w);
 		padding: 20px;
 		overflow-y: auto;

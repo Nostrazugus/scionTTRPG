@@ -3,8 +3,10 @@
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import '#lib/styles/global.css';
+	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { theme } from '#lib/theme/theme.svelte.ts';
 	import AuthGate from '#lib/ui/AuthGate.svelte';
+	import Bar from '#lib/ui/Bar.svelte';
 	import Toasts from '#lib/ui/Toasts.svelte';
 	import type { LayoutProps } from './$types';
 
@@ -40,6 +42,8 @@
 	/>
 </svelte:head>
 
+<!-- Hors du contrôle d'accès : la barre ne se recharge pas entre le Codex et les autres pages. -->
+{#if open || auth.user}<Bar />{/if}
 <AuthGate {open}>
 	{@render children()}
 </AuthGate>

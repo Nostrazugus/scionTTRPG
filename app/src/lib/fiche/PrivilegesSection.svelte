@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toFloat } from '#lib/codex/float.svelte.ts';
 	import type { ScionData } from '#lib/data/scion-data.ts';
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import Choice from './Choice.svelte';
@@ -269,7 +270,7 @@
 {/each}
 <div class="actions">
 	<button type="button" class="btn edit-only" onclick={add}>Ajouter {def.fresh.startsWith('Nouvelle') ? 'une' : 'un'} {def.one}</button>
-	<a class="btn" href="{codex}#{kind}">{def.title} dans le Codex</a>
+	<a class="btn" href="{codex}#{kind}" onclick={toFloat}>{def.title} dans le Codex</a>
 </div>
 
 <style>

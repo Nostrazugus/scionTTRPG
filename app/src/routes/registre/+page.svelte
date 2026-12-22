@@ -64,7 +64,7 @@
 		else url.searchParams.delete('id');
 		void goto(`${url.pathname}${url.search}`, { reset: false }).then(() => {
 			const top = body?.getBoundingClientRect().top ?? 0;
-			if (top < 0) scrollBy({ top: top - 16 });
+			if (top < 0) body!.scrollIntoView();
 		});
 	}
 
@@ -153,7 +153,6 @@
 			</div>
 			<SavePill status={c.editor.status} />
 			<Search {c} />
-			<a class="btn quiet" href="{resolve('/table')}?code={encodeURIComponent(code)}">Retour à la table</a>
 		</header>
 		<div bind:this={strip}>
 			<Strip {c}>

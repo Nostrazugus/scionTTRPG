@@ -88,6 +88,14 @@ export async function listMembers(tableId: string): Promise<Member[]> {
 	}));
 }
 
+/** Nombre de joueurs de chaque table, MJ non compris. */
+export async function countPlayers(tables: TableRow[]): Promise<Record<string, number>> {
+	const { data, error } = await supabase.from('table_members').select('table_id, user_id').in('table_id', tables.map((t) => t.id));
+	if (error) throw new Error(error.message);
+	const rows = (data ?? []) as { table_id: string; user_id: string }[];
+	return Object.fromEntries(tables.map((t) => [t.id, rows.filter((r) => r.table_id === t.id && r.user_id !== t.created_by).length]));
+}
+
 /** Un personnage tel qu'il apparaît à une table : visible ou masqué à cette table-là. */
 export interface TableCharacter extends CharacterRow {
 	/** Visible à cette table (réglé table par table). */
