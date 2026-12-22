@@ -20,6 +20,8 @@
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { countNews } from '#lib/supabase/journal.ts';
 	import { countPlayers, getCharacterTable, listMembers, listMyTables, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+	import { watchTableRow } from '#lib/supabase/live.ts';
+	import Counters from '#lib/table/Counters.svelte';
 	import ThemeList from './ThemeList.svelte';
 
 	/** Barre commune : table et personnage en cours, pages, thème et compte. En bas de l'écran sur téléphone. */
@@ -52,6 +54,16 @@
 		void [route, asked];
 		if (me) readTables(me).catch(quiet);
 		else tables = [];
+	});
+	/** Momentum, Dés Collatéraux et nom de la table, en direct. */
+	const patch = (id: string, row: Partial<TableRow>) => (tables = tables.map((t) => (t.id === id ? { ...t, ...row } : t)));
+	$effect(() => {
+		if (!tableId) return;
+		const id = tableId;
+		return watchTableRow(id, (row) => {
+			const { momentum, collateraux, name } = row as Partial<TableRow>;
+			patch(id, { ...(momentum !== undefined && { momentum }), ...(collateraux !== undefined && { collateraux }), ...(name && { name }) });
+		});
 	});
 	$effect(() => {
 		guessed = '';
@@ -217,6 +229,11 @@
 	<button type="button" class="btn" onclick={() => auth.signOut()}>Se déconnecter</button>
 {/snippet}
 
+{#snippet pools(t: TableRow)}
+	<span title="Momentum"><small>Mom<i>entum</i></small><b>{t.momentum ?? 0}</b></span>
+	<span class="collat" title="Dés Collatéraux"><small>Coll<i>atéraux</i></small><b>{t.collateraux ?? 0}</b></span>
+{/snippet}
+
 <header class="bar" bind:this={bar}>
 	<div class="side">
 		<a class={['home', { alone: !table }]} href={resolve('/')}>Scion</a>
@@ -241,6 +258,11 @@
 		{/each}
 	</nav>
 	<div class="side end">
+		{#if table}
+			{const spoken = $derived(`Momentum ${table.momentum ?? 0}, Dés Collatéraux ${table.collateraux ?? 0}`)}
+			{#if isMj && !table.archived}<button type="button" class="pools" popovertarget="menu-reserves" aria-label="{spoken}. Modifier">{@render pools(table)}</button>
+			{:else}<div class="pools" role="group" aria-label={spoken}>{@render pools(table)}</div>{/if}
+		{/if}
 		{#if auth.ready && !me}<a class="btn" href={resolve('/')}>Se connecter</a>{/if}
 		<button type="button" class={['round', { wide: me }]} popovertarget="menu-theme" aria-label="Changer de thème" title="Thème">
 			<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor" /></svg>
@@ -253,6 +275,9 @@
 
 	<div popover class="menu" id="menu-table" {onbeforetoggle}>{@render tableList()}</div>
 	<div popover class="menu" id="menu-personnage" {onbeforetoggle}>{@render peopleList()}</div>
+	<div popover class="menu" id="menu-reserves" {onbeforetoggle}>
+		{#if table && isMj}{#key table.id}<Counters {table} editable onsaved={(key, value) => patch(tableId, { [key]: value })} />{/key}{/if}
+	</div>
 	<div popover class="menu" id="menu-theme" {onbeforetoggle}><h2>Thème</h2><ThemeList /></div>
 	<div popover class="menu small" id="menu-compte" {onbeforetoggle}>{@render user()}</div>
 	<div popover class="menu" id="menu-plus" {onbeforetoggle}><h2>Thème</h2><ThemeList /><hr />{@render user()}</div>
@@ -386,6 +411,45 @@
 		font-size: 12px;
 		font-weight: 600;
 		line-height: 1.5;
+	}
+	.pools {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: none;
+		color: var(--text);
+		transition: border-color 0.2s;
+	}
+	button.pools {
+		cursor: pointer;
+	}
+	button.pools:hover {
+		border-color: var(--acc);
+	}
+	.pools span {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 0 10px;
+	}
+	.pools span + span {
+		border-left: 1px solid var(--line);
+	}
+	.pools i {
+		color: inherit;
+	}
+	.pools b {
+		font-size: 16px;
+		font-weight: 600;
+		line-height: 1.25;
+		font-variant-numeric: tabular-nums;
+		color: var(--acc);
+	}
+	.pools .collat b {
+		color: #e07a77;
 	}
 	.round,
 	.account,
@@ -568,6 +632,11 @@
 		font: 500 15px var(--body);
 	}
 
+	@media (max-width: 1200px) {
+		.pools i {
+			display: none;
+		}
+	}
 	@media (max-width: 1080px) {
 		.bar {
 			gap: 8px;

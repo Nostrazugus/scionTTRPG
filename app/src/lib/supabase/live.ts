@@ -52,10 +52,12 @@ export function watchTable(tableId: string, me: OnlineUser, h: LiveHandlers): Li
 	};
 }
 
-/** Depuis une fiche : seulement les valeurs de la table, sans apparaître parmi les joueurs présents sur sa page. */
+let watchers = 0;
+/** Depuis la barre ou une fiche : seulement les valeurs de la table, sans apparaître parmi les joueurs présents sur sa page. */
 export function watchTableRow(tableId: string, ontable: (row: Record<string, unknown>) => void): () => void {
+	// Un canal par abonné : la barre et la page suivent la même table en même temps.
 	const channel = supabase
-		.channel(`fiche:${tableId}`)
+		.channel(`fiche:${tableId}:${++watchers}`)
 		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tables', filter: `id=eq.${tableId}` }, (p) => ontable(p.new as Record<string, unknown>))
 		.subscribe();
 	return () => void supabase.removeChannel(channel);
