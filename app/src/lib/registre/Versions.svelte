@@ -1,13 +1,13 @@
 <script lang="ts">
 	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
 	import { deleteVersion, keepVersion, listVersions, type KeptVersion } from '#lib/supabase/versions.ts';
+	import { say } from '#lib/ui/toasts.svelte.ts';
 	import type { Campaign } from './campaign.svelte.ts';
 
 	/** Copies du registre : automatiques, ou gardées à la main. */
 	let { c }: { c: Campaign } = $props();
 	let versions = $state.raw<KeptVersion[] | null>(null);
 	let error = $state('');
-	let done = $state('');
 	let name = $state('');
 	let asking = $state('');
 	let busy = $state(false);
@@ -16,7 +16,7 @@
 
 	async function run(fail: string, fn: () => Promise<void>) {
 		busy = true;
-		error = done = '';
+		error = '';
 		try {
 			await fn();
 			await read();
@@ -31,14 +31,14 @@
 			await c.saved();
 			await keepVersion(c.table.id, 'nommee', name.trim());
 			name = '';
-			done = 'Version gardée.';
+			say('Version gardée.');
 		});
 	};
 	const restore = (v: KeptVersion) =>
 		run('Retour en arrière impossible', async () => {
 			await c.restore(v.id);
 			asking = '';
-			done = `Registre revenu au ${when(v.created_at)}. Celui d’avant est gardé en haut de la liste.`;
+			say(`Registre revenu au ${when(v.created_at)}. Celui d’avant est gardé en haut de la liste.`);
 		});
 	const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 	const about = (v: KeptVersion) =>
@@ -55,7 +55,6 @@
 		</form>
 	{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
-	{#if done}<p role="status">{done}</p>{/if}
 	{#if versions?.length}
 		<ul class="lines">
 			{#each versions as v (v.id)}

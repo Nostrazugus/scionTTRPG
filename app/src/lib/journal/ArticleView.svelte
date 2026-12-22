@@ -2,6 +2,7 @@
 	import Remove from '#lib/registre/Remove.svelte';
 	import { pinArticle, revealArticle, type Article } from '#lib/supabase/journal.ts';
 	import Picture from '#lib/ui/Picture.svelte';
+	import { say } from '#lib/ui/toasts.svelte.ts';
 	import Comments from './Comments.svelte';
 	import Leaf from './Leaf.svelte';
 	import { EMOJIS, KINDS, longDate, moment, sessionDate } from './journal.ts';
@@ -52,10 +53,10 @@
 	</Leaf>
 	{#if mine || j.isMj}
 		<div class="row">
-			{#if mine && a.visibility === 'cache'}<button type="button" class="btn primary" onclick={() => act('Texte non révélé', async () => { await revealArticle(a.id); await j.reload(); })}>Révéler maintenant</button>{/if}
+			{#if mine && a.visibility === 'cache'}<button type="button" class="btn primary" onclick={() => act('Texte non révélé', async () => { await revealArticle(a.id); await j.reload(); say('Révélé à toute la table.'); })}>Révéler maintenant</button>{/if}
 			{#if mine}<button type="button" class="btn quiet" onclick={onedit}>Modifier</button>{/if}
 			{#if j.isMj && a.visibility === 'tous'}<button type="button" class="btn quiet" onclick={pin}>{j.pinned === a.id ? 'Ne plus épingler' : 'Épingler en haut'}</button>{/if}
-			{#key a.id}<Remove label={mine ? 'Supprimer' : 'Retirer l’article'} warn="Ses commentaires et ses images partent aussi." onremove={() => act('Article non supprimé', async () => { await j.remove(a); onremoved(); })} />{/key}
+			{#key a.id}<Remove label={mine ? 'Supprimer' : 'Retirer l’article'} warn="Ses commentaires et ses images partent aussi." onremove={() => act('Article non supprimé', async () => { await j.remove(a); onremoved(); say('Article supprimé.'); })} />{/key}
 		</div>
 	{/if}
 	{#if error}<p role="alert">{error}</p>{/if}

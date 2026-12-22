@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { replyDraft, revealArticle, type Article, type Draft } from '#lib/supabase/journal.ts';
+	import { say } from '#lib/ui/toasts.svelte.ts';
 	import Leaf from './Leaf.svelte';
 	import { KINDS } from './journal.ts';
 	import type { Journal } from './live.svelte.ts';
@@ -18,7 +19,6 @@
 	const where = (a: { kind: Article['kind']; session_number: number | null }) => [KINDS[a.kind], a.session_number === null ? 'sans séance' : `séance ${a.session_number}`].join(' · ');
 	let error = $state('');
 	const notes: Record<string, string> = $state({});
-	let sent = $state('');
 	async function act(what: string, job: () => Promise<unknown>) {
 		error = '';
 		try {
@@ -41,7 +41,7 @@
 					<div class="stack"><button type="button" class="go name" onclick={() => onopen(a.id)}>{a.title || 'Sans titre'}</button><span class="sub">{where(a)}</span></div>
 					<div class="row">
 						{#if a.author_id === j.me}
-							<button type="button" class="btn" onclick={() => act('Texte non révélé', () => revealArticle(a.id))}>Révéler maintenant</button>
+							<button type="button" class="btn" onclick={() => act('Texte non révélé', async () => { await revealArticle(a.id); say('Révélé à toute la table.'); })}>Révéler maintenant</button>
 							<button type="button" class="btn quiet" onclick={() => onedit(a)}>Modifier</button>
 						{:else}<span class="sub">Préparé par {j.nameOf(a.author_id)}</span>{/if}
 					</div>
@@ -59,9 +59,9 @@
 					<div class="review">
 						<Leaf a={d.content} {codex} />
 						<label class="field">Ta réponse
-							<textarea rows="3" value={notes[d.id] ?? d.mj_note ?? ''} oninput={(e) => { notes[d.id] = e.currentTarget.value; sent = ''; }}></textarea>
+							<textarea rows="3" value={notes[d.id] ?? d.mj_note ?? ''} oninput={(e) => (notes[d.id] = e.currentTarget.value)}></textarea>
 						</label>
-						<div class="row"><button type="button" class="btn" disabled={notes[d.id] === undefined} onclick={() => act('Réponse non envoyée', async () => { await replyDraft(d.id, notes[d.id]); delete notes[d.id]; sent = d.id; })}>Envoyer la réponse</button>{#if sent === d.id}<span class="sub" role="status">Envoyée.</span>{/if}</div>
+						<div class="row"><button type="button" class="btn" disabled={notes[d.id] === undefined} onclick={() => act('Réponse non envoyée', async () => { await replyDraft(d.id, notes[d.id]); delete notes[d.id]; say('Réponse envoyée.'); })}>Envoyer la réponse</button></div>
 					</div>
 				</details>
 			{/each}

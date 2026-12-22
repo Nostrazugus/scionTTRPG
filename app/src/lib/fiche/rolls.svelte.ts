@@ -9,7 +9,10 @@ export class RollFeed {
 	#pending = new Set<string>();
 	/** Les jets de la table n'ont pas pu être lus. */
 	unread = $state(false);
-	list = $derived([...this.#rolls.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)));
+	/** Pas un $derived : le fil survit à la page qui l'a créé, un $derived s'arrêterait avec elle. */
+	get list(): Roll[] {
+		return [...this.#rolls.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+	}
 
 	constructor(tableId: string | undefined) {
 		this.tableId = tableId;

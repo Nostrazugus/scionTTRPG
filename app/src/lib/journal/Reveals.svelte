@@ -21,7 +21,8 @@
 		error = '';
 		await unreveal(r).then(j.reload, (e: Error) => (error = `Non retiré : ${e.message}.`));
 	}
-	const who = (r: Reveal) => (r.everyone ? 'toute la table' : r.targets.map((t) => j.characterName(t.character_id)).join(', '));
+	/** À qui, quand ce n'est pas à tout le monde. La base ne donne les noms qu'au MJ. */
+	const only = (r: Reveal) => (j.isMj ? `Révélé seulement à ${r.targets.map((t) => j.characterName(t.character_id)).join(', ') || 'personne'}` : 'Pas révélé à toute la table');
 </script>
 
 <div class="row">
@@ -42,7 +43,8 @@
 							<div class="stack"><h3>{r.title}</h3>{#if j.isNewReveal(r)}<span class="chip gold">Nouveau</span>{/if}{#if r.subtitle}<p class="sub">{r.subtitle}</p>{/if}</div>
 						</div>
 						{#if r.body}<ArticleText text={r.body} />{/if}
-						<p class="sub">Révélé le {longDate(r.revealed_at)}{#if j.isMj}{` · vu par ${who(r)}`}{/if}</p>
+						<p class="sub">Révélé le {longDate(r.revealed_at)}{#if j.isMj && r.everyone}{' à toute la table'}{/if}</p>
+						{#if !r.everyone}<span class="chip">{only(r)}</span>{/if}
 						{#if j.isMj}<Remove label="Retirer du Journal" warn="Les joueurs ne le verront plus. Ton registre ne change pas." onremove={() => drop(r)} />{/if}
 					</article>
 				{/each}
@@ -84,7 +86,7 @@
 		font: 400 22px/1.25 var(--disp);
 		color: var(--text);
 	}
-	.top .chip {
+	.chip {
 		align-self: flex-start;
 	}
 	.see {
