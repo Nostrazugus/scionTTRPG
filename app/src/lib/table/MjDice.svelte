@@ -4,6 +4,7 @@
 	import { AGAIN, againText, outcome, plural, rollDice, threshold, thresholds } from '#lib/fiche/dice.ts';
 	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import type { RollFeed } from '#lib/fiche/rolls.svelte.ts';
+	import RollLog from '#lib/fiche/RollLog.svelte';
 	import Stepper from '#lib/fiche/Stepper.svelte';
 	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { Member } from '#lib/supabase/tables.ts';
@@ -13,8 +14,9 @@
 		feed: RollFeed;
 		/** Joueurs de la table, sans le MJ. */
 		players: Member[];
+		nameOf: (id: string) => string;
 	}
-	let { feed, players }: Props = $props();
+	let { feed, players, nameOf }: Props = $props();
 
 	// « Moi seul » au départ : rien ne se montre par oubli.
 	const AUDIENCES: [Roll['audience'], string][] = [['mj', 'Moi seul'], ['tous', 'Tout le monde'], ['choix', 'Joueurs choisis']];
@@ -113,6 +115,10 @@
 		{/if}
 		<button type="button" class="btn primary launch" disabled={audience === 'choix' && !viewers.length} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
 	{/if}
+	<details open>
+		<summary>Jets de la séance</summary>
+		<RollLog {feed} removable {nameOf} />
+	</details>
 </div>
 
 <style>
@@ -122,10 +128,15 @@
 		flex-direction: column;
 		gap: 16px;
 	}
-	.mj {
-		padding: 8px 0 20px;
-		margin-bottom: 8px;
-		border-bottom: 1px solid var(--line);
+	details {
+		border-top: 1px solid var(--line);
+	}
+	summary {
+		min-height: 44px;
+		padding-block: 12px;
+		font-size: 14px;
+		color: var(--sub);
+		cursor: pointer;
 	}
 	.names,
 	.settings {
