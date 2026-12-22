@@ -4,11 +4,15 @@
 	import type { Definition, Linker } from './links.ts';
 	import Highlight from './Highlight.svelte';
 	import RichText from './RichText.svelte';
+	import { account } from './account.svelte.ts';
+	import EntryAccount from './EntryAccount.svelte';
 
 	interface Props {
 		linker: Linker;
 		codex: Codex;
 		entry: Entry;
+		/** Déjà sur la fiche du personnage choisi. */
+		owned: boolean;
 		query: Query;
 		options: SearchOptions;
 		prev?: Entry;
@@ -19,7 +23,7 @@
 		onselect: () => void;
 		onprint: () => void;
 	}
-	let { codex, linker, entry, query, options, prev, next, oncompare, selected, onselect, onprint }: Props = $props();
+	let { codex, linker, entry, owned, query, options, prev, next, oncompare, selected, onselect, onprint }: Props = $props();
 	const uid = $props.id();
 
 	const tab = $derived(codex.tabs.get(entry.tab)!);
@@ -42,10 +46,27 @@
 		bubble?.showPopover();
 	}
 
+	const favorite = $derived(account.has('codex_favorites', entry.id));
+	let starError = $state('');
+	async function star() {
+		starError = '';
+		try {
+			await account.toggle('codex_favorites', entry);
+		} catch (e) {
+			starError = `Favori non enregistré : ${(e as Error).message}`;
+		}
+	}
+	/** Entrées masquées par le MJ : les joueurs de la table ne les voient pas citées. */
+	const cited = $derived(
+		entry.citedBy
+			.map((c) => ({ ...c, entries: account.isMj ? c.entries : c.entries.filter((e) => !account.has('codex_hidden', e.id)) }))
+			.filter((c) => c.entries.length)
+	);
+
 	let copied = $state(false);
 	async function copyLink() {
 		try {
-			await navigator.clipboard.writeText(new URL(`#${entry.id}`, location.href).href);
+			await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${entry.id}`);
 			copied = true;
 			setTimeout(() => (copied = false), 2000);
 		} catch {
@@ -59,8 +80,18 @@
 		<a href="#{group.tabs[0].id}">{group.label}</a> › <a href="#{tab.id}">{tab.label}</a> › <span aria-current="page">{entry.name}</span>
 	</nav>
 	<header>
+		{#if account.userId && account.installed}
+			<button type="button" class={['star', { on: favorite }]} aria-pressed={favorite} aria-label={favorite ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'} title={favorite ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'} onclick={star}>{favorite ? '★' : '☆'}</button>
+		{/if}
 		<h2 class="title" id="{uid}-title"><Highlight text={entry.name} {query} {options} /></h2>
 		{#if entry.sub}<p class="sub"><Highlight text={entry.sub} {query} {options} /></p>{/if}
+		{#if owned || account.has('codex_hidden', entry.id)}
+			<p class="tags">
+				{#if owned}<span>✓ sur ma fiche</span>{/if}
+				{#if account.has('codex_hidden', entry.id)}<span>Masquée aux joueurs</span>{/if}
+			</p>
+		{/if}
+		{#if starError}<p class="sub" role="alert">{starError}</p>{/if}
 	</header>
 
 	{#if entry.facts.length}
@@ -97,7 +128,7 @@
 		</section>
 	{/each}
 
-	{#each entry.citedBy as c (c.tab)}
+	{#each cited as c (c.tab)}
 		<details open={c.entries.length <= 12}>
 			<summary>{c.label} ({c.entries.length})</summary>
 			<p class="links">
@@ -105,6 +136,8 @@
 			</p>
 		</details>
 	{/each}
+
+	<EntryAccount {entry} />
 
 	<footer>
 		<span class="ref">{entry.ref || 'Sans référence'}</span>
@@ -160,6 +193,33 @@
 		font-size: clamp(30px, 4vw, 42px);
 		line-height: 1.1;
 		color: var(--text);
+	}
+	.star {
+		float: right;
+		width: 44px;
+		height: 44px;
+		border: 0;
+		background: none;
+		color: var(--sub);
+		font-size: 26px;
+		line-height: 1;
+		cursor: pointer;
+	}
+	.star.on {
+		color: var(--acc);
+	}
+	.tags {
+		margin: 10px 0 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.tags span {
+		padding: 3px 12px;
+		border-radius: 999px;
+		background: var(--chip);
+		color: var(--acc2);
+		font-size: 13px;
 	}
 	.sub {
 		margin: 6px 0 0;
