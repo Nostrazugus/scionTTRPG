@@ -37,7 +37,6 @@
 	import RollLog from '#lib/fiche/RollLog.svelte';
 	import { rollFeed } from '#lib/fiche/rolls.svelte.ts';
 	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
-	import Counters from '#lib/table/Counters.svelte';
 	import MjSends from '#lib/table/MjSends.svelte';
 	import FloatPanel from '#lib/ui/FloatPanel.svelte';
 	import { Windows } from '#lib/ui/windows.svelte.ts';
@@ -110,7 +109,7 @@
 	async function readJournal(id: string) {
 		journal = await latestJournal(id, me).catch(() => journal);
 	}
-	/* En direct : Momentum, Dés Collatéraux, message épinglé, quête, et qui est là. */
+	/* En direct : message épinglé, quête, et qui est là. */
 	let live: LiveTable | null = null;
 	const tableId = $derived(table?.id ?? '');
 	$effect(() => {
@@ -119,8 +118,8 @@
 		const watch = watchTable(tableId, { user_id: me, name }, {
 			ontable: (row) => {
 				if (!table) return;
-				const { momentum, collateraux, pinned_message, name: n, archived: a, created_by } = row as Partial<TableRow>;
-				table = { ...table, momentum: momentum ?? table.momentum, collateraux: collateraux ?? table.collateraux, pinned_message: pinned_message ?? null, name: n ?? table.name, archived: a ?? table.archived, created_by: created_by ?? table.created_by };
+				const { pinned_message, name: n, archived: a, created_by } = row as Partial<TableRow>;
+				table = { ...table, pinned_message: pinned_message ?? null, name: n ?? table.name, archived: a ?? table.archived, created_by: created_by ?? table.created_by };
 			},
 			onquest: () => {
 				getQuest(tableId).then((q) => {
@@ -484,8 +483,6 @@
 				{/if}
 			{/if}
 		</section>
-
-		<Counters {table} editable={isMj && !archived} onsaved={(key, value) => (table = { ...table!, [key]: value })} />
 
 		{#if feed}
 			<details class="rolls surface" open>
