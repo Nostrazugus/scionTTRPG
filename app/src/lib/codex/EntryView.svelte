@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { paragraphs } from './paragraphs.ts';
 	import type { Codex, Entry } from './catalog.ts';
 	import type { Query, SearchOptions } from './search.ts';
 	import type { Definition, Linker } from './links.ts';
@@ -63,6 +64,15 @@
 			.filter((c) => c.entries.length)
 	);
 
+	/** Paragraphes d'un texte, chacun avec ses propres liens. */
+	const blocks = (text: string) => {
+		const marks = linker(text, entry);
+		return paragraphs(text).map((p) => ({
+			text: p.text,
+			marks: marks.filter((m) => m.start >= p.start && m.end <= p.start + p.text.length).map((m) => ({ ...m, start: m.start - p.start, end: m.end - p.start }))
+		}));
+	};
+
 	let copied = $state(false);
 	async function copyLink() {
 		try {
@@ -84,7 +94,11 @@
 			<button type="button" class={['star', { on: favorite }]} aria-pressed={favorite} aria-label={favorite ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'} title={favorite ? 'Retirer de mes favoris' : 'Ajouter à mes favoris'} onclick={star}>{favorite ? '★' : '☆'}</button>
 		{/if}
 		<h2 class="title" id="{uid}-title"><Highlight text={entry.name} {query} {options} /></h2>
-		{#if entry.sub}<p class="sub"><Highlight text={entry.sub} {query} {options} /></p>{/if}
+		{#if entry.subParts.length}
+			<p class="sub">
+				{#each entry.subParts as x, i (i)}{i ? ' · ' : ''}{#if x.to}<a href="#{x.to}"><Highlight text={x.label} {query} {options} /></a>{:else}<Highlight text={x.label} {query} {options} />{/if}{/each}
+			</p>
+		{/if}
 		{#if owned || account.has('codex_hidden', entry.id)}
 			<p class="tags">
 				{#if owned}<span>✓ sur ma fiche</span>{/if}
@@ -97,7 +111,7 @@
 	{#if entry.facts.length}
 		<dl>
 			{#each entry.facts as f, i (i)}
-				<div><dt>{f.label}</dt><dd><Highlight text={f.value} {query} {options} /></dd></div>
+				<div class={{ wide: f.value.length > 40 || f.value.includes(' · ') }}><dt>{f.label}</dt><dd><Highlight text={f.value} {query} {options} /></dd></div>
 			{/each}
 		</dl>
 	{/if}
@@ -113,11 +127,13 @@
 					{/each}
 				</p>
 			{/if}
-			{#if x.text}<p class="text"><RichText text={x.text} marks={linker(x.text, entry)} {query} {options} ondefine={define} /></p>{/if}
+			{#if x.text}
+				{#each blocks(x.text) as b, j (j)}<p class="text bar"><RichText text={b.text} marks={b.marks} {query} {options} ondefine={define} /></p>{/each}
+			{/if}
 			{#if x.items}
 				<ul class="items">
 					{#each x.items as it, j (j)}
-						<li>
+						<li class="bar">
 							{#if it.title}<strong><Highlight text={it.title} {query} {options} /></strong>{/if}
 							{#if it.note}<span class="note"><Highlight text={it.note} {query} {options} /></span>{/if}
 							<span class="text"><RichText text={it.text} marks={linker(it.text, entry)} {query} {options} ondefine={define} /></span>
@@ -129,7 +145,7 @@
 	{/each}
 
 	{#each cited as c (c.tab)}
-		<details open={c.entries.length <= 12}>
+		<details open>
 			<summary>{c.label} ({c.entries.length})</summary>
 			<p class="links">
 				{#each c.entries as e (e.id)}<a class="chip" href="#{e.id}">{e.name}</a>{/each}
@@ -144,8 +160,8 @@
 		<div class="actions">
 			<button type="button" class="btn small" onclick={copyLink}>{copied ? 'Adresse copiée' : 'Copier l’adresse'}</button>
 			{#if oncompare}<button type="button" class="btn small" onclick={oncompare}>Comparer</button>{/if}
+			<button type="button" class="btn small" aria-pressed={selected} onclick={onselect}>{selected ? '✓ Ajouté à l’impression' : 'Ajouter à l’impression'}</button>
 			<button type="button" class="btn small" onclick={onprint}>Imprimer</button>
-			<button type="button" class="btn small" aria-pressed={selected} onclick={onselect}>{selected ? '✓ Dans la sélection' : 'Ajouter à la sélection'}</button>
 		</div>
 	</footer>
 	<nav class="around" aria-label="Entrées voisines">
@@ -225,6 +241,11 @@
 		margin: 6px 0 0;
 		color: var(--acc2);
 	}
+	.sub a {
+		color: inherit;
+		text-underline-offset: 3px;
+		text-decoration-thickness: 1px;
+	}
 	h3 {
 		margin: 0 0 8px;
 		font: 600 13px/1.4 var(--body);
@@ -237,6 +258,9 @@
 		grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
 		gap: 14px 20px;
 	}
+	dl .wide {
+		grid-column: 1 / -1;
+	}
 	dt {
 		font-size: 13px;
 		color: var(--muted);
@@ -247,10 +271,18 @@
 	}
 	.text {
 		margin: 0;
-		max-width: 72ch;
+		max-width: 95ch;
 		white-space: pre-line;
 		line-height: 1.65;
 		color: var(--text2);
+	}
+	/* Un paragraphe, une barre de sa hauteur. */
+	.bar {
+		padding-left: 16px;
+		border-left: 2px solid var(--acc);
+	}
+	.bar + .bar {
+		margin-top: 18px;
 	}
 	.links {
 		margin: 0;
@@ -283,7 +315,6 @@
 		list-style: none;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
 	}
 	.items strong {
 		font-weight: 600;
@@ -299,9 +330,25 @@
 		min-height: 44px;
 		display: flex;
 		align-items: center;
+		gap: 10px;
 		cursor: pointer;
+		list-style: none;
 		color: var(--sub);
 		font-weight: 500;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary::before {
+		content: '▸';
+		color: var(--acc);
+		transition: transform 0.2s;
+	}
+	details[open] > summary::before {
+		transform: rotate(90deg);
+	}
+	summary:hover {
+		color: var(--text);
 	}
 	footer {
 		display: flex;

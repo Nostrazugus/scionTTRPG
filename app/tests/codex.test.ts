@@ -53,7 +53,34 @@ test('renvois dans les deux sens', () => {
 	const cited = Object.fromEntries(beaute.citedBy.map((c) => [c.tab, c.entries.length]));
 	assert.ok(cited.dons && cited.divinites && cited.dominion, JSON.stringify(cited));
 	const don = beaute.citedBy.find((c) => c.tab === 'dons')!.entries[0];
-	assert.ok(don.sections.some((x) => x.links?.some((l) => l.to === 'spheres/beaute')));
+	// La Sphère d'un Don est dans son sous-titre : le renvoi s'y trouve.
+	assert.ok(don.subParts.some((x) => x.to === 'spheres/beaute'));
+});
+
+test('aucune information en double dans une entrée', () => {
+	for (const e of codex.entries.values()) {
+		const linked = [...e.subParts, ...e.sections.flatMap((x) => x.links ?? [])].flatMap((l) => l.to ?? []);
+		for (const c of e.citedBy) for (const x of c.entries) assert.ok(!linked.includes(x.id), `${e.id} montre deux fois ${x.id}`);
+		for (const x of e.sections) if (x.text) assert.ok(!e.subParts.some((p) => p.label === x.text), `${e.id} répète son sous-titre`);
+	}
+});
+
+test('par catégorie puis alphabétique, sauf Échelle et Mécanique des Dés', () => {
+	const names = (tab: string) => codex.tabs.get(tab)!.entries.map((e) => e.name);
+	const alpha = (l: string[]) => [...l].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+	assert.deepEqual(names('pantheons'), alpha(names('pantheons')));
+	assert.equal(names('echelle')[0], 'Standard');
+	assert.equal(names('mecades')[0], 'Résumé en 5 étapes');
+	for (const t of codex.tabs.values()) {
+		const groups = t.entries.map((e) => e.group).filter((g, i, all) => g !== all[i - 1]);
+		assert.equal(new Set(groups).size, groups.length, `${t.id} : une catégorie est coupée en deux`);
+	}
+});
+
+test('les 5 Rangs de Créature forment une seule entrée', () => {
+	const ranks = codex.entries.get('creatures/creatures')!;
+	assert.deepEqual(ranks.sections[0].items?.map((i) => i.title), ['1 point', '2 points', '3 points', '4 points', '5 points']);
+	assert.ok(codex.entries.has('creatures/les-rangs-sont-indicatifs'));
 });
 
 test('une recherche gardée se relit à l’identique', () => {

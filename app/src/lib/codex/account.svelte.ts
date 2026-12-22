@@ -20,6 +20,7 @@ import type { Codex, Entry } from './catalog.ts';
 const TABLE = 'scion-codex-table';
 const CHARACTER = 'scion-codex-personnage';
 const RECENT = 'scion-codex-recents';
+const LAST = 'scion-codex-dernieres';
 
 const read = (key: string) => {
 	try {
@@ -45,6 +46,16 @@ function readRecent(): { id: string; name: string }[] {
 	}
 }
 
+/** Dernière entrée ouverte dans chaque onglet. */
+function readLast(): Record<string, string> {
+	try {
+		const saved: unknown = JSON.parse(read(LAST) || '{}');
+		return saved && typeof saved === 'object' ? (saved as Record<string, string>) : {};
+	} catch {
+		return {};
+	}
+}
+
 type Rows = Record<string, Attached>;
 const byEntry = (rows: Attached[]): Rows => Object.fromEntries(rows.map((r) => [r.entry, r]));
 
@@ -67,6 +78,7 @@ class CodexAccount {
 	tables: TableRow[] = $state.raw([]);
 	tableId = $state('');
 	recent = $state.raw(readRecent());
+	last = $state.raw(readLast());
 
 	rows: Record<Kind, Rows> = $state({ codex_favorites: {}, codex_notes: {}, codex_house_rules: {}, codex_hidden: {} });
 	reports: Report[] = $state.raw([]);
@@ -150,6 +162,10 @@ class CodexAccount {
 	}
 
 	visited(e: Entry) {
+		if (this.last[e.tab] !== e.id) {
+			this.last = { ...this.last, [e.tab]: e.id };
+			write(LAST, JSON.stringify(this.last));
+		}
 		if (this.recent[0]?.id === e.id) return;
 		this.recent = [{ id: e.id, name: e.name }, ...this.recent.filter((r) => r.id !== e.id)].slice(0, 20);
 		write(RECENT, JSON.stringify(this.recent));
