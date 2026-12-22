@@ -93,4 +93,14 @@
 		opacity: 1;
 		color: var(--text2);
 	}
+	/* En lecture seule, rien à dérouler : pas de flèche. */
+	:global(.sheet:disabled) select {
+		appearance: none;
+	}
+	:global(.sheet:disabled) .over::after {
+		content: none;
+	}
+	:global(.sheet:disabled) .over span {
+		inset-inline: 13px;
+	}
 </style>
