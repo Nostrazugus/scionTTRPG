@@ -297,7 +297,7 @@
 		<div class={['cols', { reading: !!chosen, comparing: !!other, folded: folded && wide.current }]}>
 			<aside class="list" aria-label={tab.label} bind:this={aside}>
 				{#if folded && wide.current}
-					<button type="button" class="rail surface" aria-expanded="false" onclick={unfold}>☰ {tab.label} ({list.length})</button>
+					<button type="button" class="rail surface" aria-expanded="false" onclick={unfold}><span>☰ {tab.label} ({list.length})</span></button>
 				{:else}
 					<EntryList label={tab.label} entries={list} current={entry} {owned} {query} {options} href={hrefOf} onchoose={choose} />
 				{/if}
@@ -402,14 +402,23 @@
 	}
 	.rail {
 		width: 100%;
-		height: min(420px, calc(100vh - 40px));
-		padding: 16px 0;
-		writing-mode: vertical-rl;
-		transform: rotate(180deg);
+		height: 100%;
+		padding: 0;
+		display: flex;
+		align-items: flex-start;
+		justify-content: center;
 		color: var(--acc2);
 		font: 500 15px/1.2 var(--body);
 		letter-spacing: 0.02em;
 		cursor: pointer;
+	}
+	/* Le nom suit la lecture le long du bandeau. */
+	.rail span {
+		position: sticky;
+		top: 20px;
+		padding: 24px 0;
+		writing-mode: vertical-rl;
+		transform: rotate(180deg);
 	}
 	.rail:hover {
 		border-color: var(--acc);
@@ -518,7 +527,7 @@
 		overflow: hidden;
 		clip: rect(0 0 0 0);
 	}
-	/* Ordinateur : la liste, ou son bandeau, reste à l'écran pendant la lecture. */
+	/* Ordinateur : la liste reste à l'écran pendant la lecture. */
 	@media (min-width: 861px) {
 		.cols {
 			transition: grid-template-columns 0.35s var(--ease-out);
@@ -529,6 +538,11 @@
 		}
 		.folded {
 			grid-template-columns: 52px minmax(0, 1fr);
+		}
+		/* Le bandeau replié fait toute la hauteur de l'entrée. */
+		.folded .list {
+			position: static;
+			align-self: stretch;
 		}
 		.comparing {
 			grid-template-columns: minmax(0, 1fr);
