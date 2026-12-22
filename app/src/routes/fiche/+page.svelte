@@ -10,11 +10,25 @@
 	import FileActions from '#lib/fiche/FileActions.svelte';
 	import IdentitySection from '#lib/fiche/IdentitySection.svelte';
 	import LegendeSection from '#lib/fiche/LegendeSection.svelte';
+	import TableReserves from '#lib/fiche/TableReserves.svelte';
 	import SaveDock from '#lib/fiche/SaveDock.svelte';
+	import CascadesSection from '#lib/fiche/CascadesSection.svelte';
+	import DomainesSection from '#lib/fiche/DomainesSection.svelte';
+	import DominionSection from '#lib/fiche/DominionSection.svelte';
+	import MagiesSection from '#lib/fiche/MagiesSection.svelte';
+	import MiraclesSection from '#lib/fiche/MiraclesSection.svelte';
+	import RituelsSection from '#lib/fiche/RituelsSection.svelte';
+	import SpheresSection from '#lib/fiche/SpheresSection.svelte';
+	import TalentsSection from '#lib/fiche/TalentsSection.svelte';
+	import TechniquesSection from '#lib/fiche/TechniquesSection.svelte';
+	import TransformationsSection from '#lib/fiche/TransformationsSection.svelte';
 	import { SheetEditor } from '#lib/fiche/editor.svelte.ts';
+	import { blocs, folds } from '#lib/fiche/folds.svelte.ts';
 	import { visibleFamilies } from '#lib/fiche/sections.ts';
 	import { levels, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
 	import { getCharacter, getOwnerName } from '#lib/supabase/characters.ts';
+	import { watchTableRow } from '#lib/supabase/live.ts';
+	import { getCharacterTable, type TableRow } from '#lib/supabase/tables.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -45,7 +59,6 @@
 				if (!row) return void (status = 'missing');
 				const mine = row.owner_id === me;
 				editor = opened = new SheetEditor(row, mine);
-				openIdentity = mine && !editor.data.rangTier;
 				status = 'ready';
 				ownerName = '';
 				if (!mine) getOwnerName(row.owner_id).then((n) => (ownerName = n));
@@ -68,9 +81,33 @@
 		.then((r) => (lists = r.lists))
 		.catch(() => (listsMissing = true));
 
+	/* Momentum et Dés Collatéraux de la table, en direct. Sans table, la fiche garde les siens. */
+	let table = $state<TableRow | null>(null);
+	const tableId = $derived(table?.id);
+	const tableCode = $derived(page.url.searchParams.get('table'));
+	async function readTable(id: string, code: string | null) {
+		const t = await getCharacterTable(id, code).catch(() => undefined);
+		// Hors connexion, on garde les dernières valeurs connues.
+		if (t !== undefined && editor?.id === id) table = t;
+	}
+	$effect(() => {
+		if (editor) void readTable(editor.id, tableCode);
+		return () => (table = null);
+	});
+	$effect(() => {
+		if (!tableId) return;
+		return watchTableRow(tableId, (row) => {
+			const { momentum, collateraux, name } = row as Partial<TableRow>;
+			if (table) table = { ...table, momentum: momentum ?? table.momentum, collateraux: collateraux ?? table.collateraux, name: name ?? table.name };
+		});
+	});
+
 	function onvisibility() {
 		if (document.visibilityState === 'hidden') void editor?.save();
-		else void editor?.refresh();
+		else {
+			void editor?.refresh();
+			if (editor) void readTable(editor.id, tableCode);
+		}
 	}
 	function onbeforeunload(e: BeforeUnloadEvent) {
 		if (!editor?.editable || !editor.unsaved) return;
@@ -78,7 +115,6 @@
 		e.preventDefault();
 	}
 
-	const tableCode = $derived(page.url.searchParams.get('table'));
 	const backHref = $derived(tableCode ? `${resolve('/table')}?code=${encodeURIComponent(tableCode)}` : resolve('/'));
 	const codexHref = $derived(`${resolve('/codex')}${tableCode ? `?table=${encodeURIComponent(tableCode)}` : ''}`);
 	const oldSheet = $derived(new URL(`../fiche.html${page.url.search}`, new URL(resolve('/'), page.url.href)).href);
@@ -89,7 +125,6 @@
 			? [RANG_LABELS[data.rangTier], data.pantheon, parentage(data), ...levels(data).map((l) => `${l.label} ${l.value}`)].filter(Boolean).join(' · ')
 			: ''
 	);
-	let openIdentity = $state(false);
 
 	const families = $derived(visibleFamilies(data ?? { legendTotal: 0, heritierDraconique: false, rangTier: '' }));
 	let familyId = $state('personnage');
@@ -106,6 +141,9 @@
 		familyId = families.find((f) => f.sections.some((s) => s.id === id))?.id ?? familyId;
 		sectionId = id;
 	}
+
+	/** Onglets dont les lignes se déplient. */
+	const FOLDABLE = new Set(['talents', 'cascades', 'sphere-dons', 'dominion', 'miracles', 'magie-draconique', 'transformations-draconiques', 'domaines', 'techniques']);
 
 	$effect(() => {
 		// Si la section affichée disparaît (ex. Légende qui baisse), on revient à la première de la famille.
@@ -131,53 +169,78 @@
 	<div class="page">
 		<div class="top">
 			<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
+			<header class="hero">
+				<div class="legend-ring" aria-hidden="true">
+					<span>{data.legendTotal}</span>
+				</div>
+				<div class="ident">
+					<p class="eyebrow">{locked ? `Lecture seule${ownerName ? ` · ${ownerName}` : ''}` : 'Ma fiche'}</p>
+					<h1>{data.personnage || 'Sans nom'}</h1>
+					<p class="sub">{subtitle}</p>
+				</div>
+				{#if table}<TableReserves {table} />{/if}
+			</header>
 			<div class="tools">
 				<UserMenu />
 				<ThemePicker />
+				<div class="actions">
+					<a class="btn" href={codexHref}>Codex</a>
+					<FileActions {editor} />
+				</div>
 			</div>
 		</div>
-		<header class="hero">
-			<div class="legend-ring" aria-hidden="true">
-				<span>{data.legendTotal}</span>
-			</div>
-			<div class="ident">
-				<p class="eyebrow">{locked ? `Lecture seule${ownerName ? ` · ${ownerName}` : ''}` : 'Ma fiche'}</p>
-				<h1>{data.personnage || 'Sans nom'}</h1>
-				<p class="sub">{subtitle}</p>
-			</div>
-			<div class="actions">
-				<a class="btn" href={codexHref}>Codex</a>
-				<FileActions {editor} />
-			</div>
-		</header>
 
 		{#if listsMissing}
 			<p class="info" role="alert">Les listes du Codex n’ont pas pu être chargées : les menus (Panthéons, Talents…) sont vides, mais tes choix sont conservés. Recharge la page pour réessayer.</p>
 		{/if}
 
-		<details class="identity" bind:open={openIdentity}>
-			<summary>Identité et lignées</summary>
-			<fieldset class="sheet" disabled={locked}>
-				<IdentitySection {editor} {lists} />
-			</fieldset>
-		</details>
+		<fieldset class="sheet identity" disabled={locked}>
+			{#key editor}<IdentitySection {editor} {lists} />{/key}
+		</fieldset>
 
 		<nav class="nav" aria-label="Sections de la fiche">
 			<AnimatedTabs items={families} value={family.id} label="Familles de sections" idPrefix="famille" onchange={onFamily} />
 			<AnimatedTabs items={family.sections} bind:value={sectionId} label="Sections de {family.label}" variant="underline" idPrefix="section" />
 		</nav>
 
+		<div class="folds">
+			{#if FOLDABLE.has(section.id)}
+				<button type="button" onclick={() => (folds.all = folds.all === false)}>{folds.all === false ? 'Déplier' : 'Replier'} les descriptions</button>
+			{/if}
+			<button type="button" onclick={() => blocs.setAll(blocs.allClosed)}>{blocs.allClosed ? 'Tout déplier' : 'Tout replier'}</button>
+		</div>
+
 		<div id="section-panel" role="tabpanel" aria-labelledby="section-{section.id}">
 			{#key section.id}
 				<fieldset class="sheet panel" disabled={locked}>
 					{#if section.id === 'legende'}
-						<LegendeSection {editor} {lists} />
+						<LegendeSection {editor} {lists} {table} />
 					{:else if section.id === 'chemins-vocations'}
 						<CheminsSection {editor} {lists} />
 					{:else if section.id === 'attributs-competences'}
 						<AttributsSection {editor} />
 					{:else if section.id === 'conditions'}
 						<ConditionsSection {editor} ongoto={goto} />
+					{:else if section.id === 'cascades'}
+						<CascadesSection {editor} {lists} ongoto={goto} />
+					{:else if section.id === 'domaines'}
+						<DomainesSection {editor} {lists} />
+					{:else if section.id === 'dominion'}
+						<DominionSection {editor} {lists} ongoto={goto} />
+					{:else if section.id === 'magie-draconique'}
+						<MagiesSection {editor} {lists} />
+					{:else if section.id === 'miracles'}
+						<MiraclesSection {editor} {lists} ongoto={goto} />
+					{:else if section.id === 'rituels'}
+						<RituelsSection {editor} />
+					{:else if section.id === 'sphere-dons'}
+						<SpheresSection {editor} {lists} ongoto={goto} />
+					{:else if section.id === 'talents'}
+						<TalentsSection {editor} {lists} ongoto={goto} />
+					{:else if section.id === 'techniques'}
+						<TechniquesSection {editor} {lists} ongoto={goto} />
+					{:else if section.id === 'transformations-draconiques'}
+						<TransformationsSection {editor} {lists} />
 					{:else}
 						<section class="card">
 							<h2>{section.label}</h2>
@@ -199,50 +262,37 @@
 		/* La pastille d'enregistrement ne recouvre jamais le dernier champ. */
 		padding-bottom: 110px;
 	}
+	/* Trois lignes à droite : le milieu de l'en-tête tombe sur le bouton Exporter. */
 	.top {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 8px 16px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-rows: auto 1fr;
+		gap: 8px 32px;
+	}
+	.back {
+		justify-self: start;
+	}
+	.tools {
+		grid-column: 2;
+		grid-row: 1 / 3;
 	}
 	.actions {
-		margin-left: auto;
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
+		align-self: stretch;
 		gap: 8px;
 	}
 	.identity {
-		border-block: 1px solid var(--line);
-	}
-	.identity summary {
-		min-height: 56px;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		width: fit-content;
-		cursor: pointer;
-		list-style: none;
-		font: 400 20px var(--disp);
-		color: var(--acc2);
-	}
-	.identity summary::-webkit-details-marker {
-		display: none;
-	}
-	.identity summary::before {
-		content: '›';
-		transition: transform 0.25s;
-	}
-	.identity[open] summary::before {
-		transform: rotate(90deg);
-	}
-	.identity fieldset {
-		padding: 4px 0 24px;
+		gap: 0;
+		border-bottom: 1px solid var(--line);
 	}
 	.hero {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		align-self: end;
+		/* Trois boutons de 44 px et leurs écarts. */
+		min-height: 148px;
 		gap: 24px 32px;
 	}
 	.legend-ring {
@@ -271,6 +321,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+		flex: 1 1 260px;
 		min-width: 0;
 	}
 	h1 {
@@ -296,6 +347,25 @@
 		gap: 16px;
 		min-width: 0;
 	}
+	.folds {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0 24px;
+		margin-block: -16px;
+	}
+	.folds button {
+		min-height: 44px;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-size: 14px;
+		color: var(--sub);
+		cursor: pointer;
+	}
+	.folds button:hover {
+		color: var(--text);
+	}
 	.panel {
 		animation: focus 0.6s var(--ease-out) both;
 	}
@@ -308,5 +378,30 @@
 	}
 	.later a {
 		color: var(--acc2);
+	}
+	@media (max-width: 760px) {
+		.top {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: none;
+		}
+		.tools {
+			grid-column: 1;
+			grid-row: auto;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+		}
+		.actions {
+			flex: 1 1 100%;
+			flex-direction: row;
+		}
+		.actions > :global(.btn) {
+			flex: 1;
+			padding-inline: 8px;
+		}
+		.hero {
+			margin-block: 8px 16px;
+		}
 	}
 </style>

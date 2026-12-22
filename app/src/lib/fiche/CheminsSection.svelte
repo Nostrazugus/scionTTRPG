@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ScionData } from '#lib/data/scion-data.ts';
+	import Bloc, { type Fact } from './Bloc.svelte';
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import { applyChemins, competenceTaken, levelAfterClick, openTalentSlots, type CompField } from './rules.ts';
@@ -31,6 +32,7 @@
 	}
 
 	const FIELDS: CompField[] = ['comp1', 'comp2', 'comp3'];
+	const list = (names: string[]): Fact[] => (names.some(Boolean) ? [{ value: names.filter(Boolean).join(', ') }] : []);
 	const PRIORITIES = [
 		{ value: '1', label: '1 (3 points)' },
 		{ value: '2', label: '2 (2 points)' },
@@ -38,11 +40,10 @@
 	];
 </script>
 
-<section class="card">
-	<h2>Vocations</h2>
-	<p class="hint">
-		Ta première Vocation doit être l’une de celles de ton parent. Chaque niveau donne un Talent ; un Talent Immortel compte pour deux niveaux.
-	</p>
+<Bloc id="vocations" title="Vocations" empty="Aucune Vocation choisie"
+	help="Ta première Vocation doit être l’une de celles de ton parent. Chaque niveau donne un Talent ; un Talent Immortel compte pour deux niveaux."
+	resume={d.vocations.slice(0, 3).map((v) => (v.name ? [{ label: v.name, value: v.level, strong: true, color: 'var(--acc2)' }, ...list(openTalentSlots(v, (t) => !!talents.get(v.name)?.some((x) => x.nom === t && x.immortal)).map((i) => v.talents[i]))] : []))}
+>
 	<div class="blocks">
 		{#each { length: 3 }, i (i)}
 			{const v = $derived(d.vocations[i])}
@@ -70,14 +71,16 @@
 			</div>
 		{/each}
 	</div>
-</section>
+</Bloc>
 
-<section class="card">
-	<h2>Chemins</h2>
-	<p class="hint">
-		Pour chaque Chemin : une priorité, trois Compétences et une Condition. L’invoquer donne une Amélioration de +2 : la première fois est gratuite, la
-		seconde vaut un avertissement, la troisième déclenche la Condition.
-	</p>
+<Bloc id="chemins" title="Chemins" empty="Aucun Chemin rempli"
+	help="Pour chaque Chemin : une priorité, trois Compétences et une Condition. L’invoquer donne une Amélioration de +2 : la première fois est gratuite, la seconde vaut un avertissement, la troisième déclenche la Condition."
+	resume={CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]).map((def) => {
+		const c = d.chemins[def.key];
+		const more = [...(c.priorite ? [{ label: 'Priorité', value: c.priorite }] : []), ...list(FIELDS.map((f) => c[f]))];
+		return c.nom || more.length ? [{ label: def.title.replace(/^Chemin (de |du |d')?/, ''), value: c.nom }, ...more] : [];
+	})}
+>
 	<div class="blocks">
 		{#each CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]) as def (def.key)}
 			{const c = $derived(d.chemins[def.key])}
@@ -106,16 +109,23 @@
 			</div>
 		{/each}
 	</div>
-</section>
+</Bloc>
 
 <style>
 	.blocks {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
-		gap: 28px 32px;
-		align-items: start;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		row-gap: 28px;
+	}
+	.block + .block:not(:nth-child(3n + 1)) {
+		padding-left: 24px;
+		border-left: 1px solid var(--rule);
+	}
+	.block:not(:nth-child(3n)) {
+		padding-right: 24px;
 	}
 	.block {
+		--rule: color-mix(in srgb, var(--acc) 62%, var(--bg));
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -158,5 +168,20 @@
 	}
 	.levels button:disabled {
 		cursor: default;
+	}
+	@media (max-width: 960px) {
+		.blocks {
+			grid-template-columns: minmax(0, 1fr);
+			row-gap: 24px;
+		}
+		.blocks > .block {
+			padding-inline: 0;
+		}
+		.block + .block:not(:nth-child(3n + 1)),
+		.block + .block {
+			padding: 24px 0 0;
+			border-left: 0;
+			border-top: 1px solid var(--rule);
+		}
 	}
 </style>

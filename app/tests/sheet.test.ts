@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyChemins, competenceTaken, openTalentSlots, removeEchelle, setApproche, setRang } from '../src/lib/fiche/rules.ts';
+import { applyChemins, competenceTaken, deedState, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
 import { COMPETENCES, prepareSheet, readExport, sameContent } from '../src/lib/fiche/sheet.ts';
 
 test('ouvrir une fiche ne perd aucun champ, même inconnu ou pas encore repris', () => {
@@ -74,4 +74,26 @@ test('comparaison sans tenir compte de l’ordre, et lecture d’un export', () 
 	assert.ok(!sameContent({ a: 1 }, { a: 1, b: 0 }));
 	assert.equal(readExport('{"personnage":"Brann"}').personnage, 'Brann');
 	for (const bad of ['zut', '[]', '{"x":1}']) assert.throws(() => readExport(bad), /pas une fiche/);
+});
+
+test('Actes : vide, réussi, échoué, vide ; les anciennes valeurs restent lisibles', () => {
+	assert.deepEqual([undefined, 1, 3].map(nextDeed), [1, 3, 0]);
+	assert.deepEqual([true, false, 2].map(deedState), [1, 0, 2]);
+	assert.equal(nextDeed(2), 3);
+});
+
+test('Case de santé : crée une Blessure liée, sans doublon, et ne retire rien seule', () => {
+	const d = prepareSheet(null);
+	const mark = { checked: false, description: '' };
+	assert.equal(tickHealth(d, mark, 'Contusion'), undefined);
+	assert.equal(d.conditions.length, 1);
+	assert.equal(d.conditions[0].blessure?.sante, 'Contusion');
+	d.conditions[0].name = 'Côtes fêlées';
+	assert.equal(tickHealth(d, mark, 'Contusion')?.name, 'Côtes fêlées');
+	assert.equal(d.conditions.length, 1);
+	tickHealth(d, mark, 'Contusion');
+	assert.equal(d.conditions.length, 1);
+	tickHealth(d, { checked: false, description: '' }, 'Sain');
+	assert.equal(d.conditions.length, 1);
+	assert.deepEqual(prepareSheet(d), d);
 });

@@ -1,0 +1,140 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { folds } from './folds.svelte.ts';
+	import { str } from './powers.ts';
+	import RemoveButton from './RemoveButton.svelte';
+
+	/** Une ligne de pouvoir : nom (ou liste de choix), coût et durée toujours visibles, description dépliable. */
+	interface Props {
+		/** Nom affiché ; le changer déplie la description. */
+		name: string;
+		tag?: string;
+		/** Remplace le nom par un champ ou une liste. */
+		head?: Snippet;
+		/** Libellé et valeur, sur la ligne toujours visible. */
+		facts?: [label: string, value: unknown][];
+		/** Titre (facultatif) et texte, une fois déplié. */
+		texts?: [title: string, text: unknown][];
+		children?: Snippet;
+		/** Ce que le bouton supprime ; sans lui, pas de bouton. */
+		what?: string;
+		onremove?: () => void;
+		/** Description repliée au départ (textes de référence). */
+		closed?: boolean;
+	}
+	let { name, tag, head, facts = [], texts = [], children, what = name, onremove, closed = false }: Props = $props();
+
+	const line = $derived(facts.filter(([, v]) => str(v)));
+	const body = $derived(texts.filter(([, v]) => str(v)));
+	// svelte-ignore state_referenced_locally
+	const first = name;
+	let open = $derived((folds.all ?? !closed) || name !== first);
+	const bullets = (v: unknown) => str(v).replace(/\s*•\s*/g, '\n• ').trim();
+</script>
+
+<div class="entry">
+	<div class="row">
+		{#if head}<div class="choose">{@render head()}</div>{:else}<h3>{name}{#if tag}<span>{tag}</span>{/if}</h3>{/if}
+		{#if onremove}<RemoveButton {what} {onremove} />{/if}
+	</div>
+	{@render children?.()}
+	{#if body.length}
+		<details bind:open>
+			<summary>
+				{#each line as [label, value] (label)}<span><i>{label}</i> {value}</span>{:else}Description{/each}
+			</summary>
+			{#each body as [title, text], i (i)}
+				{#if title}<h4>{title}</h4>{/if}
+				<p>{bullets(text)}</p>
+			{/each}
+		</details>
+	{:else if line.length}
+		<p class="line">{#each line as [label, value] (label)}<span><i>{label}</i> {value}</span>{/each}</p>
+	{/if}
+</div>
+
+<style>
+	.entry {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
+	}
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.choose {
+		flex: 1 1 200px;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.choose > :global(*) {
+		flex: 1 1 180px;
+		width: auto;
+	}
+	h3 {
+		flex: 1;
+	}
+	h3 span {
+		margin-left: 10px;
+		font: 400 14px var(--body);
+		color: var(--sub);
+	}
+	summary,
+	.line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 18px;
+		margin: 0;
+		font-size: 15px;
+		line-height: 1.45;
+		color: var(--text2);
+	}
+	summary {
+		position: relative;
+		width: fit-content;
+		min-height: 44px;
+		padding-left: 18px;
+		cursor: pointer;
+		list-style: none;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary::before {
+		content: '›';
+		position: absolute;
+		left: 2px;
+		font-size: 18px;
+		color: var(--sub);
+		transition: transform 0.25s;
+	}
+	details[open] > summary::before {
+		transform: rotate(90deg);
+	}
+	summary:hover {
+		color: var(--text);
+	}
+	i {
+		font-style: normal;
+		color: var(--sub);
+	}
+	h4 {
+		margin: 12px 0 0;
+		font: 400 17px var(--disp);
+		color: var(--acc2);
+	}
+	details p {
+		margin: 6px 0 10px;
+		max-width: 75ch;
+		line-height: 1.55;
+		color: var(--text2);
+		white-space: pre-line;
+	}
+</style>

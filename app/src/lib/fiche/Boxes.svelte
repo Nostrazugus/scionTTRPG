@@ -6,15 +6,18 @@
 		label: string;
 		value: number;
 		color?: string;
+		/** Valeur tenue par le MJ. */
+		disabled?: boolean;
 		onpick: (value: number) => void;
 	}
-	let { label, value, color = 'var(--acc)', onpick }: Props = $props();
+	let { label, value, color = 'var(--acc)', disabled = false, onpick }: Props = $props();
 </script>
 
 <div class="boxes" role="group" aria-label={label} style="--c: {color}">
 	{#each { length: 10 }, i (i)}
 		<button
 			type="button"
+			{disabled}
 			class={{ on: i < value }}
 			aria-label="{label} {i + 1}"
 			aria-pressed={i < value}

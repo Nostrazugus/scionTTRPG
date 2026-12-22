@@ -18,11 +18,6 @@
 	gap: 16px;
 	min-width: 0;
 }
-.sheet .card > h2,
-.sheet .head h2 {
-	font-size: 26px;
-	color: var(--acc2);
-}
 .sheet .head {
 	display: flex;
 	flex-wrap: wrap;
@@ -107,4 +102,18 @@
 }
 .sheet .tick:disabled {
 	cursor: default;
+}
+.sheet .card > .btn,
+.sheet .entry > .btn {
+	align-self: flex-start;
+}
+.sheet .card > .entry ~ .entry {
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+}
+.sheet h3 {
+	font-size: 20px;
+	line-height: 1.35;
+	color: var(--text);
+	overflow-wrap: anywhere;
 }

@@ -47,7 +47,9 @@
 	let confirming = $state(false);
 
 	const d = $derived(row.data ?? {});
-	const tracks = $derived(levels(d));
+	const ORDER = ['legende', 'heritage', 'conscience'];
+	/** Une bulle par niveau au-dessus de 0, d'autant plus grande qu'il est haut. */
+	const bubbles = $derived(levels(d).filter((l) => l.value > 0).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)));
 	const foldable = $derived(mine && !readonly);
 	const uid = $props.id();
 	const line = $derived([RANG_LABELS[d.rangTier ?? ''], d.pantheon, parentage(d)].filter(Boolean).join(' · '));
@@ -123,17 +125,22 @@
 	}
 </script>
 
-<article class="card surface">
+{#snippet edited()}
+	<span class="edited">{row.updated_at ? `modifiée ${relativeTime(row.updated_at)}` : 'jamais modifiée'}</span>
+{/snippet}
+
+<article class={['card', 'surface', { foldable }]}>
 	<div class="main">
-		<span class={['ring', tracks[0].id]}><b>{tracks[0].value}</b><small>{tracks[0].label}</small></span>
+		{#if bubbles.length}
+			<span class="bubbles" role="img" aria-label={bubbles.map((l) => `${l.label} ${l.value}`).join(', ')}>
+				{#each bubbles as l (l.id)}
+					<span class={['bubble', l.id]} style="--size: {24 + 7 * l.value}px"><b>{l.value}</b><small>{l.label[0]}</small></span>
+				{/each}
+			</span>
+		{/if}
 		<div class="body">
 			<a class="name" {href} title="Ouvrir la fiche">{characterName(row)}</a>
 			{#if line}<span class="meta">{line}</span>{/if}
-			{#if tracks.length > 1}
-				<span class="tags">
-					{#each tracks.slice(1) as l (l.id)}<span class={['tag', 'level', l.id]}>{l.label} <b>{l.value}</b></span>{/each}
-				</span>
-			{/if}
 			{#if status !== 'actif' || hiddenForMj || (foldable && collapsed && !visible) || row.tableIds.length > 1}
 				<span class="tags">
 					{#if status !== 'actif'}<span class="tag">{STATUS_LABELS[status]}</span>{/if}
@@ -142,11 +149,9 @@
 					{#if row.tableIds.length > 1}<span class="tag" title="La même fiche est partagée entre plusieurs tables.">Sur {row.tableIds.length} tables</span>{/if}
 				</span>
 			{/if}
-			<span class="meta faint">
-				{#if ownerName}{ownerName} ·{/if}
-				{#if row.updated_at}modifiée {relativeTime(row.updated_at)}{:else}jamais modifiée{/if}
-			</span>
+			{#if ownerName}<span class="meta faint">{ownerName}</span>{/if}
 		</div>
+		{#if !foldable || collapsed}{@render edited()}{/if}
 		{#if foldable}
 			<button type="button" class="fold" aria-expanded={!collapsed} aria-controls="{uid}-options" aria-label="Options de {characterName(row)}" title={collapsed ? 'Déplier' : 'Replier'} onclick={oncollapse}>
 				<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -176,7 +181,6 @@
 					{#each Object.entries(STATUS_LABELS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
 				</select>
 			</label>
-			<span class="spacer"></span>
 			{#if !isOrigin}
 				{#if unlinking}<button type="button" class="ghost" onclick={() => (unlinking = false)} disabled={busy}>Annuler</button>{/if}
 				<button type="button" class={['ghost', { danger: unlinking }]} onclick={unlink} disabled={busy}>
@@ -190,6 +194,7 @@
 				{confirming ? 'Supprimer définitivement' : 'Supprimer'}
 			</button>
 			{/if}
+			{@render edited()}
 		</div>
 		{#if shareable.length}
 			<div class="actions share">
@@ -226,54 +231,71 @@
 	.main {
 		display: flex;
 		position: relative;
-		gap: 16px;
-		align-items: flex-start;
+		flex-wrap: wrap;
+		gap: 8px 16px;
+		align-items: center;
 		padding: 20px;
 	}
-	.ring {
-		flex-shrink: 0;
-		width: 68px;
+	.bubbles {
+		display: flex;
+		align-items: flex-end;
+		gap: 6px;
+	}
+	.bubble {
+		--c: var(--acc);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 4px;
+		gap: 2px;
 	}
-	.ring b {
-		width: 60px;
-		height: 60px;
+	.bubble b {
+		width: var(--size);
+		height: var(--size);
 		border-radius: 50%;
-		border: 1px dashed var(--line2);
+		border: 1px solid var(--c);
 		display: grid;
 		place-items: center;
-		font: 400 26px var(--disp);
+		font: 400 calc(var(--size) * 0.2 + 7px) var(--disp);
 		font-variant-numeric: lining-nums;
-		color: var(--acc);
+		color: var(--c);
+		transition:
+			width 0.35s var(--ease-out),
+			height 0.35s var(--ease-out);
 	}
-	.ring small {
+	.bubble small {
 		font-size: 12px;
 		color: var(--muted);
 	}
-	.level {
-		border: 1px solid var(--line2);
+	/* Un peu de la couleur du texte : lisible aussi sur les thèmes clairs. */
+	.heritage {
+		--c: color-mix(in srgb, #e08a5a 80%, var(--text));
 	}
-	.conscience,
-	.conscience b {
-		border-color: #a78bfa;
-		color: color-mix(in srgb, #a78bfa 70%, var(--text));
+	.conscience {
+		--c: color-mix(in srgb, #8fb8d8 80%, var(--text));
 	}
-	.heritage,
-	.heritage b {
-		border-color: #4fb38a;
-		color: color-mix(in srgb, #4fb38a 70%, var(--text));
+	.edited {
+		margin-left: auto;
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.main > .edited {
+		flex-basis: 100%;
+		text-align: right;
+	}
+	.foldable .main {
+		padding-right: 48px;
+	}
+	.foldable .main > .edited {
+		margin-right: -28px;
 	}
 	.fold {
-		position: relative;
+		position: absolute;
 		z-index: 1;
-		flex-shrink: 0;
+		top: 14px;
+		right: 14px;
 		width: 28px;
 		height: 28px;
 		min-height: 0;
-		margin: -4px -4px 0 auto;
 		padding: 0;
 		display: grid;
 		place-items: center;
@@ -313,6 +335,7 @@
 		overflow: hidden;
 	}
 	.body {
+		flex: 1 1 150px;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
@@ -386,9 +409,6 @@
 		height: 1px;
 		overflow: hidden;
 		clip: rect(0 0 0 0);
-	}
-	.spacer {
-		flex: 1;
 	}
 	button {
 		min-height: 44px;

@@ -36,6 +36,15 @@ export interface Condition {
 	effet: string;
 	resolution: string;
 	check: boolean;
+	/** Condition de Blessure ; `sante` : la case de santé qui l'a créée, vide si elle est ajoutée à la main. */
+	blessure?: { id: string; sante: string };
+}
+/** Une case de santé (onglet Combat). */
+export interface HealthMark {
+	checked: boolean;
+	description: string;
+	/** Blessure liée : `blessure.id` de la Condition. */
+	blessure?: string;
 }
 export interface Echelle {
 	id: string;
@@ -50,6 +59,38 @@ export interface Secte {
 	condResolution?: string;
 	condCheck?: boolean;
 	[key: string]: unknown;
+}
+
+export interface Named {
+	nom: string;
+	[key: string]: unknown;
+}
+export interface Cascade extends Named {
+	id: string;
+	type: string;
+	cout: string;
+	effet: string;
+}
+export type SpherePower = 'inne' | 'epicentre' | 'conscient';
+/** Pouvoirs et Sorcellerie : des listes que le joueur allonge à la main. */
+export interface Powers {
+	talentsSurnatAjoutes: { voie: string; nom: string }[];
+	/** Compétence choisie pour un Talent « Compétence talentueuse », par nom de Talent. */
+	talentSkillChoices: Record<string, string>;
+	talentsEchelle: Named[];
+	cascades: Cascade[];
+	spheres: { name: string; theme: string; source: string }[];
+	/** Dons choisis, par Sphère. */
+	sphereDons: Record<string, Named[]>;
+	sphereActivePower: Record<string, SpherePower>;
+	dominionSpheres: Record<string, { active: boolean; cascadeRefs: (string | null)[] }>;
+	miraclesPersonnels: { nom: string; type: string; effet: string }[];
+	magieSignatureSorts: Named[];
+	magiesDraconiques: { nom: string; sorts: Named[] }[];
+	transformationsDraconiques: { nom: string; competenceTalentueuse: string; transformationDefinitiveCheck: boolean }[];
+	domainesChoisis: { name: string }[];
+	techniquesChoisies: { domaine: string; nom: string }[];
+	rituels: { nom: string; etapes: string[] }[];
 }
 
 /** Valeurs de départ, comme dans fiche.html. */
@@ -67,7 +108,8 @@ export type Resource = 'momentum' | 'desCollateraux' | 'desDivins';
 export type AxisKey = 'vertuAxisDivin' | 'vertuAxisTitan' | 'vertuAxisMythos' | 'rememorationAxis';
 
 export type Sheet = FicheData &
-	typeof DEFAULTS & {
+	typeof DEFAULTS &
+	Powers & {
 		titres: string[];
 		attr: Record<string, Dot[]>;
 		comp: Record<string, Skill>;
@@ -161,6 +203,20 @@ export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: s
 		};
 
 	out.conditions = complete<Condition>(d.conditions, () => ({ name: '', effet: '', resolution: '', check: false }));
+	const maps = ['talentSkillChoices', 'sphereDons', 'sphereActivePower', 'dominionSpheres'] as const;
+	for (const key of maps) if (!isObject(out[key])) (out as Record<string, unknown>)[key] = {};
+	const named = () => ({ nom: '' });
+	out.talentsSurnatAjoutes = complete(d.talentsSurnatAjoutes, () => ({ voie: '', nom: '' }));
+	out.talentsEchelle = complete(d.talentsEchelle, named);
+	out.cascades = complete<Cascade>(d.cascades, () => ({ id: newId('casc'), nom: '', type: '', cout: '', effet: '' }));
+	out.spheres = complete(d.spheres, () => ({ name: '', theme: '', source: '' }));
+	out.miraclesPersonnels = complete(d.miraclesPersonnels, () => ({ nom: '', type: '', effet: '' }));
+	out.magieSignatureSorts = complete(d.magieSignatureSorts, named);
+	out.magiesDraconiques = complete<Powers['magiesDraconiques'][0]>(d.magiesDraconiques, () => ({ nom: '', sorts: [] })).map((m) => ({ ...m, sorts: complete(m.sorts, named) }));
+	out.transformationsDraconiques = complete(d.transformationsDraconiques, () => ({ nom: '', competenceTalentueuse: '', transformationDefinitiveCheck: false }));
+	out.domainesChoisis = complete(d.domainesChoisis, () => ({ name: '' }));
+	out.techniquesChoisies = complete(d.techniquesChoisies, () => ({ domaine: '', nom: '' }));
+	out.rituels = complete<Powers['rituels'][0]>(d.rituels, () => ({ nom: '', etapes: [] })).map((r) => ({ ...r, etapes: Array.isArray(r.etapes) ? r.etapes : [] }));
 	out.echelles = complete<Echelle>(d.echelles, () => ({ id: newId('ech'), type: '', niveau: '' }));
 	return out;
 }
