@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { fade, fly } from 'svelte/transition';
+	import { fly } from 'svelte/transition';
 	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { TableRow } from '#lib/supabase/tables.ts';
-	import DiceFaces from './DiceFaces.svelte';
-	import { AGAIN, againText, outcome, plural, rollDice, signed, SPECIALS, threshold, thresholds, TRAITS, traitName, traitValue, VERDICTS, type Trait } from './dice.ts';
+	import DiceScore from './DiceScore.svelte';
+	import { AGAIN, againText, outcome, plural, rollDice, SPECIALS, threshold, thresholds, TRAITS, traitName, traitValue, type Trait } from './dice.ts';
 	import { tray, type Audience } from './dice.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import RollLog from './RollLog.svelte';
@@ -93,7 +93,7 @@
 		if (!pool || rolling) return;
 		const setup = { pool, threshold: goal, again, divine, difficulty, enhancements, complications, momentum: spent, specialty: specialty && !!specialties.length };
 		const roll: Roll = {
-			id: crypto.randomUUID(), character: d.personnage || 'Sans nom', at: new Date().toISOString(), audience: tray.prefs.audience,
+			id: crypto.randomUUID(), character: d.personnage || 'Sans nom', at: new Date().toISOString(), audience: tray.prefs.audience, viewers: [],
 			title: title.trim(), label: tray.slots.filter((t) => t !== null).map(traitName).join(' + '), dice: rollDice(pool, again, divine), setup
 		};
 		last = roll;
@@ -151,22 +151,7 @@
 		</div>
 	{:else if last && result}
 		<section class="result" aria-live="polite" aria-busy={rolling}>
-			<div class={['score', rolling ? 'wait' : result.state]}>
-				{#if rolling}
-					<p class="verdict">Les dés roulent…</p>
-				{:else}
-					<strong>{signed(result.total)}</strong>
-					<div in:fade={{ duration: 200 }}>
-						<p class="verdict">{VERDICTS[result.state]}</p>
-						<p class="why">
-							{#if result.hits}{result.hits} succès aux dés{last.setup.enhancements ? ` + ${plural(last.setup.enhancements, 'Amélioration')}` : ''}, Difficulté {last.setup.difficulty}
-							{:else if result.ones}Aucun succès : chaque « 1 » compte pour −1
-							{:else}Aucun succès, et aucun « 1 »{/if}
-						</p>
-					</div>
-				{/if}
-			</div>
-			<DiceFaces dice={last.dice} threshold={last.setup.threshold} {rolling} />
+			<DiceScore roll={last} {rolling} />
 			{#if !rolling}
 				{#if result.special}
 					<div class={['special', result.special]}><p>{SPECIALS[result.special][0]}</p><p class="why">{SPECIALS[result.special][1]}</p></div>
@@ -476,28 +461,6 @@
 	.btn:disabled {
 		opacity: 0.45;
 		cursor: default;
-	}
-	.score {
-		display: flex;
-		align-items: center;
-		gap: 18px;
-		min-height: 84px;
-	}
-	.score strong {
-		font: 400 72px/1 var(--disp);
-		font-variant-numeric: lining-nums;
-		color: var(--c);
-	}
-	.success {
-		--c: #6fc48d;
-	}
-	.failure,
-	.critical {
-		--c: #e07a77;
-	}
-	.verdict {
-		font: 400 24px var(--disp);
-		color: var(--c, var(--sub));
 	}
 	.why {
 		margin-top: 4px;

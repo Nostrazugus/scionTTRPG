@@ -26,6 +26,7 @@
 		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
+	import MjDice from '#lib/table/MjDice.svelte';
 	import RollLog from '#lib/fiche/RollLog.svelte';
 	import { rollFeed } from '#lib/fiche/rolls.svelte.ts';
 	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
@@ -128,6 +129,7 @@
 		};
 	});
 	/* Jets de dés lancés depuis les fiches, en direct. */
+	let casting = $state(false);
 	const feed = $derived(tableId ? rollFeed(tableId) : null);
 	$effect(() => feed?.start());
 	const isOnline = (id: string) => online.some((u) => u.user_id === id);
@@ -468,7 +470,11 @@
 		{#if feed}
 			<details class="rolls surface" open>
 				<summary><h2>Jets de la séance</h2></summary>
-				<div class="rolls-list"><RollLog {feed} removable={isMj} /></div>
+				{#if isMj && !archived}
+					<button type="button" class={['btn', 'cast', { primary: !casting }]} aria-expanded={casting} onclick={() => (casting = !casting)}>{casting ? 'Fermer le lanceur' : 'Lancer des dés'}</button>
+					{#if casting}<MjDice {feed} players={members.filter((m) => m.user_id !== me)} />{/if}
+				{/if}
+				<div class="rolls-list"><RollLog {feed} removable={isMj} nameOf={isMj ? nameOf : undefined} /></div>
 			</details>
 		{/if}
 
@@ -600,6 +606,9 @@
 	.rolls h2 {
 		font-size: 28px;
 		color: var(--acc2);
+	}
+	.cast {
+		margin: 4px 0 12px;
 	}
 	/* Une longue séance défile dans son bloc, sans repousser le reste de la table. */
 	.rolls-list {
