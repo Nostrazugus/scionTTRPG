@@ -31,7 +31,7 @@
 		head?: Snippet;
 		/** À droite du titre quand le bloc est ouvert. */
 		aside?: Snippet;
-		/** Sans carte : filets horizontaux (Identité). */
+		/** Sans carte : filets horizontaux (Identité, au-dessus des onglets) ; hors de « Tout déplier / Tout replier ». */
 		bare?: boolean;
 		/** Ouvert tant que le joueur n'y a pas touché. */
 		start?: boolean;
@@ -43,6 +43,8 @@
 	const lines = $derived(resume.filter((l) => l.length));
 	let helping = $state(false);
 	$effect(() => {
+		// « Tout déplier / Tout replier » ne vaut que sous les onglets : l'Identité garde ses propres flèches.
+		if (bare) return;
 		const args = [id, start] as const;
 		return untrack(() => blocs.show(...args));
 	});

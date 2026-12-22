@@ -18,7 +18,7 @@ function read(): Record<string, boolean> {
 /** Blocs ouverts ou repliés, retenus dans ce navigateur d'une visite à l'autre. */
 class Blocs {
 	#saved = $state<Record<string, boolean>>(read());
-	/** Blocs affichés en ce moment, et leur état de départ. */
+	/** Blocs affichés sous les onglets en ce moment, et leur état de départ. */
 	#shown = new SvelteMap<string, boolean>();
 
 	isOpen = (id: string, start = true) => this.#saved[id] ?? start;
