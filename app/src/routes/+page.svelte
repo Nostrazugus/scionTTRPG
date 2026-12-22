@@ -95,11 +95,12 @@
 		<ul class="grid">
 			{#each tables as t, i (t.id)}
 				<li class="enter" style="animation-delay: {i * 60}ms">
-					<a class="table-card surface" href={tableHref(t.code)}>
+					<a class={['table-card', 'surface', { archived: t.archived }]} href={tableHref(t.code)}>
 						<span class="name">{t.name}</span>
 						<span class="meta">
 							Code {t.code}
 							{#if t.created_by === auth.user?.id}<span class="badge">MJ</span>{/if}
+							{#if t.archived}<span class="badge off">Archivée</span>{/if}
 						</span>
 					</a>
 				</li>
@@ -124,6 +125,13 @@
 </div>
 
 <style>
+	.table-card.archived {
+		opacity: 0.55;
+	}
+	.badge.off {
+		background: var(--chip);
+		color: var(--sub);
+	}
 	.grid {
 		list-style: none;
 		margin: 0;

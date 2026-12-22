@@ -6,23 +6,30 @@ export interface TableRow {
 	code: string;
 	name: string;
 	created_by: string;
+	archived?: boolean;
+	pinned_message?: string | null;
+	momentum?: number;
+	collateraux?: number;
 }
+
+const TABLE_COLS = 'id, code, name, created_by, archived, pinned_message, momentum, collateraux';
 
 /** Tables que j'ai rejointes (ou créées). */
 export async function listMyTables(userId: string): Promise<TableRow[]> {
 	const { data, error } = await supabase
 		.from('table_members')
-		.select('table_id, tables(id, code, name, created_by)')
+		.select(`table_id, tables(${TABLE_COLS})`)
 		.eq('user_id', userId);
 	if (error) throw new Error(error.message);
 	return ((data ?? []) as unknown as { tables: TableRow | null }[])
 		.map((r) => r.tables)
 		.filter((t): t is TableRow => !!t)
-		.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+		// Les tables archivées passent en bas.
+		.sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || a.name.localeCompare(b.name, 'fr'));
 }
 
 export async function getTableByCode(code: string): Promise<TableRow | null> {
-	const { data, error } = await supabase.from('tables').select('*').eq('code', code).maybeSingle();
+	const { data, error } = await supabase.from('tables').select(TABLE_COLS).eq('code', code).maybeSingle();
 	if (error) throw new Error(error.message);
 	return (data as TableRow | null) ?? null;
 }
@@ -67,11 +74,32 @@ export async function listMembers(tableId: string): Promise<Member[]> {
 	}));
 }
 
-/** Personnages de la table que je peux voir : les miens, et ceux rendus visibles par les autres. */
-export async function listTableCharacters(tableId: string): Promise<CharacterRow[]> {
-	const { data, error } = await supabase.from('characters').select('*').eq('table_id', tableId).order('created_at');
+/** Un personnage tel qu'il apparaît à une table : visible ou masqué à cette table-là. */
+export interface TableCharacter extends CharacterRow {
+	/** Visible à cette table (réglé table par table). */
+	linkVisible: boolean;
+	/** Tables (ids) auxquelles ce personnage est relié, quand je peux les voir. */
+	tableIds: string[];
+}
+
+/**
+ * Personnages de la table que je peux voir : les miens, ceux rendus visibles par les autres,
+ * et pour le MJ tous, même masqués. Un personnage peut être relié à plusieurs tables.
+ */
+export async function listTableCharacters(tableId: string): Promise<TableCharacter[]> {
+	const { data, error } = await supabase
+		.from('character_tables')
+		.select('visible, characters(*, character_tables(table_id))')
+		.eq('table_id', tableId);
 	if (error) throw new Error(error.message);
-	return (data ?? []) as CharacterRow[];
+	type Raw = { visible: boolean; characters: (CharacterRow & { character_tables: { table_id: string }[] | null }) | null };
+	return ((data ?? []) as unknown as Raw[])
+		.filter((r) => !!r.characters)
+		.map(({ visible, characters }) => {
+			const { character_tables, ...c } = characters!;
+			return { ...c, linkVisible: visible, tableIds: (character_tables ?? []).map((l) => l.table_id) };
+		})
+		.sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
 /** Échec si la base n'a modifié aucune ligne (droits insuffisants, ligne déjà supprimée…). */
@@ -88,11 +116,49 @@ export async function createCharacter(tableId: string, ownerId: string, name: st
 		.select()
 		.single();
 	if (error) throw new Error(error.message);
+	const link = await supabase.from('character_tables').upsert({ character_id: data.id, table_id: tableId, visible: true });
+	if (link.error) throw new Error(link.error.message);
 	return data as CharacterRow;
 }
 
-export async function setCharacterVisible(id: string, visible: boolean) {
-	ensureChanged(await supabase.from('characters').update({ visible }).eq('id', id).select('id'), 'la modification');
+/**
+ * Visible ou masqué à cette table. Si c'est sa table d'origine, l'ancien site est tenu à jour aussi.
+ */
+export async function setCharacterVisible(row: CharacterRow, tableId: string, visible: boolean) {
+	ensureChanged(
+		await supabase.from('character_tables').update({ visible }).eq('character_id', row.id).eq('table_id', tableId).select('table_id'),
+		'la modification'
+	);
+	if (row.table_id === tableId) {
+		const old = await supabase.from('characters').update({ visible }).eq('id', row.id);
+		if (old.error) throw new Error(old.error.message);
+	}
+}
+
+export type CharacterStatus = 'actif' | 'retrait' | 'mort' | 'pnj';
+export const STATUS_LABELS: Record<CharacterStatus, string> = {
+	actif: 'Actif',
+	retrait: 'En retrait',
+	mort: 'Mort',
+	pnj: 'PNJ confié'
+};
+
+export async function setCharacterStatus(id: string, status: CharacterStatus) {
+	ensureChanged(await supabase.from('characters').update({ status }).eq('id', id).select('id'), 'le changement de statut');
+}
+
+/** Relier un de mes personnages à une autre de mes tables (même fiche, partagée). */
+export async function linkCharacter(id: string, tableId: string) {
+	const res = await supabase.from('character_tables').upsert({ character_id: id, table_id: tableId, visible: true }).select('table_id');
+	ensureChanged(res, 'le partage');
+}
+
+/** Retirer le personnage d'une table où il était partagé (pas de sa table d'origine). */
+export async function unlinkCharacter(id: string, tableId: string) {
+	ensureChanged(
+		await supabase.from('character_tables').delete().eq('character_id', id).eq('table_id', tableId).select('table_id'),
+		'le retrait de la table'
+	);
 }
 
 export async function deleteCharacter(id: string) {
@@ -103,6 +169,13 @@ export async function deleteCharacter(id: string) {
 export async function leaveTable(tableId: string, userId: string) {
 	const hide = await supabase.from('characters').update({ visible: false }).eq('table_id', tableId).eq('owner_id', userId);
 	if (hide.error) throw new Error(hide.error.message);
+	const mine = await supabase.from('characters').select('id').eq('owner_id', userId);
+	if (mine.error) throw new Error(mine.error.message);
+	const ids = (mine.data ?? []).map((c) => c.id as string);
+	if (ids.length) {
+		const links = await supabase.from('character_tables').update({ visible: false }).eq('table_id', tableId).in('character_id', ids);
+		if (links.error) throw new Error(links.error.message);
+	}
 	ensureChanged(
 		await supabase.from('table_members').delete().eq('table_id', tableId).eq('user_id', userId).select('table_id'),
 		'le départ de la table'
@@ -120,6 +193,66 @@ export async function changeTableCode(tableId: string, code: string): Promise<st
 	if (res.error?.message.includes('duplicate')) throw new Error('Ce code est déjà pris, choisis-en un autre.');
 	ensureChanged(res, 'le changement de code');
 	return clean;
+}
+
+/** Réglages du MJ : archiver, message épinglé, Momentum, Dés Collatéraux. */
+export async function updateTable(tableId: string, patch: Partial<Pick<TableRow, 'archived' | 'pinned_message' | 'momentum' | 'collateraux'>>) {
+	ensureChanged(await supabase.from('tables').update(patch).eq('id', tableId).select('id'), 'la modification de la table');
+}
+
+/** Le MJ retire un joueur. La base masque ses personnages à cette table ; le MJ les voit toujours. */
+export async function removeMember(tableId: string, userId: string) {
+	ensureChanged(
+		await supabase.from('table_members').delete().eq('table_id', tableId).eq('user_id', userId).select('table_id'),
+		'le retrait du joueur'
+	);
+}
+
+/** Passer le rôle de MJ à un autre membre de la table. */
+export async function transferMj(tableId: string, userId: string) {
+	ensureChanged(await supabase.from('tables').update({ created_by: userId }).eq('id', tableId).select('id'), 'le passage du rôle de MJ');
+}
+
+/* ---------- Quête de groupe ---------- */
+
+export interface QuestStep {
+	id: string;
+	table_id: string;
+	body: string;
+	validated: boolean;
+	position: number;
+}
+
+export async function getQuest(tableId: string): Promise<{ body: string; updated_at: string | null; steps: QuestStep[] }> {
+	const [q, s] = await Promise.all([
+		supabase.from('table_quests').select('body, updated_at').eq('table_id', tableId).maybeSingle(),
+		supabase.from('quest_steps').select('*').eq('table_id', tableId).order('position').order('created_at')
+	]);
+	if (q.error) throw new Error(q.error.message);
+	if (s.error) throw new Error(s.error.message);
+	return { body: q.data?.body ?? '', updated_at: q.data?.updated_at ?? null, steps: (s.data ?? []) as QuestStep[] };
+}
+
+export async function saveQuest(tableId: string, userId: string, body: string) {
+	const res = await supabase
+		.from('table_quests')
+		.upsert({ table_id: tableId, body, updated_by: userId, updated_at: new Date().toISOString() })
+		.select('table_id');
+	ensureChanged(res, 'la quête');
+}
+
+export async function addQuestStep(tableId: string, body: string, position: number): Promise<QuestStep> {
+	const { data, error } = await supabase.from('quest_steps').insert({ table_id: tableId, body: body.trim(), position }).select().single();
+	if (error) throw new Error(error.message);
+	return data as QuestStep;
+}
+
+export async function setQuestStepValidated(id: string, validated: boolean) {
+	ensureChanged(await supabase.from('quest_steps').update({ validated }).eq('id', id).select('id'), 'la validation');
+}
+
+export async function deleteQuestStep(id: string) {
+	ensureChanged(await supabase.from('quest_steps').delete().eq('id', id).select('id'), 'la suppression');
 }
 
 /** Pseudo propre à cette table. */

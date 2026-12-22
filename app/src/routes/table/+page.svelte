@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -9,15 +10,25 @@
 		getTableByCode,
 		latestJournal,
 		leaveTable,
+		getQuest,
 		listMembers,
+		listMyTables,
 		listTableCharacters,
+		removeMember,
 		renameTable,
 		setTablePseudo,
+		transferMj,
+		updateTable,
 		type JournalPreview,
 		type Member,
+		type QuestStep,
+		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
-	import type { CharacterRow } from '#lib/fiche/types.ts';
+	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
+	import Counters from '#lib/table/Counters.svelte';
+	import QuestBlock from '#lib/table/QuestBlock.svelte';
+	import FateLinks from '#lib/table/FateLinks.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import CharacterCard from '#lib/table/CharacterCard.svelte';
@@ -25,7 +36,12 @@
 
 	let table = $state<TableRow | null>(null);
 	let members: Member[] = $state([]);
-	let characters: CharacterRow[] = $state([]);
+	let characters: TableCharacter[] = $state([]);
+	let myTables: TableRow[] = $state([]);
+	let questBody = $state('');
+	let questUpdated = $state<string | null>(null);
+	let questSteps: QuestStep[] = $state([]);
+	let online: OnlineUser[] = $state([]);
 	let journal: JournalPreview[] = $state([]);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
@@ -34,6 +50,7 @@
 	const code = $derived(page.url.searchParams.get('code') ?? '');
 	const me = $derived(auth.user?.id ?? '');
 	const isMj = $derived(!!table && table.created_by === me);
+	const archived = $derived(!!table?.archived);
 	// Pages pas encore migrées : celles du site actuel, un niveau au-dessus de /v2/.
 	const oldSite = $derived(new URL('../', new URL(resolve('/'), page.url.href)).href);
 	const journalHref = $derived(table ? `${oldSite}journal.html?table=${encodeURIComponent(table.code)}` : '');
@@ -45,14 +62,21 @@
 			return;
 		}
 		table = t;
-		const [m, ch, j] = await Promise.all([
+		const [m, ch, j, q, mt] = await Promise.all([
 			listMembers(t.id),
 			listTableCharacters(t.id),
-			latestJournal(t.id, me).catch(() => [] as JournalPreview[])
+			latestJournal(t.id, me).catch(() => [] as JournalPreview[]),
+			getQuest(t.id).catch(() => ({ body: '', updated_at: null, steps: [] as QuestStep[] })),
+			listMyTables(me).catch(() => [] as TableRow[])
 		]);
 		members = m;
 		characters = ch;
 		journal = j;
+		questBody = q.body;
+		questUpdated = q.updated_at;
+		questSteps = q.steps;
+		myTables = mt.filter((x) => x.id !== t.id);
+		pinnedValue = t.pinned_message ?? '';
 		pseudo = m.find((x) => x.user_id === me)?.display_name ?? '';
 		renameValue = t.name;
 		codeValue = t.code;
@@ -72,11 +96,50 @@
 		});
 	});
 
-	const mine = $derived(characters.filter((c) => c.owner_id === me));
-	const others = $derived(characters.filter((c) => c.owner_id !== me));
+	/* En direct : Momentum, Dés Collatéraux, message épinglé, quête, et qui est là. */
+	let live: LiveTable | null = null;
+	const tableId = $derived(table?.id ?? '');
+	$effect(() => {
+		if (!tableId || !me) return;
+		const name = untrack(() => members.find((x) => x.user_id === me)?.display_name ?? auth.displayName);
+		const watch = watchTable(tableId, { user_id: me, name }, {
+			ontable: (row) => {
+				if (!table) return;
+				const { momentum, collateraux, pinned_message, name: n, archived: a, created_by } = row as Partial<TableRow>;
+				table = { ...table, momentum: momentum ?? table.momentum, collateraux: collateraux ?? table.collateraux, pinned_message: pinned_message ?? null, name: n ?? table.name, archived: a ?? table.archived, created_by: created_by ?? table.created_by };
+			},
+			onquest: () => {
+				getQuest(tableId).then((q) => {
+					questBody = q.body;
+					questUpdated = q.updated_at;
+					questSteps = q.steps;
+				}, () => {});
+			},
+			onpresence: (users) => (online = users)
+		});
+		live = watch;
+		return () => {
+			watch.stop();
+			live = null;
+			online = [];
+		};
+	});
+	const isOnline = (id: string) => online.some((u) => u.user_id === id);
+
+	const byStatus = (list: TableCharacter[]) => ({
+		active: list.filter((c) => (c.status ?? 'actif') === 'actif'),
+		inactive: list.filter((c) => (c.status ?? 'actif') !== 'actif')
+	});
+	const mine = $derived(byStatus(characters.filter((c) => c.owner_id === me)));
+	// Les autres joueurs voient les personnages visibles ; le MJ voit tout.
+	const others = $derived(byStatus(characters.filter((c) => c.owner_id !== me && (c.linkVisible || isMj))));
+	const visibleToAll = $derived(characters.filter((c) => c.linkVisible));
+	function replaceChar(id: string, next: TableCharacter | null) {
+		characters = next ? characters.map((c) => (c.id === id ? next : c)) : characters.filter((c) => c.id !== id);
+	}
 	const nameOf = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
 
-	function ficheHref(c: CharacterRow) {
+	function ficheHref(c: { id: string }) {
 		return `${resolve('/fiche')}?table=${encodeURIComponent(table!.code)}&char=${encodeURIComponent(c.id)}`;
 	}
 
@@ -119,6 +182,43 @@
 			await leaveTable(table!.id, me);
 			await goto(resolve('/'));
 		});
+	}
+
+	/* Réglages du MJ (lot 2) */
+	let pinnedValue = $state('');
+	function savePinned(e: SubmitEvent) {
+		e.preventDefault();
+		const text = pinnedValue.trim() || null;
+		act(async () => {
+			await updateTable(table!.id, { pinned_message: text });
+			table = { ...table!, pinned_message: text };
+		}, text ? 'Message épinglé.' : 'Message retiré.');
+	}
+	function toggleArchive() {
+		const next = !archived;
+		act(async () => {
+			await updateTable(table!.id, { archived: next });
+			table = { ...table!, archived: next };
+		}, next ? 'Table archivée : elle passe en bas de « Mes tables », en lecture seule.' : 'Table de nouveau active.');
+	}
+	let confirmRemove = $state('');
+	function kick(m: Member) {
+		if (confirmRemove !== m.user_id) return void (confirmRemove = m.user_id);
+		confirmRemove = '';
+		act(async () => {
+			await removeMember(table!.id, m.user_id);
+			members = members.filter((x) => x.user_id !== m.user_id);
+			characters = await listTableCharacters(table!.id);
+		}, `${m.display_name} a été retiré de la table. Ses personnages y sont masqués ; toi, tu les vois toujours.`);
+	}
+	let confirmTransfer = $state('');
+	function transfer(m: Member) {
+		if (confirmTransfer !== m.user_id) return void (confirmTransfer = m.user_id);
+		confirmTransfer = '';
+		act(async () => {
+			await transferMj(table!.id, m.user_id);
+			table = { ...table!, created_by: m.user_id };
+		}, `${m.display_name} est maintenant MJ de la table.`);
 	}
 
 	/* Pseudo et réglages MJ */
@@ -168,11 +268,14 @@
 	{:else}
 		<header class="page-head">
 			<div class="ident">
-				<p class="eyebrow">Table · code {table.code}{isMj ? ' · tu es MJ' : ''}</p>
+				<p class="eyebrow">Table · code {table.code}{isMj ? ' · tu es MJ' : ''}{archived ? ' · archivée' : ''}</p>
 				<h1 class="page-title">{table.name}</h1>
 				<ul class="members" aria-label="Joueurs">
 					{#each members as m (m.user_id)}
-						<li class={{ gm: m.user_id === table.created_by }}>{m.display_name}{m.user_id === table.created_by ? ' · MJ' : ''}</li>
+						<li class={{ gm: m.user_id === table.created_by }}>
+							{#if isOnline(m.user_id)}<span class="dot" title="En ligne sur la table"></span>{/if}
+							{m.display_name}{m.user_id === table.created_by ? ' · MJ' : ''}
+						</li>
 					{/each}
 				</ul>
 			</div>
@@ -187,7 +290,7 @@
 			{#if isMj}<a class="btn" href="{oldSite}mj.html?table={encodeURIComponent(table.code)}">Registre du MJ</a>{/if}
 			<a class="btn" href="{oldSite}codex.html" target="_blank" rel="noopener">Codex</a>
 			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
-			<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>
+			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
 			{#if !isMj}
 				{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
 				<button type="button" class={['btn', { primary: leaving }]} onclick={leave}>
@@ -195,6 +298,14 @@
 				</button>
 			{/if}
 		</nav>
+		{#if online.length > 1}<p class="online">En ligne : {online.map((u) => u.name).join(', ')}</p>{/if}
+		{#if archived}<p class="info archived-note">Cette table est archivée : elle est en lecture seule{isMj ? '. Tu peux la réactiver dans les réglages' : ''}.</p>{/if}
+		{#if table.pinned_message}
+			<aside class="pinned surface" aria-label="Message du MJ">
+				<p class="eyebrow">Message du MJ</p>
+				<p class="pinned-text">{table.pinned_message}</p>
+			</aside>
+		{/if}
 		{#if leaving}<p class="info">Tes personnages resteront à la table, masqués aux autres joueurs.</p>{/if}
 		<p class="notice" role="status" aria-live="polite">{notice}</p>
 
@@ -214,50 +325,117 @@
 						<label class="field">Code d’invitation (l’ancien cessera de marcher) <input bind:value={codeValue} autocomplete="off" /></label>
 						<button class="btn">Changer le code</button>
 					</form>
+					<form onsubmit={savePinned}>
+						<label class="field">Message épinglé (vide pour le retirer) <textarea bind:value={pinnedValue} rows="3"></textarea></label>
+						<button class="btn">Épingler</button>
+					</form>
+					<div class="mj-members">
+						<p class="label">Joueurs</p>
+						<ul>
+							{#each members.filter((x) => x.user_id !== me) as m (m.user_id)}
+								<li>
+									<span class="who">{m.display_name}</span>
+									<button type="button" class={['btn', 'small', { primary: confirmTransfer === m.user_id }]} onclick={() => transfer(m)}>
+										{confirmTransfer === m.user_id ? 'Confirmer : lui passer le rôle de MJ' : 'Passer MJ'}
+									</button>
+									<button type="button" class={['btn', 'small', { primary: confirmRemove === m.user_id }]} onclick={() => kick(m)}>
+										{confirmRemove === m.user_id ? 'Confirmer le retrait' : 'Retirer'}
+									</button>
+								</li>
+							{:else}
+								<li class="faint">Aucun autre joueur pour l’instant.</li>
+							{/each}
+						</ul>
+						{#if confirmTransfer || confirmRemove}
+							<button type="button" class="btn small" onclick={() => ((confirmTransfer = ''), (confirmRemove = ''))}>Annuler</button>
+						{/if}
+					</div>
+					<div class="archive">
+						<p class="label">Archiver</p>
+						<p class="faint">Une table archivée passe en bas de « Mes tables », en lecture seule. Rien n’est supprimé.</p>
+						<button type="button" class="btn" onclick={toggleArchive}>{archived ? 'Réactiver la table' : 'Archiver la table'}</button>
+					</div>
 				{/if}
 			</div>
 		</details>
 
+		<Counters {table} editable={isMj && !archived} onsaved={(key, value) => (table = { ...table!, [key]: value })} />
+
 		<JournalBlock entries={journal} {members} href={journalHref} />
+
+		<QuestBlock tableId={table.id} {me} {isMj} readonly={archived} bind:body={questBody} updatedAt={questUpdated} bind:steps={questSteps} onchanged={() => live?.pingQuest()} />
 
 		<section class="block">
 			<div class="block-head">
 				<h2>Mes personnages</h2>
-				<form class="create" onsubmit={onCreate}>
+				{#if !archived}<form class="create" onsubmit={onCreate}>
 					<label class="field">
 						<span class="sr">Nom du nouveau personnage</span>
 						<input bind:value={newCharName} placeholder="Nom du nouveau personnage" autocomplete="off" />
 					</label>
 					<button class="btn primary" disabled={creating}>Créer un personnage</button>
-				</form>
+				</form>{/if}
 			</div>
-			{#if mine.length === 0}
+			{#if mine.active.length + mine.inactive.length === 0}
 				<p class="info">Tu n'as pas encore de personnage à cette table.</p>
 			{:else}
-				<ul class="grid">
-					{#each mine as c, i (c.id)}
-						<li class="enter" style="animation-delay: {i * 60}ms">
-							<CharacterCard row={c} href={ficheHref(c)} mine ondeleted={(id) => (characters = characters.filter((x) => x.id !== id))} />
-						</li>
-					{/each}
-				</ul>
+				{#snippet myCard(c: TableCharacter, i: number)}
+					<li class="enter" style="animation-delay: {i * 60}ms">
+						<CharacterCard
+							row={c}
+							tableId={table!.id}
+							href={ficheHref(c)}
+							mine
+							{myTables}
+							readonly={archived}
+							ondeleted={(id) => replaceChar(id, null)}
+							onchanged={(next) => replaceChar(c.id, next)}
+						/>
+					</li>
+				{/snippet}
+				{#if mine.active.length}
+					<ul class="grid">
+						{#each mine.active as c, i (c.id)}{@render myCard(c, i)}{/each}
+					</ul>
+				{/if}
+				{#if mine.inactive.length}
+					<details class="inactive">
+						<summary>Personnages inactifs ({mine.inactive.length})</summary>
+						<ul class="grid">
+							{#each mine.inactive as c, i (c.id)}{@render myCard(c, i)}{/each}
+						</ul>
+					</details>
+				{/if}
 			{/if}
 		</section>
 
 		<section class="block">
 			<h2>Les autres personnages</h2>
-			{#if others.length === 0}
+			{#if others.active.length + others.inactive.length === 0}
 				<p class="info">Aucun autre personnage n'est visible pour l'instant.</p>
 			{:else}
-				<ul class="grid">
-					{#each others as c, i (c.id)}
-						<li class="enter" style="animation-delay: {i * 60}ms">
-							<CharacterCard row={c} href={ficheHref(c)} mine={false} ownerName={nameOf(c.owner_id)} />
-						</li>
-					{/each}
-				</ul>
+				{#snippet otherCard(c: TableCharacter, i: number)}
+					<li class="enter" style="animation-delay: {i * 60}ms">
+						<CharacterCard row={c} tableId={table!.id} href={ficheHref(c)} mine={false} ownerName={nameOf(c.owner_id)} hiddenForMj={!c.linkVisible} />
+					</li>
+				{/snippet}
+				{#if others.active.length}
+					<ul class="grid">
+						{#each others.active as c, i (c.id)}{@render otherCard(c, i)}{/each}
+					</ul>
+				{/if}
+				{#if others.inactive.length}
+					<details class="inactive">
+						<summary>Personnages inactifs ({others.inactive.length})</summary>
+						<ul class="grid">
+							{#each others.inactive as c, i (c.id)}{@render otherCard(c, i)}{/each}
+						</ul>
+					</details>
+				{/if}
 			{/if}
 		</section>
+
+		<FateLinks characters={visibleToAll} />
 	{/if}
 </div>
 
@@ -276,6 +454,87 @@
 		background: var(--chip);
 		color: var(--text2);
 		font-size: 14px;
+	}
+	.dot {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		margin-right: 6px;
+		border-radius: 50%;
+		background: #5fd38d;
+		box-shadow: 0 0 0 3px color-mix(in srgb, #5fd38d 30%, transparent);
+	}
+	.online {
+		margin: -16px 0 0;
+		font-size: 14px;
+		color: var(--muted);
+	}
+	.pinned {
+		padding: 18px 24px;
+		border-left: 3px solid var(--acc);
+	}
+	.pinned-text {
+		margin: 4px 0 0;
+		white-space: pre-wrap;
+		line-height: 1.6;
+	}
+	.archived-note {
+		color: var(--acc2);
+	}
+	.forms textarea {
+		width: 100%;
+		padding-block: 10px;
+		line-height: 1.5;
+		resize: vertical;
+	}
+	.label {
+		margin: 0;
+		font-weight: 500;
+		color: var(--sub);
+	}
+	.faint {
+		margin: 0;
+		color: var(--muted);
+		font-size: 14px;
+	}
+	.mj-members ul {
+		list-style: none;
+		margin: 8px 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.mj-members li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.mj-members .who {
+		flex: 1;
+		min-width: 120px;
+	}
+	.btn.small {
+		min-height: 40px;
+		padding: 0 14px;
+		font-size: 13px;
+	}
+	.archive {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		align-items: flex-start;
+	}
+	.inactive summary {
+		cursor: pointer;
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		color: var(--sub);
+	}
+	.inactive .grid {
+		margin-top: 12px;
 	}
 	.members li.gm {
 		background: var(--acc);
