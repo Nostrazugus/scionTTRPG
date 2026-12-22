@@ -10,6 +10,11 @@ begin
 end $$;
 drop table if exists public.quest_steps;
 drop table if exists public.table_quests;
+-- synchro avec l'ancien site (22/12)
+drop trigger if exists scion_sync_origin_link on public.characters;
+drop trigger if exists scion_hide_on_leave on public.table_members;
+drop function if exists public.scion_sync_origin_link();
+drop function if exists public.scion_hide_on_leave();
 drop policy if exists characters_select_mj on public.characters;
 drop policy if exists characters_select_linked on public.characters;
 drop table if exists public.character_tables;
