@@ -46,6 +46,60 @@ export interface HealthMark {
 	/** Blessure liée : `blessure.id` de la Condition. */
 	blessure?: string;
 }
+/** Cases d'un type de santé : combien par Segment, et leur pénalité. */
+export interface SegmentRow {
+	count: number;
+	casesBonus: number;
+	penalite: number;
+}
+export interface Segment {
+	nom: string;
+	marks: Record<string, HealthMark[]>;
+}
+/** Une Forme a sa propre Barre de Vie, faite de Segments identiques. */
+export interface Forme {
+	nom: string;
+	segmentDefinition: Record<string, SegmentRow>;
+	segments: Segment[];
+}
+export interface Gear {
+	equipe: boolean;
+	nom: string;
+	/** Armes seulement. */
+	portee?: string;
+	etiquettes: string[];
+}
+export interface Contact {
+	nom: string;
+	rencontre: string;
+	lienType: string;
+	lienNiveau: number;
+	lienDestin: string;
+	lienDestinNiveau: number;
+}
+export interface PastDeed {
+	nom: string;
+	statut: string;
+	legende: number | '';
+}
+export interface Note {
+	titre: string;
+	texte: string;
+}
+export interface CombatLore {
+	initiative: number | '';
+	mouvement: number | '';
+	defense: number | '';
+	formes: Forme[];
+	armes: Gear[];
+	armures: Gear[];
+	contacts: Contact[];
+	actesPasses: PastDeed[];
+	notesBlocs: Note[];
+}
+/** Types de cases de santé, dans l'ordre ; « Sain » est l'Armure Dure. */
+export const SANTE = ['Sain', 'Contusion', 'Meurtri', 'Mutilé', 'Hors-Jeu'];
+
 export interface Echelle {
 	id: string;
 	type: string;
@@ -138,7 +192,8 @@ export type AxisKey = 'vertuAxisDivin' | 'vertuAxisTitan' | 'vertuAxisMythos' | 
 export type Sheet = FicheData &
 	typeof DEFAULTS &
 	Powers &
-	Privileges & {
+	Privileges &
+	CombatLore & {
 		titres: string[];
 		attr: Record<string, Dot[]>;
 		comp: Record<string, Skill>;
@@ -268,6 +323,7 @@ export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: s
 	out.techniquesChoisies = complete(d.techniquesChoisies, () => ({ domaine: '', nom: '' }));
 	out.rituels = complete<Powers['rituels'][0]>(d.rituels, () => ({ nom: '', etapes: [] })).map((r) => ({ ...r, etapes: Array.isArray(r.etapes) ? r.etapes : [] }));
 	preparePrivileges(out, d);
+	prepareCombatLore(out, d);
 	out.echelles = complete<Echelle>(d.echelles, () => ({ id: newId('ech'), type: '', niveau: '' }));
 	return out;
 }
@@ -296,6 +352,62 @@ function preparePrivileges(out: Sheet, d: FicheData) {
 		// Anciennes fiches : un seul Titre, dans un autre champ.
 		if (!Array.isArray(g.titresLegendaires)) g.titresLegendaires = [];
 		if (!g.titresLegendaires.length && typeof g.titreLegendaire === 'string' && g.titreLegendaire) g.titresLegendaires = [g.titreLegendaire];
+	}
+}
+
+export const newContact = (): Contact => ({ nom: '', rencontre: '', lienType: '', lienNiveau: 0, lienDestin: '', lienDestinNiveau: 0 });
+export const newForme = (nom = ''): Forme => ({ nom, segmentDefinition: Object.fromEntries(SANTE.map((t) => [t, { count: 0, casesBonus: 0, penalite: 0 }])), segments: [] });
+
+/** Autant de cases que le demande la Forme. Celles en trop sont gardées, sans être montrées. */
+export function fitSegments(forme: Forme) {
+	for (const s of forme.segments)
+		for (const t of SANTE) {
+			const { count, casesBonus } = forme.segmentDefinition[t];
+			while (s.marks[t].length < count + casesBonus) s.marks[t].push({ checked: false, description: '' });
+		}
+}
+
+function prepareForme(raw: unknown): Forme {
+	const old = isObject(raw) ? raw : {};
+	const def = isObject(old.segmentDefinition) ? old.segmentDefinition : {};
+	const forme = {
+		...old,
+		nom: typeof old.nom === 'string' ? old.nom : '',
+		segmentDefinition: Object.fromEntries(SANTE.map((t) => [t, { count: 0, casesBonus: 0, penalite: 0, ...(isObject(def[t]) ? def[t] : {}) }])),
+		segments: complete<Segment>(old.segments, () => ({ nom: '', marks: {} }))
+	};
+	for (const s of forme.segments) {
+		const marks: Record<string, unknown> = isObject(s.marks) ? s.marks : {};
+		// Très anciennes fiches : une case était un simple vrai ou faux.
+		s.marks = Object.fromEntries(
+			SANTE.map((t) => [t, (Array.isArray(marks[t]) ? marks[t] : []).map((m: unknown) => (isObject(m) ? { checked: false, description: '', ...m } : { checked: m === true, description: '' }))])
+		);
+	}
+	fitSegments(forme);
+	return forme;
+}
+
+function prepareCombatLore(out: Sheet, d: FicheData) {
+	for (const k of ['initiative', 'mouvement', 'defense'] as const) out[k] = d[k] === '' || Number.isNaN(Number(d[k])) ? '' : Number(d[k] ?? 0);
+	const raw = out as Record<string, unknown>;
+	let formes = Array.isArray(d.formes) ? d.formes : [];
+	// Anciennes fiches : une seule Barre de Vie, hors de toute Forme.
+	if (!formes.length && (d.segmentDefinition || (Array.isArray(d.segments) && d.segments.length)))
+		formes = [{ nom: 'Forme de base', segmentDefinition: d.segmentDefinition, segments: d.segments }];
+	delete raw.segmentDefinition;
+	delete raw.segments;
+	out.formes = formes.map(prepareForme);
+	out.armes = complete<Gear>(d.armes, () => ({ equipe: false, nom: '', portee: '', etiquettes: [] }));
+	out.armures = complete<Gear>(d.armures, () => ({ equipe: false, nom: '', etiquettes: [] }));
+	for (const g of [...out.armes, ...out.armures]) if (!Array.isArray(g.etiquettes)) g.etiquettes = [];
+	out.contacts = complete<Contact>(d.contacts, newContact);
+	const deeds = (Array.isArray(d.actesPasses) ? d.actesPasses : []).map((a: unknown) => (typeof a === 'string' ? { nom: a } : a));
+	out.actesPasses = complete<PastDeed>(deeds, () => ({ nom: '', statut: '', legende: '' }));
+	out.notesBlocs = complete<Note>(d.notesBlocs, () => ({ titre: '', texte: '' }));
+	// Anciennes fiches : un seul texte libre.
+	if (typeof d.notes === 'string') {
+		if (d.notes.trim()) out.notesBlocs.unshift({ titre: 'Notes', texte: d.notes });
+		delete raw.notes;
 	}
 }
 

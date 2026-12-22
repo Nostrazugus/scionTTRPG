@@ -100,6 +100,23 @@
 	background: var(--c, var(--acc));
 	border-color: var(--c, var(--acc));
 }
+/* Issue d'un Acte : réussi ou échoué. */
+.sheet .won {
+	--c: #55ad74;
+}
+.sheet .lost {
+	--c: #cf5b58;
+}
+.sheet .tick:is(.won, .lost)::before {
+	content: '✓';
+	font: 700 14px/1 var(--body);
+	display: grid;
+	place-items: center;
+	color: #0f0e14;
+}
+.sheet .tick.lost::before {
+	content: '✕';
+}
 .sheet .tick:disabled {
 	cursor: default;
 }

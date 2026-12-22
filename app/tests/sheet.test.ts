@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyChemins, competenceTaken, deedState, nameGuideCascade, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
-import { COMPETENCES, prepareSheet, readExport, sameContent } from '../src/lib/fiche/sheet.ts';
+import { COMPETENCES, prepareSheet, readExport, sameContent, fitSegments } from '../src/lib/fiche/sheet.ts';
 
 test('ouvrir une fiche ne perd aucun champ, même inconnu ou pas encore repris', () => {
 	const raw = {
@@ -11,7 +11,7 @@ test('ouvrir une fiche ne perd aucun champ, même inconnu ou pas encore repris',
 		conditions: [{ name: 'Blessé', effet: '', resolution: '', check: true, mj: true }]
 	};
 	const d = prepareSheet(raw) as Record<string, any>;
-	for (const k of ['champInconnu', 'notes', 'conditions'] as const) assert.deepEqual(d[k], raw[k]);
+	for (const k of ['champInconnu', 'conditions'] as const) assert.deepEqual(d[k], raw[k]);
 	assert.deepEqual({ nom: d.reliques[0].nom, x: d.reliques[0].x }, raw.reliques[0]);
 	assert.deepEqual(d.comp.culture, raw.comp.culture);
 	assert.equal(d.comp.vieille, 3);
@@ -122,4 +122,32 @@ test('Cascade d’un Guide : créée une fois, puis renommée', () => {
 	nameGuideCascade(d, slot, 'C');
 	nameGuideCascade(d, slot, 'Conseil');
 	assert.deepEqual(d.cascades.map((c) => [c.id, c.nom]), [[slot.cascadeRef, 'Conseil']]);
+});
+
+test('Combat & Lore : anciennes formes converties, ouverture sans effet la seconde fois', () => {
+	const d = prepareSheet({
+		initiative: '5',
+		segmentDefinition: { Meurtri: { count: 1, casesBonus: 1, penalite: 2 } },
+		segments: [{ nom: 'Corps', marks: { Meurtri: [true] } }],
+		actesPasses: ['Vaincre Fenrir'],
+		notes: 'ancien texte'
+	} as never);
+	assert.equal(d.initiative, 5);
+	assert.equal(d.formes[0].nom, 'Forme de base');
+	assert.deepEqual(d.formes[0].segments[0].marks.Meurtri.map((m) => m.checked), [true, false]);
+	assert.deepEqual(d.actesPasses, [{ nom: 'Vaincre Fenrir', statut: '', legende: '' }]);
+	assert.deepEqual(d.notesBlocs, [{ titre: 'Notes', texte: 'ancien texte' }]);
+	assert.ok(!('notes' in d) && !('segments' in d));
+	assert.deepEqual(prepareSheet(d as never), d);
+});
+
+test('Barre de Vie : réduire les cases ne perd pas les Blessures déjà notées', () => {
+	const d = prepareSheet({ formes: [{ nom: 'F', segmentDefinition: { Meurtri: { count: 2 } }, segments: [{ nom: 'S' }] }] } as never);
+	const [f] = d.formes;
+	f.segments[0].marks.Meurtri[1].checked = true;
+	f.segmentDefinition.Meurtri.count = 1;
+	fitSegments(f);
+	f.segmentDefinition.Meurtri.count = 3;
+	fitSegments(f);
+	assert.deepEqual(f.segments[0].marks.Meurtri.map((m) => m.checked), [false, true, false]);
 });
