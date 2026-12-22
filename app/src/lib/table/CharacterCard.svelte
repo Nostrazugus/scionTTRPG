@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { characterName, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
+	import { characterName, levels, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
 	import {
 		deleteCharacter,
 		linkCharacter,
@@ -26,11 +26,14 @@
 		myTables?: TableRow[];
 		/** Table archivée : rien ne se modifie. */
 		readonly?: boolean;
+		/** Seule la partie du haut est affichée. */
+		collapsed?: boolean;
+		oncollapse?: () => void;
 		ondeleted?: (id: string) => void;
 		/** Retiré de cette table, ou statut changé : la page se met à jour. */
 		onchanged?: (row: TableCharacter | null) => void;
 	}
-	let { row, tableId, href, mine, ownerName, hiddenForMj = false, myTables = [], readonly = false, ondeleted, onchanged }: Props = $props();
+	let { row, tableId, href, mine, ownerName, hiddenForMj = false, myTables = [], readonly = false, collapsed = false, oncollapse, ondeleted, onchanged }: Props = $props();
 
 	// Valeur de départ seulement : ensuite la case suit les clics (et revient en arrière si la base refuse).
 	// svelte-ignore state_referenced_locally
@@ -44,6 +47,9 @@
 	let confirming = $state(false);
 
 	const d = $derived(row.data ?? {});
+	const tracks = $derived(levels(d));
+	const foldable = $derived(mine && !readonly);
+	const uid = $props.id();
 	const line = $derived([RANG_LABELS[d.rangTier ?? ''], d.pantheon, parentage(d)].filter(Boolean).join(' · '));
 
 	async function toggle() {
@@ -118,14 +124,20 @@
 </script>
 
 <article class="card surface">
-	<a class="main" {href}>
-		<span class="ring" aria-hidden="true">{d.legendTotal ?? 0}</span>
-		<span class="body">
-			<span class="name">{characterName(row)}</span>
+	<div class="main">
+		<span class={['ring', tracks[0].id]}><b>{tracks[0].value}</b><small>{tracks[0].label}</small></span>
+		<div class="body">
+			<a class="name" {href}>{characterName(row)}</a>
 			{#if line}<span class="meta">{line}</span>{/if}
-			{#if status !== 'actif' || hiddenForMj || row.tableIds.length > 1}
+			{#if tracks.length > 1}
+				<span class="tags">
+					{#each tracks.slice(1) as l (l.id)}<span class={['tag', 'level', l.id]}>{l.label} <b>{l.value}</b></span>{/each}
+				</span>
+			{/if}
+			{#if status !== 'actif' || hiddenForMj || (foldable && collapsed && !visible) || row.tableIds.length > 1}
 				<span class="tags">
 					{#if status !== 'actif'}<span class="tag">{STATUS_LABELS[status]}</span>{/if}
+					{#if foldable && collapsed && !visible}<span class="tag">Masqué</span>{/if}
 					{#if hiddenForMj}<span class="tag" title="Masqué aux autres joueurs : tu le vois parce que tu es MJ.">Masqué · vu par le MJ</span>{/if}
 					{#if row.tableIds.length > 1}<span class="tag" title="La même fiche est partagée entre plusieurs tables.">Sur {row.tableIds.length} tables</span>{/if}
 				</span>
@@ -134,10 +146,20 @@
 				{#if ownerName}{ownerName} ·{/if}
 				{#if row.updated_at}modifiée {relativeTime(row.updated_at)}{:else}jamais modifiée{/if}
 			</span>
-		</span>
-	</a>
+		</div>
+		<div class="corner">
+			<a class="open" {href} aria-label="Ouvrir la fiche de {characterName(row)}">Fiche →</a>
+			{#if foldable}
+				<button type="button" class="fold" aria-expanded={!collapsed} aria-controls="{uid}-options" aria-label="Options de {characterName(row)}" title={collapsed ? 'Déplier' : 'Replier'} onclick={oncollapse}>
+					<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				</button>
+			{/if}
+		</div>
+	</div>
 
-	{#if mine && !readonly}
+	{#if foldable}
+		<div class={['options', { collapsed }]} id="{uid}-options" inert={collapsed}>
+		<div>
 		<div class="actions">
 			<button
 				type="button"
@@ -184,6 +206,8 @@
 				<button type="button" class="ghost" onclick={share} disabled={busy || !shareTo}>Partager</button>
 			</div>
 		{/if}
+		</div>
+		</div>
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 </article>
@@ -204,16 +228,22 @@
 	}
 	.main {
 		display: flex;
-		gap: 18px;
-		align-items: center;
-		padding: 22px;
-		color: inherit;
-		text-decoration: none;
+		position: relative;
+		gap: 16px;
+		align-items: flex-start;
+		padding: 20px;
 	}
 	.ring {
-		width: 64px;
-		height: 64px;
 		flex-shrink: 0;
+		width: 68px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+	}
+	.ring b {
+		width: 60px;
+		height: 60px;
 		border-radius: 50%;
 		border: 1px dashed var(--line2);
 		display: grid;
@@ -221,6 +251,71 @@
 		font: 400 26px var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc);
+	}
+	.ring small {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.level {
+		border: 1px solid var(--line2);
+	}
+	.conscience,
+	.conscience b {
+		border-color: #a78bfa;
+		color: color-mix(in srgb, #a78bfa 70%, var(--text));
+	}
+	.heritage,
+	.heritage b {
+		border-color: #4fb38a;
+		color: color-mix(in srgb, #4fb38a 70%, var(--text));
+	}
+	.corner {
+		position: relative;
+		z-index: 1;
+		margin: -4px -4px 0 auto;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 6px;
+	}
+	.open {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 16px;
+		border-radius: 999px;
+		background: var(--acc);
+		color: var(--onacc);
+		font-size: 14px;
+		font-weight: 500;
+		white-space: nowrap;
+		text-decoration: none;
+	}
+	.fold {
+		width: 44px;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--line);
+		background: none;
+		color: var(--sub);
+	}
+	.fold svg {
+		transition: transform 0.35s var(--ease-out);
+	}
+	.fold[aria-expanded='true'] svg {
+		transform: rotate(180deg);
+	}
+	.options {
+		display: grid;
+		grid-template-rows: 1fr;
+		transition: grid-template-rows 0.35s var(--ease-out);
+	}
+	.options.collapsed {
+		grid-template-rows: 0fr;
+	}
+	.options > div {
+		min-height: 0;
+		overflow: hidden;
 	}
 	.body {
 		display: flex;
@@ -231,6 +326,15 @@
 	.name {
 		font: 400 24px/1.15 var(--disp);
 		color: var(--text);
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+	/* Toute la partie du haut ouvre aussi la fiche. */
+	.name::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: var(--radius);
 	}
 	.meta {
 		font-size: 14px;

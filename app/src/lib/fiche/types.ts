@@ -23,6 +23,10 @@ export interface FicheData {
 	rangTier?: RangTier;
 	legendTotal?: number;
 	legendSpent?: number;
+	/** Niveau de Conscience, si « Conscience du Mythos » est coché. */
+	mythosTotal?: number;
+	/** Niveau d'Héritage, pour un Héritier Draconique. */
+	heritageTotal?: number;
 	[key: string]: unknown;
 }
 
@@ -55,6 +59,20 @@ export function characterName(row: CharacterRow): string {
 	if (fromSheet) return fromSheet;
 	if (row.name && row.name !== '(Sans nom)') return row.name;
 	return 'Sans nom';
+}
+
+export interface Level {
+	id: 'legende' | 'conscience' | 'heritage';
+	label: string;
+	value: number;
+}
+/** Niveaux du personnage, avec les mêmes règles que la fiche : la Conscience et l'Héritage seulement s'il y a droit. */
+export function levels(d: FicheData): Level[] {
+	const out: Level[] = [{ id: 'legende', label: 'Légende', value: Number(d.legendTotal) || 0 }];
+	if (d.conscienceMythos) out.push({ id: 'conscience', label: 'Conscience', value: Number(d.mythosTotal) || 0 });
+	if (d.heritierDraconique) out.push({ id: 'heritage', label: 'Héritage', value: Number(d.heritageTotal) || 0 });
+	// Un personnage sans Légende (Mythos, Héritier) montre d'abord le niveau qui lui sert.
+	return out.length > 1 && !out[0].value ? out.slice(1) : out;
 }
 
 /** Parent divin, titanesque ou Seigneur du Mythos, selon ce qui est rempli. */

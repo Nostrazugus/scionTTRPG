@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { slide } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -133,7 +134,6 @@
 	const mine = $derived(byStatus(characters.filter((c) => c.owner_id === me)));
 	// Les autres joueurs voient les personnages visibles ; le MJ voit tout.
 	const others = $derived(byStatus(characters.filter((c) => c.owner_id !== me && (c.linkVisible || isMj))));
-	const visibleToAll = $derived(characters.filter((c) => c.linkVisible));
 	function replaceChar(id: string, next: TableCharacter | null) {
 		characters = next ? characters.map((c) => (c.id === id ? next : c)) : characters.filter((c) => c.id !== id);
 	}
@@ -221,7 +221,32 @@
 		}, `${m.display_name} est maintenant MJ de la table.`);
 	}
 
-	/* Pseudo et réglages MJ */
+	/* Personnages repliés, retenus sur cet appareil */
+	const FOLDED = 'scion-personnages-replies';
+	let folded: string[] = $state(readFolded());
+	function readFolded(): string[] {
+		try {
+			const saved: unknown = JSON.parse(localStorage.getItem(FOLDED) ?? '[]');
+			return Array.isArray(saved) ? saved.filter((x) => typeof x === 'string') : [];
+		} catch {
+			return [];
+		}
+	}
+	function setFolded(ids: string[]) {
+		folded = ids;
+		try {
+			localStorage.setItem(FOLDED, JSON.stringify(ids));
+		} catch {
+			// Navigation privée : le choix reste le temps de la visite.
+		}
+	}
+	const myIds = $derived([...mine.active, ...mine.inactive].map((c) => c.id));
+	const allFolded = $derived(myIds.every((id) => folded.includes(id)));
+	/** Les personnages des autres tables gardent leur état. */
+	const foldAll = () => setFolded([...folded.filter((id) => !myIds.includes(id)), ...(allFolded ? [] : myIds)]);
+
+	/* Pseudo et réglages */
+	let settings = $state(false);
 	let pseudo = $state('');
 	let renameValue = $state('');
 	let codeValue = $state('');
@@ -291,6 +316,7 @@
 			<a class="btn" href={resolve('/codex')} target="_blank" rel="noopener">Codex</a>
 			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
 			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
+			<button type="button" class={['btn', { on: settings }]} aria-expanded={settings} aria-controls="reglages" onclick={() => (settings = !settings)}>Réglages</button>
 			{#if !isMj}
 				{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
 				<button type="button" class={['btn', { primary: leaving }]} onclick={leave}>
@@ -298,19 +324,10 @@
 				</button>
 			{/if}
 		</nav>
-		{#if online.length > 1}<p class="online">En ligne : {online.map((u) => u.name).join(', ')}</p>{/if}
-		{#if archived}<p class="info archived-note">Cette table est archivée : elle est en lecture seule{isMj ? '. Tu peux la réactiver dans les réglages' : ''}.</p>{/if}
-		{#if table.pinned_message}
-			<aside class="pinned surface" aria-label="Message du MJ">
-				<p class="eyebrow">Message du MJ</p>
-				<p class="pinned-text">{table.pinned_message}</p>
-			</aside>
-		{/if}
 		{#if leaving}<p class="info">Tes personnages resteront à la table, masqués aux autres joueurs.</p>{/if}
 		<p class="notice" role="status" aria-live="polite">{notice}</p>
-
-		<details class="settings surface">
-			<summary>Réglages{isMj ? ' de la table' : ''}</summary>
+		{#if settings}
+			<section class="settings surface" id="reglages" aria-label="Réglages" transition:slide={{ duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 }}>
 			<div class="forms">
 				<form onsubmit={savePseudo}>
 					<label class="field">Mon pseudo à cette table <input bind:value={pseudo} autocomplete="nickname" /></label>
@@ -357,17 +374,21 @@
 					</div>
 				{/if}
 			</div>
-		</details>
-
-		<Counters {table} editable={isMj && !archived} onsaved={(key, value) => (table = { ...table!, [key]: value })} />
-
-		<JournalBlock entries={journal} {members} href={journalHref} />
-
-		<QuestBlock tableId={table.id} {me} {isMj} readonly={archived} bind:body={questBody} updatedAt={questUpdated} bind:steps={questSteps} onchanged={() => live?.pingQuest()} />
+			</section>
+		{/if}
+		{#if online.length > 1}<p class="online">En ligne : {online.map((u) => u.name).join(', ')}</p>{/if}
+		{#if archived}<p class="info archived-note">Cette table est archivée : elle est en lecture seule{isMj ? '. Tu peux la réactiver dans les réglages' : ''}.</p>{/if}
+		{#if table.pinned_message}
+			<aside class="pinned surface" aria-label="Message du MJ">
+				<p class="eyebrow">Message du MJ</p>
+				<p class="pinned-text">{table.pinned_message}</p>
+			</aside>
+		{/if}
 
 		<section class="block">
 			<div class="block-head">
 				<h2>Mes personnages</h2>
+				{#if !archived && myIds.length > 1}<button type="button" class="btn small" onclick={foldAll}>{allFolded ? 'Tout déplier' : 'Tout replier'}</button>{/if}
 				{#if !archived}<form class="create" onsubmit={onCreate}>
 					<label class="field">
 						<span class="sr">Nom du nouveau personnage</span>
@@ -388,6 +409,8 @@
 							mine
 							{myTables}
 							readonly={archived}
+							collapsed={folded.includes(c.id)}
+							oncollapse={() => setFolded(folded.includes(c.id) ? folded.filter((id) => id !== c.id) : [...folded, c.id])}
 							ondeleted={(id) => replaceChar(id, null)}
 							onchanged={(next) => replaceChar(c.id, next)}
 						/>
@@ -435,7 +458,14 @@
 			{/if}
 		</section>
 
-		<LinksBlock characters={visibleToAll} />
+		<Counters {table} editable={isMj && !archived} onsaved={(key, value) => (table = { ...table!, [key]: value })} />
+
+		<JournalBlock entries={journal} {members} href={journalHref} />
+
+		<QuestBlock tableId={table.id} {me} {isMj} readonly={archived} bind:body={questBody} updatedAt={questUpdated} bind:steps={questSteps} onchanged={() => live?.pingQuest()} />
+
+		<!-- Liens et Liens du Destin : pour le MJ seulement. -->
+		{#if isMj}<LinksBlock {characters} />{/if}
 	{/if}
 </div>
 
@@ -553,19 +583,11 @@
 	.settings {
 		padding: 0 24px;
 	}
-	.settings summary {
-		min-height: 52px;
-		display: flex;
-		align-items: center;
-		cursor: pointer;
-		color: var(--sub);
-		font-weight: 500;
-	}
 	.forms {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
 		gap: 20px;
-		padding: 4px 0 24px;
+		padding: 24px 0;
 	}
 	.forms form {
 		display: flex;
@@ -589,6 +611,13 @@
 	}
 	.block h2 {
 		font-size: 28px;
+		color: var(--acc2);
+	}
+	.block-head h2 {
+		margin-right: auto;
+	}
+	.links .on {
+		border-color: var(--acc);
 		color: var(--acc2);
 	}
 	.create {
