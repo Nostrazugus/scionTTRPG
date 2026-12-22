@@ -1,4 +1,4 @@
--- Annule 2026-12-21-table-lot2.sql. Attention : efface les statuts, les liens entre
+-- Annule 2026-12-21-table-lot2.sql et son correctif 2026-12-22-correctif-recursion.sql. Attention : efface les statuts, les liens entre
 -- personnages et tables ajoutés depuis, la quête, le message épinglé, le Momentum et les
 -- Dés Collatéraux de la table. Les personnages eux-mêmes ne sont pas touchés.
 begin;
@@ -13,6 +13,11 @@ drop table if exists public.table_quests;
 drop policy if exists characters_select_mj on public.characters;
 drop policy if exists characters_select_linked on public.characters;
 drop table if exists public.character_tables;
+-- fonctions du correctif du 22/12
+drop function if exists public.scion_char_on_my_mj_table(uuid);
+drop function if exists public.scion_char_visible_to_me(uuid);
+drop function if exists public.scion_is_member(uuid);
+drop function if exists public.scion_owns_character(uuid);
 alter table public.characters drop constraint if exists characters_status_check;
 alter table public.characters drop column if exists status;
 drop policy if exists members_delete_self_or_mj on public.table_members;
