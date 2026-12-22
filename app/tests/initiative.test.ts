@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { add, leave, move, next, setScore, start, swaps, take, taker, type Track } from '../src/lib/initiative/initiative.ts';
+
+const pj = (id: string, score: number) => ({ id, name: id, side: 'pj' as const, shown: true, score });
+const pnj = (id: string, score: number) => ({ id, name: id, side: 'pnj' as const, shown: false, score });
+const order = (t: Track) => t.slots.map((s) => taker(t, s).id).join();
+const fight = () => start([pnj('loup', 2), pj('ana', 2), pj('bo', 4), pnj('ogre', 3)]);
+
+test('du plus haut au plus bas, les joueurs d’abord à égalité', () => assert.equal(order(fight()), 'bo,ogre,ana,loup'));
+
+test('chacun garde sa place au round suivant, échanges compris', () => {
+	let t = fight();
+	t = take(t, t.slots[0].id, 'ana');
+	for (let i = 0; i < 4; i++) t = next(t);
+	assert.deepEqual([t.round, t.current, order(t)], [2, t.slots[0].id, 'ana,ogre,bo,loup']);
+});
+
+test('on n’échange qu’avec son camp, tant que personne n’a agi', () => {
+	const t = fight();
+	assert.deepEqual(swaps(t, t.slots[2]).map((f) => f.id), ['bo']);
+	assert.deepEqual(swaps(next(t), t.slots[2]), []);
+});
+
+test('ajouter, changer un résultat ou déplacer ne change pas qui joue', () => {
+	const t = next(fight());
+	const now = (x: Track) => taker(x, x.slots.find((s) => s.id === x.current)!).id;
+	assert.equal(order(add(t, pj('cy', 3))), 'bo,cy,ogre,ana,loup');
+	assert.equal(now(add(t, pj('cy', 9))), 'ogre');
+	assert.equal(order(setScore(t, t.slots[1].id, 0)), 'bo,ana,loup,ogre');
+	assert.equal(order(move(t, t.slots[3].id, -1)), 'bo,ogre,loup,ana');
+});
+
+test('quitter le combat : le tour passe au suivant, et le dernier sorti finit la piste', () => {
+	let t: Track | null = next(fight());
+	t = leave(t, t.slots[1].id)!;
+	assert.deepEqual([order(t), t.current], ['bo,ana,loup', t.slots[1].id]);
+	while (t && t.slots.length > 1) t = leave(t, t.current);
+	assert.equal(leave(t!, t!.slots[0].id), null);
+});
