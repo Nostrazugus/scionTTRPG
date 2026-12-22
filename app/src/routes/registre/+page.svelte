@@ -15,6 +15,7 @@
 	import DirectTab from '#lib/registre/DirectTab.svelte';
 	import HomeTab from '#lib/registre/HomeTab.svelte';
 	import LieuxTab from '#lib/registre/LieuxTab.svelte';
+	import OutilsTab from '#lib/registre/OutilsTab.svelte';
 	import PjTab from '#lib/registre/PjTab.svelte';
 	import PnjTab from '#lib/registre/PnjTab.svelte';
 	import QuetesTab from '#lib/registre/QuetesTab.svelte';
@@ -22,6 +23,7 @@
 	import SeancesTab from '#lib/registre/SeancesTab.svelte';
 	import Search from '#lib/registre/Search.svelte';
 	import Strip from '#lib/registre/Strip.svelte';
+	import ToileTab from '#lib/registre/ToileTab.svelte';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import { getTableByCode, type TableRow } from '#lib/supabase/tables.ts';
@@ -40,7 +42,9 @@
 		{ id: 'quetes', label: 'Quêtes' },
 		{ id: 'pj', label: 'PJ' },
 		{ id: 'pnj', label: 'PNJ' },
-		{ id: 'lieux', label: 'Lieux' }
+		{ id: 'lieux', label: 'Lieux' },
+		{ id: 'toile', label: 'Toile' },
+		{ id: 'outils', label: 'Outils' }
 	];
 
 	const code = $derived(page.url.searchParams.get('table') ?? '');
@@ -173,7 +177,9 @@
 			{:else if view === 'quetes'}<QuetesTab {c} {id} editing={!!id && editing === id} {onedit} />
 			{:else if view === 'pj'}<PjTab {c} {id} {sheetHref} {journalHref} />
 			{:else if view === 'pnj'}<PnjTab {c} {id} editing={!!id && editing === id} {onedit} />
-			{:else}<LieuxTab {c} {id} editing={!!id && editing === id} {onedit} />{/if}
+			{:else if view === 'lieux'}<LieuxTab {c} {id} editing={!!id && editing === id} {onedit} />
+			{:else if view === 'toile'}<ToileTab {c} />
+			{:else}<OutilsTab {c} {id} />{/if}
 		</div>
 	{/if}
 </div>

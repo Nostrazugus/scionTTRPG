@@ -1,14 +1,16 @@
 <script lang="ts">
+	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import Links from './Links.svelte';
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
+	import PlacesMap from './PlacesMap.svelte';
 	import Remove from './Remove.svelte';
 	import Rich from './Rich.svelte';
 	import Split from './Split.svelte';
 	import Tags from './Tags.svelte';
 	import Txt from './Txt.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
-	import { TYPES_LIEU } from './registre.ts';
+	import { place, TYPES_LIEU } from './registre.ts';
 
 	let { c, id, editing, onedit }: { c: Campaign; id: string; editing: boolean; onedit: (on: boolean) => void } = $props();
 	const l = $derived(c.get('lieux', id));
@@ -22,6 +24,11 @@
 			title="Lieux" {items} selected={id} action="Nouveau" empty="Aucun lieu. Crée le premier." onaction={() => c.add('lieux')} onopen={(x) => c.go('lieux', x)}
 			modes={[{ label: 'Tous' }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }, { label: 'Zone', group: (i) => c.get('lieux', i.id)?.zone || 'Sans zone' }]}
 		/>
+	{/snippet}
+	{#snippet top()}
+		{#if tray.prefs.sansCarte}
+			<button type="button" class="btn quiet" onclick={() => tray.setPref('sansCarte', false)}>Afficher la carte</button>
+		{:else}<PlacesMap {c} selected={id} onhide={() => tray.setPref('sansCarte', true)} />{/if}
 	{/snippet}
 	{#if l}
 		{#key l.id}
@@ -52,6 +59,7 @@
 					<div class="row">
 						<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>
 						<button type="button" class="btn quiet" onclick={() => c.copy('lieux', l.id)}>Copier</button>
+						{#if place(l)}<button type="button" class="btn quiet" onclick={() => (l.lat = l.lng = '')}>Retirer de la carte</button>{/if}
 					</div>
 					<Rich {c} text={l.description} />
 					<div class="two">
@@ -65,6 +73,6 @@
 			{/if}
 		{/key}
 	{:else}
-		<p class="info">Choisis un lieu dans la liste, ou crée le premier.</p>
+		<p class="info">Choisis un lieu dans la liste ou sur la carte.</p>
 	{/if}
 </Split>
