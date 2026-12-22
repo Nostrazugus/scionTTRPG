@@ -1,5 +1,6 @@
 <script lang="ts">
-	import type { RevealKind } from '#lib/supabase/journal.ts';
+	import { unreveal, type Reveal, type RevealKind } from '#lib/supabase/journal.ts';
+	import Remove from '#lib/registre/Remove.svelte';
 	import Lightbox from '#lib/ui/Lightbox.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
 	import ArticleText from './ArticleText.svelte';
@@ -15,6 +16,12 @@
 	const fold = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 	const found = $derived(j.reveals.filter((r) => fold(`${r.title} ${r.subtitle} ${r.body}`).includes(fold(text.trim()))));
 	const count = (k: RevealKind) => j.reveals.filter((r) => r.kind === k).length;
+	let error = $state('');
+	async function drop(r: Reveal) {
+		error = '';
+		await unreveal(r).then(j.reload, (e: Error) => (error = `Non retiré : ${e.message}.`));
+	}
+	const who = (r: Reveal) => (r.everyone ? 'toute la table' : r.targets.map((t) => j.characterName(t.character_id)).join(', '));
 </script>
 
 <div class="row">
@@ -32,16 +39,18 @@
 					<article class="card">
 						<div class="top">
 							{#if r.image}<button type="button" class="see" aria-label="{r.title}, voir l’image en grand" onclick={() => (shown = { path: r.image!, name: r.title })}><Picture path={r.image} name={r.title} size={76} /></button>{/if}
-							<div class="stack"><h3>{r.title}</h3>{#if r.subtitle}<p class="sub">{r.subtitle}</p>{/if}</div>
+							<div class="stack"><h3>{r.title}</h3>{#if j.isNewReveal(r)}<span class="chip gold">Nouveau</span>{/if}{#if r.subtitle}<p class="sub">{r.subtitle}</p>{/if}</div>
 						</div>
 						{#if r.body}<ArticleText text={r.body} />{/if}
-						<p class="sub">Révélé le {longDate(r.revealed_at)}</p>
+						<p class="sub">Révélé le {longDate(r.revealed_at)}{#if j.isMj}{` · vu par ${who(r)}`}{/if}</p>
+						{#if j.isMj}<Remove label="Retirer du Journal" warn="Les joueurs ne le verront plus. Ton registre ne change pas." onremove={() => drop(r)} />{/if}
 					</article>
 				{/each}
 			</div>
 		</section>
 	{/if}
 {/each}
+{#if error}<p role="alert">{error}</p>{/if}
 {#if !found.length}<p class="info">Rien ne correspond.</p>{/if}
 {#if shown}<Lightbox path={shown.path} name={shown.name} onclose={() => (shown = null)} />{/if}
 
@@ -74,6 +83,9 @@
 	.top h3 {
 		font: 400 22px/1.25 var(--disp);
 		color: var(--text);
+	}
+	.top .chip {
+		align-self: flex-start;
 	}
 	.see {
 		padding: 0;

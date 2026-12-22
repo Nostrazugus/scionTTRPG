@@ -3,6 +3,7 @@ import type { ScionData } from '#lib/data/scion-data.ts';
 import type { LiveTrack } from '#lib/initiative/live.svelte.ts';
 import type { Track } from '#lib/initiative/initiative.ts';
 import { getRegistre, listArticles, saveRegistre, sheetDates, type Article } from '#lib/supabase/registre.ts';
+import { listReveals, type Reveal } from '#lib/supabase/journal.ts';
 import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supabase/images.ts';
 import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
@@ -53,6 +54,8 @@ export class Campaign {
 	members = $state.raw<Member[]>([]);
 	characters = $state.raw<TableCharacter[]>([]);
 	articles = $state.raw<Article[]>([]);
+	/** Ce que les joueurs voient déjà dans le Journal. */
+	reveals = $state.raw<Reveal[]>([]);
 	lists = $state.raw<ScionData['lists']>({});
 	/** Fiches ou Journal illisibles pour l'instant. */
 	missing = $state('');
@@ -68,7 +71,8 @@ export class Campaign {
 	static async open(table: TableRow, me: string, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void): Promise<Campaign> {
 		const first = await getRegistre(table.id);
 		const c = new Campaign(table, me, first, initiative, go, openInitiative);
-		await c.reload();
+		// Sans le Journal, le registre s'ouvre quand même.
+		await Promise.all([c.reload(), c.readReveals().catch(() => {})]);
 		return c;
 	}
 	private constructor(table: TableRow, me: string, first: Awaited<ReturnType<typeof getRegistre>>, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void) {
@@ -108,6 +112,9 @@ export class Campaign {
 		} catch (e) {
 			this.missing = `Fiches des joueurs indisponibles : ${(e as Error).message}`;
 		}
+	}
+	async readReveals() {
+		this.reveals = await listReveals(this.table.id);
 	}
 	/** À appeler dans un $effect. */
 	follow(): () => void {

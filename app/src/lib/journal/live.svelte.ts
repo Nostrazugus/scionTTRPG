@@ -76,6 +76,10 @@ export class Journal {
 
 	/* ---------- Qui ---------- */
 	nameOf = (id: string) => this.members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
+	characterName = (id: string) => {
+		const c = this.characters.find((x) => x.id === id);
+		return c ? characterName(c) : 'personnage parti';
+	};
 	readonly mine = $derived(this.characters.filter((c) => c.owner_id === this.me).map((c) => ({ id: c.id, name: characterName(c) })));
 	/** « Brann Olafsson (Léa) », ou « Léa ». */
 	signature = (a: Pick<Article, 'signed_as' | 'author_id'>) => (a.signed_as ? `${a.signed_as} (${this.nameOf(a.author_id)})` : this.nameOf(a.author_id));
@@ -99,6 +103,7 @@ export class Journal {
 	isNew = (a: Article) => this.#fresh(a);
 	newComments = (a: Article) => a.comments.filter(this.#fresh).length;
 	isNewComment = this.#fresh;
+	isNewReveal = (r: Reveal) => !this.isMj && this.#since !== null && Date.parse(r.revealed_at) > this.#since;
 
 	/* ---------- Gestes ---------- */
 	/** Là où vont mes images. */
