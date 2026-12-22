@@ -1,12 +1,14 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { ScionData } from '#lib/data/scion-data.ts';
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
+	import { blocs } from './folds.svelte.ts';
 	import RemoveButton from './RemoveButton.svelte';
 	import { APPROCHES, ATTR_NAMES, COMPETENCES } from './sheet.ts';
-	import { canRaise, changeApproche, prices, raise, refund, spend, traitLevel, undetailed, xpLeft, type Raised } from './xp.ts';
+	import { canRaise, changeApproche, gain, prices, raise, refund, removeGain, spend, traitLevel, undetailed, undetailedGains, xpLeft, type Raised } from './xp.ts';
 
-	/** Tableau des dépenses d'XP, et de quoi en ajouter une en voyant son coût. */
+	/** Gains et dépenses d'XP, chacun repliable, et de quoi en ajouter. */
 	interface Props {
 		editor: SheetEditor;
 		lists: ScionData['lists'];
@@ -42,11 +44,53 @@
 		}
 		nature = target = detail = '';
 	}
+	let gainLabel = $state('');
+	let gained = $state<number | null>(null);
+	const restGained = $derived(undetailedGains(d));
+	function earn() {
+		const n = Math.floor(gained ?? 0);
+		gain(d, gainLabel.trim(), n);
+		editor.notice = `${n} XP ajoutés : total ${d.xpTotale}, reste ${xpLeft(d)}.`;
+		gainLabel = '';
+		gained = null;
+	}
 	const day = (iso: string) => iso.split('-').reverse().join('/');
 </script>
 
-<div class="ledger">
-	<h3>Dépenses</h3>
+{#snippet fold(id: string, title: string, total: number, body: Snippet)}
+	<!-- <details> : se replie aussi quand la fiche est en lecture seule. -->
+	<details bind:open={() => blocs.isOpen(id), (v) => v !== blocs.isOpen(id) && blocs.set(id, v)}>
+		<summary><h3>{title}</h3><span class="cost">{total} XP</span></summary>
+		<div class="ledger">{@render body()}</div>
+	</details>
+{/snippet}
+
+{#snippet gains()}
+	{#if d.xpGains.length || restGained}
+		<ul>
+			{#each d.xpGains as x (x.id)}
+				<li>
+					<span class="date">{day(x.date)}</span>
+					<span class="what"><b>{x.label || 'Gain'}</b></span>
+					<span class="cost">+{x.montant} XP</span>
+					<RemoveButton what="ce gain de {x.montant} XP, et le retirer du total" onremove={() => removeGain(d, x)} />
+				</li>
+			{/each}
+			{#if restGained}
+				<li><span class="date"></span><span class="what"><span>Déjà gagnés, sans détail</span></span><span class="cost">{restGained} XP</span></li>
+			{/if}
+		</ul>
+	{:else}
+		<p class="hint">Aucun gain pour l’instant.</p>
+	{/if}
+	<div class="buy edit-only">
+		<label class="field">Nouveau gain <input type="text" bind:value={gainLabel} placeholder="Séance 12" /></label>
+		<label class="field">XP gagnée <input type="number" min="1" inputmode="numeric" bind:value={gained} placeholder="0" /></label>
+		<button type="button" class="btn primary" disabled={!((gained ?? 0) >= 1)} onclick={earn}>Ajouter au total</button>
+	</div>
+{/snippet}
+
+{#snippet expenses()}
 	{#if d.xpDepenses.length || rest}
 		<ul>
 			{#each d.xpDepenses as x (x.id)}
@@ -82,9 +126,42 @@
 			{/if}
 		</div>
 	{/if}
+{/snippet}
+
+<div>
+	{@render fold('xp-gains', 'Gains', d.xpTotale, gains)}
+	{@render fold('xp-depenses', 'Dépenses', d.xpDepensee, expenses)}
 </div>
 
 <style>
+	details + details {
+		border-top: 1px solid var(--line);
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 48px;
+		cursor: pointer;
+		list-style: none;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary::before {
+		content: '›';
+		width: 12px;
+		text-align: center;
+		font: 400 20px/24px var(--disp);
+		color: var(--acc2);
+		transition: transform 0.25s;
+	}
+	details[open] > summary::before {
+		transform: rotate(90deg);
+	}
+	details[open] > .ledger {
+		padding-bottom: 18px;
+	}
 	.ledger {
 		display: flex;
 		flex-direction: column;

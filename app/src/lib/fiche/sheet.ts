@@ -38,6 +38,8 @@ export interface Condition {
 	check: boolean;
 	/** Condition de Blessure ; `sante` : la case de santé qui l'a créée, vide si elle est ajoutée à la main. */
 	blessure?: { id: string; sante: string };
+	/** Envoyée par le MJ : non modifiable, et le joueur la retire une fois résolue. `vue` : l'onglet Conditions a été ouvert depuis. */
+	mj?: { id: string; vue: boolean };
 }
 /** Une case de santé (onglet Combat). */
 export interface HealthMark {
@@ -196,6 +198,14 @@ export interface XpExpense {
 	cout: number;
 	trait?: { kind: 'attr' | 'comp'; key: string };
 }
+/** De l'XP gagnée ; `label` : « Séance 12 ». */
+export interface XpGain {
+	id: string;
+	/** AAAA-MM-JJ. */
+	date: string;
+	label: string;
+	montant: number;
+}
 export type Resource = 'momentum' | 'desCollateraux' | 'desDivins';
 export type AxisKey = 'vertuAxisDivin' | 'vertuAxisTitan' | 'vertuAxisMythos' | 'rememorationAxis';
 
@@ -212,6 +222,7 @@ export type Sheet = FicheData &
 		conditions: Condition[];
 		echelles: Echelle[];
 		xpDepenses: XpExpense[];
+		xpGains: XpGain[];
 	};
 
 export const ORIGINES = ['Naissance', 'Création', 'Élu', 'Incarnation', 'Reflet', 'Mutant', 'Machine'];
@@ -336,6 +347,7 @@ export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: s
 	preparePrivileges(out, d);
 	prepareCombatLore(out, d);
 	out.xpDepenses = complete<XpExpense>(d.xpDepenses, () => ({ id: newId('xp'), date: '', nature: '', detail: '', cout: 0 }));
+	out.xpGains = complete<XpGain>(d.xpGains, () => ({ id: newId('xp'), date: '', label: '', montant: 0 }));
 	out.echelles = complete<Echelle>(d.echelles, () => ({ id: newId('ech'), type: '', niveau: '' }));
 	return out;
 }

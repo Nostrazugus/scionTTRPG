@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checks } from '../src/lib/fiche/checks.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
-import { canRaise, changeApproche, costOf, raise, refund, spend, undetailed, xpLeft } from '../src/lib/fiche/xp.ts';
+import { canRaise, changeApproche, costOf, gain, raise, refund, removeGain, spend, undetailed, undetailedGains, xpLeft } from '../src/lib/fiche/xp.ts';
 
 const lists = {
 	xp: [{ category: 'Dépense', nom: 'Attribut', detail: '10 XP' }, { category: 'Gain', nom: 'Attribut', detail: '1 XP' }],
@@ -46,4 +46,17 @@ test('alertes : XP, Légende, Dons, Talents manquants, Vocation du parent', () =
 	});
 	assert.deepEqual(checks(d, lists).map((c) => c.key), ['xp-15-10', 'legende-5-4', 'dons-6-5', 'talents-Sage-1', 'parent-Sage']);
 	assert.equal(checks(d, {}).length, 2);
+});
+
+test('gains : ajouter, « déjà comptée », retirer', () => {
+	const d = prepareSheet({ xpTotale: 10 });
+	assert.equal(undetailedGains(d), 10);
+	gain(d, 'Séance 1', 3);
+	assert.equal(d.xpTotale, 13);
+	gain(d, 'Séance 0', 4, true);
+	assert.equal(d.xpTotale, 13);
+	assert.equal(undetailedGains(d), 6);
+	removeGain(d, d.xpGains[0]);
+	assert.equal(d.xpTotale, 10);
+	assert.equal(d.xpGains.length, 1);
 });

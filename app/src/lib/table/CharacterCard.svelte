@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { characterName, levels, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
+	import { characterName, levels, parentage, RANG_LABELS, vocationLine } from '#lib/fiche/types.ts';
 	import {
 		deleteCharacter,
 		linkCharacter,
@@ -53,6 +53,8 @@
 	const foldable = $derived(mine && !readonly);
 	const uid = $props.id();
 	const line = $derived([RANG_LABELS[d.rangTier ?? ''], d.pantheon, parentage(d)].filter(Boolean).join(' · '));
+
+	const vocations = $derived(vocationLine(d));
 
 	async function toggle() {
 		const wanted = !visible;
@@ -134,13 +136,14 @@
 		{#if bubbles.length}
 			<span class="bubbles" role="img" aria-label={bubbles.map((l) => `${l.label} ${l.value}`).join(', ')}>
 				{#each bubbles as l (l.id)}
-					<span class={['bubble', l.id]} style="--size: {24 + 7 * l.value}px"><b>{l.value}</b><small>{l.label[0]}</small></span>
+					<span class={['bubble', l.id]}><b>{l.value}</b><small>{l.label[0]}</small></span>
 				{/each}
 			</span>
 		{/if}
 		<div class="body">
 			<a class="name" {href} title="Ouvrir la fiche">{characterName(row)}</a>
 			{#if line}<span class="meta">{line}</span>{/if}
+			{#if vocations}<span class="meta vocations">{vocations}</span>{/if}
 			{#if status !== 'actif' || hiddenForMj || (foldable && collapsed && !visible) || row.tableIds.length > 1}
 				<span class="tags">
 					{#if status !== 'actif'}<span class="tag">{STATUS_LABELS[status]}</span>{/if}
@@ -236,35 +239,34 @@
 		align-items: center;
 		padding: 20px;
 	}
+	/* Empilées, pour laisser la largeur au nom. */
 	.bubbles {
 		display: flex;
-		align-items: flex-end;
+		flex-direction: column;
 		gap: 6px;
 	}
 	.bubble {
 		--c: var(--acc);
+		box-sizing: border-box;
+		width: 45px;
+		height: 45px;
+		border-radius: 50%;
+		border: 1px solid var(--c);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 2px;
+		justify-content: center;
+		gap: 1px;
 	}
 	.bubble b {
-		width: var(--size);
-		height: var(--size);
-		border-radius: 50%;
-		border: 1px solid var(--c);
-		display: grid;
-		place-items: center;
-		font: 400 calc(var(--size) * 0.2 + 7px) var(--disp);
+		font: 400 17px/1 var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--c);
-		transition:
-			width 0.35s var(--ease-out),
-			height 0.35s var(--ease-out);
 	}
 	.bubble small {
-		font-size: 12px;
-		color: var(--muted);
+		font-size: 11px;
+		line-height: 1;
+		color: var(--sub);
 	}
 	/* Un peu de la couleur du texte : lisible aussi sur les thèmes clairs. */
 	.heritage {
@@ -360,6 +362,9 @@
 	.meta {
 		font-size: 14px;
 		color: var(--sub);
+	}
+	.vocations {
+		color: var(--text2);
 	}
 	.faint {
 		color: var(--muted);
