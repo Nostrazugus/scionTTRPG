@@ -1,7 +1,7 @@
 import { supabase } from './client.ts';
 
-/** Ce que le MJ envoie à un personnage. */
-export type Sent = { kind: 'condition'; name: string; effet: string; resolution: string } | { kind: 'xp'; amount: number; label: string };
+/** Ce que le MJ envoie à un personnage. `seance` : celle du registre qui rapporte cette XP. */
+export type Sent = { kind: 'condition'; name: string; effet: string; resolution: string } | { kind: 'xp'; amount: number; label: string; seance?: string };
 
 /** `envoye` : la fiche ne l'a pas encore vu ; `recu` : Condition active sur la fiche ; `fini` : Condition résolue ou XP prise en compte. */
 export type SendStatus = 'envoye' | 'recu' | 'fini';

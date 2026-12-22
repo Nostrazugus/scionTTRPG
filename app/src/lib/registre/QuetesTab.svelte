@@ -1,0 +1,98 @@
+<script lang="ts">
+	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
+	import Defis from './Defis.svelte';
+	import Links from './Links.svelte';
+	import Listing from './Listing.svelte';
+	import MjNotes from './MjNotes.svelte';
+	import Remove from './Remove.svelte';
+	import Rich from './Rich.svelte';
+	import Split from './Split.svelte';
+	import Tags from './Tags.svelte';
+	import Txt from './Txt.svelte';
+	import type { Campaign } from './campaign.svelte.ts';
+	import { STATUTS, TYPES_QUETE } from './registre.ts';
+
+	let { c, id, editing, onedit }: { c: Campaign; id: string; editing: boolean; onedit: (on: boolean) => void } = $props();
+	const q = $derived(c.get('quetes', id));
+	const rank = (x: { id: string }) => STATUTS.indexOf(c.get('quetes', x.id)?.statut ?? '');
+	const items = $derived(c.of('quetes').sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, 'fr', { numeric: true })));
+	const done = $derived(q?.objectifs.filter((o) => o.fait).length ?? 0);
+	let step = $state('');
+	function addStep(e: SubmitEvent) {
+		e.preventDefault();
+		if (!step.trim()) return;
+		q!.objectifs.push({ texte: step.trim(), fait: false });
+		step = '';
+	}
+</script>
+
+<Split open={!!q} back="Les quêtes" onback={() => c.go('quetes')}>
+	{#snippet list()}
+		<Listing
+			title="Quêtes" {items} selected={id} action="Nouvelle" empty="Aucune quête. Crée la première." onaction={() => c.add('quetes', { statut: 'Active' })} onopen={(x) => c.go('quetes', x)}
+			modes={[{ label: 'En cours', keep: (i) => rank(i) < 3 }, { label: 'Statut', group: (i) => c.get('quetes', i.id)?.statut || '—' }, { label: 'Type', group: (i) => c.get('quetes', i.id)?.type || '—' }]}
+		/>
+	{/snippet}
+	{#if q}
+		{#key q.id}
+			{#if editing}
+				<section class="card">
+					<div class="head"><h2>Quête</h2><button type="button" class="btn primary" onclick={() => onedit(false)}>Terminé</button></div>
+					<Txt label="Titre" bind:value={q.titre} />
+					<div class="two"><Txt label="Type" bind:value={q.type} options={TYPES_QUETE} /><Txt label="Statut" bind:value={q.statut} options={STATUTS} /></div>
+					<Txt label="Résumé" bind:value={q.resume} area />
+					<Txt label="Accroche" bind:value={q.accroche} area />
+					<Txt label="Récompenses" bind:value={q.recompenses} area ph="XP, Légende, Privilèges…" />
+					<Tags e={q} />
+				</section>
+			{:else}
+				<section class="card">
+					<div class="head"><h2 class="title">{q.titre || 'Sans nom'}</h2><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button></div>
+					<div class="row">
+						<span class={['chip', { gold: q.type === 'Principale' }]}>{q.type}</span>
+						<span class={['chip', { good: q.statut === 'Active' }]}>{q.statut}</span>
+						{#if q.cache}<span class="chip secret">Inconnue des PJ</span>{/if}
+						{#each q.tags as t (t)}<span class="chip">#{t}</span>{/each}
+					</div>
+					<Rich {c} text={q.resume} />
+					<Rich {c} label="Accroche" text={q.accroche} />
+				</section>
+			{/if}
+			<section class="card">
+				<div class="head"><h2>Jalons</h2><span class="sub">{q.objectifs.length ? `${done} sur ${q.objectifs.length} · ` : ''}chaque jalon rapporte 1 XP de groupe</span></div>
+				{#if q.objectifs.length}
+					<div class="meter" aria-hidden="true"><div style="width: {(done / q.objectifs.length) * 100}%"></div></div>
+					<ul class="lines">
+						{#each q.objectifs as o, i (o)}
+							<li>
+								<input type="checkbox" bind:checked={o.fait} aria-label="{o.texte || 'Jalon'} : atteint" />
+								{#if editing}<input class="plain step" type="text" bind:value={o.texte} aria-label="Jalon {i + 1}" /><RemoveButton what="ce jalon" onremove={() => q.objectifs.splice(i, 1)} />
+								{:else}<span class="step">{o.texte}</span>{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				<form class="row" onsubmit={addStep}>
+					<input class="plain step" type="text" bind:value={step} placeholder="Ajouter un jalon" aria-label="Nouveau jalon" autocomplete="off" />
+					<button class="btn quiet" disabled={!step.trim()}>Ajouter</button>
+				</form>
+				{#if !editing}<Rich {c} label="Récompenses" text={q.recompenses} />{/if}
+			</section>
+			<Defis {c} e={q} />
+			{#if editing}<Remove label="Supprimer la quête" warn="Les liens qui mènent à elle partent aussi." onremove={() => c.remove('quetes', q.id)} />
+			{:else}<div class="two"><Links {c} id={q.id} /><MjNotes {c} e={q} onwrite={(patch) => Object.assign(q, patch)} /></div>{/if}
+		{/key}
+	{:else}
+		<p class="info">Choisis une quête dans la liste, ou crée la première.</p>
+	{/if}
+</Split>
+
+<style>
+	.step {
+		flex: 1;
+		width: auto;
+	}
+	form {
+		flex-wrap: nowrap;
+	}
+</style>

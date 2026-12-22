@@ -321,7 +321,14 @@
 	</div>
 	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} />{/key}{/if}
 	{#if fighting && initiative?.track}<InitiativePlayer track={initiative.track} mine={[editor.id]} right={tray.open ? 452 : 16} onclose={() => (fighting = false)} />{/if}
-	<SaveDock {editor} />
+	{#snippet imported()}
+		<p>Fiche importée.</p>
+		<div class="actions">
+			<button type="button" class="btn" onclick={() => editor!.undoImport()}>Annuler l’import</button>
+			<button type="button" class="btn" onclick={() => (editor!.beforeImport = null)}>D’accord</button>
+		</div>
+	{/snippet}
+	<SaveDock {editor} message={!!editor.beforeImport && imported} />
 {/if}
 
 <style>

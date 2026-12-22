@@ -1,0 +1,210 @@
+<script lang="ts">
+	import { back, next, position, taker } from '#lib/initiative/initiative.ts';
+	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
+	import Health from './Health.svelte';
+	import Rich from './Rich.svelte';
+	import type { Campaign } from './campaign.svelte.ts';
+	import { conditions, levelText, wounds } from './pj.ts';
+	import { newId, titleOf } from './registre.ts';
+
+	/** L'écran de la partie : combat, scène, groupe et notes. */
+	let { c, sheetHref }: { c: Campaign; sheetHref: (id: string) => string } = $props();
+	const session = $derived(c.session);
+	const scenes = $derived((session?.scenes ?? []).flatMap((x) => c.get('scenes', x) ?? []));
+	const scene = $derived(c.get('scenes', c.v2.scene));
+	const others = $derived(scenes.filter((x) => x.id !== scene?.id));
+	const track = $derived(c.initiative.track);
+	const notes = $derived(c.v2.rapides.filter((n) => n.seance === (session?.id ?? '')).toSorted((a, b) => b.at.localeCompare(a.at)));
+	const clock = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+	let note = $state('');
+	function write(e: SubmitEvent) {
+		e.preventDefault();
+		if (!note.trim()) return;
+		c.v2.rapides.push({ id: newId('note'), at: new Date().toISOString(), texte: note.trim(), seance: session?.id ?? '' });
+		note = '';
+	}
+	/** Une note sans séance rejoint celle qui vient d'être choisie. */
+	function choose(id: string) {
+		for (const n of c.v2.rapides) if (!n.seance) n.seance = id;
+		c.v2.seance = id;
+		c.v2.scene = '';
+	}
+</script>
+
+<div class="live">
+	<div class="col">
+		<section class="card">
+			{#if track}
+				<div class="head">
+					<h2>Combat · Round {track.round}</h2>
+					<div class="row">
+						<button type="button" class="btn quiet" disabled={position(track) === 0} onclick={() => c.setTrack(back(track))}>Revenir</button>
+						<button type="button" class="btn primary" onclick={() => c.setTrack(next(track))}>{position(track) === track.slots.length - 1 ? `Round ${track.round + 1}` : 'Suivant'}</button>
+					</div>
+				</div>
+				<ol class="fight">
+					{#each track.slots as s (s.id)}
+						{const who = $derived(taker(track, s))}
+						{const npc = $derived(c.get('pnj', who.id))}
+						<li class={[s.side, { on: s.id === track.current }]} aria-current={s.id === track.current || undefined}>
+							<b class="score">{s.score}</b>
+							<div class="stack">
+								{#if npc}<button type="button" class="go" onclick={() => c.go('pnj', npc.id)}>{who.name}</button>{:else}<span>{who.name}</span>{/if}
+								<span class="sub">{s.side === 'pj' ? 'Joueur' : ['PNJ', npc?.antArch, npc?.antDef && `Défense ${npc.antDef}`].filter(Boolean).join(' · ')}</span>
+								{#if npc}<Health p={npc} />{/if}
+							</div>
+							{#if s.id === track.current}<span class="chip gold">En cours</span>{/if}
+						</li>
+					{/each}
+				</ol>
+				<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. Tension dépensée dans ce combat : {c.v2.depensee}.</p>
+			{:else}
+				<div class="head"><h2>Combat</h2>{#if !c.archived}<button type="button" class="btn" onclick={() => c.openInitiative()}>Préparer un combat</button>{/if}</div>
+				<p class="sub">Pas de combat en cours. Depuis une scène, « Lancer le combat avec eux » prépare ses PNJ d’un coup.</p>
+			{/if}
+		</section>
+
+		{#if scene}
+			<section class="card">
+				<div class="head">
+					<h2>Scène en cours</h2>
+					<div class="row">
+						<button type="button" class="btn quiet" onclick={() => c.copy('scenes', scene.id)}>Séparer la scène</button>
+						<button type="button" class="btn" onclick={() => (scene.faite = !scene.faite)}>{scene.faite ? 'Déroulée ✓' : 'Marquer déroulée'}</button>
+					</div>
+				</div>
+				<button type="button" class="go name" onclick={() => c.go('scenes', scene.id)}>{scene.titre || 'Sans nom'}</button>
+				<Rich {c} text={scene.description} />
+				<div class="row">
+					{#each [scene.lieu, ...scene.qui, ...scene.quetes].flatMap((x) => c.item(x) ?? []) as i (i.id)}<button type="button" class="chip" onclick={() => c.go(i.kind, i.id)}>{i.title}</button>{/each}
+				</div>
+				{#each scene.defis as d (d)}
+					<div class="stack">
+						<h3>Défi : {d.titre || d.type}</h3>
+						<p class="sub">{[d.type, d.difficulte && `Difficulté ${d.difficulte}`, d.structure, d.complication && `Complication ${d.complication}`].filter(Boolean).join(' · ')}</p>
+						{#if d.description}<p class="sub prose">{d.description}</p>{/if}
+					</div>
+				{/each}
+				{#if !c.archived && scene.qui.some((x) => c.get('pnj', x))}<button type="button" class="btn start" onclick={() => c.enter(scene.qui.flatMap((x) => c.get('pnj', x) ?? []))}>Lancer le combat avec eux</button>{/if}
+			</section>
+		{/if}
+
+		<section class="card">
+			<div class="head">
+				<h2>{scene ? 'Autres scènes de la séance' : 'Scènes de la séance'}</h2>
+				{#if session}<button type="button" class="btn quiet" onclick={() => c.go('seances', session.id)}>Ouvrir la séance</button>{/if}
+			</div>
+			{#if c.sessions.length}
+				<label class="field">Séance jouée
+					<select value={session?.id} onchange={(e) => choose(e.currentTarget.value)}>{#each c.sessions as s (s.id)}<option value={s.id}>{titleOf('seances', s)}</option>{/each}</select>
+				</label>
+				{#if others.length}
+					<ul class="lines">
+						{#each others as x (x.id)}
+							<li>
+								<div class="stack"><button type="button" class="go" onclick={() => c.go('scenes', x.id)}>{x.titre || 'Sans nom'}</button><span class="sub">{[x.faite ? 'Déroulée' : 'À venir', c.item(x.lieu)?.title].filter(Boolean).join(' · ')}</span></div>
+								<button type="button" class="btn quiet" aria-label="Jouer {x.titre}" onclick={() => (c.v2.scene = x.id)}>Jouer</button>
+							</li>
+						{/each}
+					</ul>
+				{:else if !scene}<p class="sub">Aucune scène prévue dans cette séance.</p>{/if}
+			{:else}
+				<p class="sub">Aucune séance pour l’instant.</p>
+				<button type="button" class="btn start" onclick={() => c.addSession()}>Créer la séance</button>
+			{/if}
+		</section>
+	</div>
+
+	<div class="col">
+		<section class="card">
+			<h2>Le groupe</h2>
+			<ul class="lines">
+				{#each c.active as p (p.id)}
+					<li>
+						<div class="stack">
+							<button type="button" class="go" onclick={() => c.go('pj', p.id)}>{p.name}</button>
+							<span class="sub">{[levelText(p), p.sheet.desDivins && `Dés Divins ${p.sheet.desDivins}`].filter(Boolean).join(' · ')}</span>
+							{#each wounds(p.sheet) as w, i (i)}<div class="boxes" role="img" aria-label="{w.name} : {w.boxes.filter((b) => b.on).length} cases cochées sur {w.boxes.length}">{#each w.boxes as b, n (n)}<span class={{ on: b.on, armor: b.armor }}></span>{/each}</div>{/each}
+							<span class="sub">{conditions(p.sheet).map((x) => x.name).join(', ') || 'Aucune Condition'}</span>
+						</div>
+						<a class="btn quiet" href={sheetHref(p.id)} target="_blank" rel="noopener" aria-label="Fiche de {p.name}">Fiche</a>
+					</li>
+				{:else}<li class="sub">Aucun personnage actif.</li>{/each}
+			</ul>
+		</section>
+		<section class="card">
+			<h2>Notes rapides</h2>
+			<form onsubmit={write}><input class="plain" type="text" bind:value={note} placeholder="Écrire une note, puis Entrée" aria-label="Nouvelle note" autocomplete="off" enterkeyhint="done" /></form>
+			{#if notes.length}
+				<ul class="lines">
+					{#each notes as n (n.id)}<li><span class="sub">{clock(n.at)}</span><span class="said">{n.texte}</span><RemoveButton what="cette note" onremove={() => (c.v2.rapides = c.v2.rapides.filter((x) => x.id !== n.id))} /></li>{/each}
+				</ul>
+			{/if}
+			<p class="sub">À reprendre dans le résumé de la séance.</p>
+		</section>
+	</div>
+</div>
+
+<style>
+	.live {
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+		align-items: start;
+		gap: 20px;
+	}
+	.col {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+		min-width: 0;
+	}
+	@media (max-width: 900px) {
+		.live {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.fight {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.fight li {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 12px 14px;
+		border: 1px solid var(--line);
+		border-radius: 14px;
+	}
+	.fight li.on {
+		border-color: var(--acc);
+		background: var(--chip);
+	}
+	.fight .stack {
+		flex: 1;
+	}
+	.score {
+		min-width: 26px;
+		font: 400 24px/1 var(--disp);
+		font-variant-numeric: lining-nums;
+		text-align: center;
+		color: var(--acc2);
+	}
+	.pnj .score {
+		color: color-mix(in srgb, #cf5b58 70%, var(--text));
+	}
+	.name {
+		font-size: 18px;
+	}
+	.start {
+		align-self: flex-start;
+	}
+	.said {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+</style>

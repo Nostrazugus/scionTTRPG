@@ -1,0 +1,91 @@
+<script lang="ts">
+	import CodexPick from '#lib/fiche/CodexPick.svelte';
+	import { codexOption } from '#lib/fiche/powers.ts';
+	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
+	import { ARCHETYPES } from './archetypes.ts';
+	import Tags from './Tags.svelte';
+	import Txt from './Txt.svelte';
+	import type { Campaign } from './campaign.svelte.ts';
+	import { applyArchetype, ATTITUDES, ETATS, TYPES_PNJ, type Pnj } from './registre.ts';
+
+	let { c, p, ondone }: { c: Campaign; p: Pnj; ondone: () => void } = $props();
+	const pantheons = $derived((c.lists.pantheons ?? []).map((x) => String(x.nom)));
+	const archetype = $derived(ARCHETYPES.find((a) => a.nom === p.antArch));
+	/** Il a déjà des chiffres : on ne les remplace pas sans demander. */
+	const filled = $derived([p.antPrim, p.antSec, p.antDes, p.antSante, p.antDef, p.antInit].some((v) => v.trim()));
+	let replacing = $state(false);
+	function apply() {
+		if (filled && !replacing) return void (replacing = true);
+		replacing = false;
+		applyArchetype(p, archetype!);
+	}
+	const USES = ['Combat', 'Combat rapproché', 'Tir', 'Athlétisme', 'Discrétion', 'Traque', 'Survie', 'Vigilance', 'Intimidation', 'Persuasion', 'Tromperie', 'Commandement', 'Enquête', 'Occulte', 'Sorcellerie', 'Érudition', 'Technologie', 'Pilotage', 'Médecine', 'Exploits de Force'];
+</script>
+
+{#snippet powers(key: 'antQual' | 'antEcl', list: 'qualites' | 'eclats', label: string, one: string)}
+	<div class="stack">
+		<h3>{label}</h3>
+		{#each p[key] as name, i (i)}
+			<div class="row"><span class="name">{name}</span><RemoveButton what={name} onremove={() => (p[key] = p[key].filter((_, n) => n !== i))} /></div>
+		{/each}
+		<CodexPick value="" label={label} placeholder="Ajouter {one}" options={(c.lists[list] ?? []).map((r) => codexOption(r, { disabled: p[key].includes(String(r.nom)) }))} onpick={(v) => (p[key] = [...p[key], v])} />
+	</div>
+{/snippet}
+
+<section class="card">
+	<div class="head"><h2>Identité</h2><button type="button" class="btn primary" onclick={ondone}>Terminé</button></div>
+	<div class="two"><Txt label="Nom" bind:value={p.nom} /><Txt label="Rôle ou titre" bind:value={p.role} /></div>
+	<div class="small">
+		<Txt label="Nature" bind:value={p.type} options={TYPES_PNJ} />
+		<Txt label="Panthéon" bind:value={p.pantheon} hints={pantheons} />
+		<Txt label="Attitude envers les PJ" bind:value={p.attitude} options={ATTITUDES} />
+		<Txt label="Valeur d’Intrigue" bind:value={p.attVal} num />
+		<Txt label="État" bind:value={p.etat} options={ETATS} />
+	</div>
+	<Tags e={p} />
+	{#if c.mySheets.length}
+		<label class="field">Une de tes fiches de personnage lui sert de feuille
+			<select bind:value={() => p.fiche ?? '', (v) => (p.fiche = v)}>
+				<option value="">Non</option>
+				{#each c.mySheets as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+			</select>
+		</label>
+	{/if}
+</section>
+<section class="card">
+	<h2>Portrait</h2>
+	<Txt label="Description" bind:value={p.description} area />
+	<div class="two"><Txt label="Motivations" bind:value={p.motivations} area /><Txt label="Pouvoirs" bind:value={p.pouvoirs} area /></div>
+</section>
+<section class="card">
+	<h2>En combat</h2>
+	<div class="small">
+		<Txt label="Archétype" bind:value={p.antArch} hints={ARCHETYPES.map((a) => a.nom)} />
+		<Txt label="Exemplaires" bind:value={p.antNombre} num ph="1" />
+		<Txt label="Légende" bind:value={p.antLeg} />
+		<Txt label="Santé" bind:value={p.antSante} num />
+	</div>
+	{#if archetype}
+		<div class="row">
+			<button type="button" class={['btn', { primary: replacing }]} onclick={apply}>{replacing ? 'Confirmer : remplacer ses chiffres' : `Prendre les chiffres de ${archetype.nom}`}</button>
+			{#if replacing}<button type="button" class="btn quiet" onclick={() => (replacing = false)}>Annuler</button>{:else}<span class="sub">{archetype.ref}</span>{/if}
+		</div>
+	{/if}
+	<div class="small">
+		<Txt label="Primaire" bind:value={p.antPrim} num />
+		<Txt label="Secondaire" bind:value={p.antSec} num />
+		<Txt label="Désespoir" bind:value={p.antDes} num />
+		<Txt label="Défense" bind:value={p.antDef} num />
+		<Txt label="Initiative" bind:value={p.antInit} num />
+	</div>
+	<div class="two"><Txt label="Réserve primaire, pour quoi ?" bind:value={p.antPrimUse} hints={USES} /><Txt label="Réserve secondaire, pour quoi ?" bind:value={p.antSecUse} hints={USES} /></div>
+	<Txt label="Ce qu’il veut, en une phrase" bind:value={p.antDrive} />
+	<div class="two">{@render powers('antQual', 'qualites', 'Qualités', 'une Qualité')}{@render powers('antEcl', 'eclats', 'Éclats', 'un Éclat')}</div>
+	<Txt label="Notes de combat" bind:value={p.antNotes} area />
+</section>
+
+<style>
+	.name {
+		flex: 1;
+	}
+</style>

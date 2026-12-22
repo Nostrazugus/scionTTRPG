@@ -1,0 +1,417 @@
+import type { Archetype } from './archetypes.ts';
+
+/**
+ * Le registre du MJ tel qu'il est rangé dans Supabase (registres_mj.data). Même forme que l'ancien site :
+ * les deux le lisent et l'écrivent tant qu'ils cohabitent. Ce que l'ancien site ne connaît pas va dans
+ * `meta.v2` ou en plus sur chaque élément : il recopie ces champs sans y toucher.
+ */
+export interface Lien {
+	/** L'élément visé. */
+	id: string;
+	note: string;
+	/** Les PJ ne connaissent pas ce lien. */
+	secret: boolean;
+	/** Lien du Destin : sa puissance (0 ou absent : lien ordinaire). */
+	destin?: number;
+}
+interface Base {
+	id: string;
+	tags: string[];
+	/** Inconnu des PJ. */
+	cache: boolean;
+	liens: Lien[];
+	notes: string;
+	secrets: string;
+	pistes: string;
+}
+export interface Pnj extends Base {
+	nom: string;
+	role: string;
+	type: string;
+	pantheon: string;
+	attitude: string;
+	attVal: string;
+	etat: string;
+	description: string;
+	motivations: string;
+	pouvoirs: string;
+	/** « divinite:Baldr », « titan:… », « dragon:… » */
+	codexRef: string;
+	antArch: string;
+	antNombre: string;
+	antLeg: string;
+	antDrive: string;
+	antPrim: string;
+	antPrimUse: string;
+	antSec: string;
+	antSecUse: string;
+	antDes: string;
+	antSante: string;
+	antDef: string;
+	antInit: string;
+	antQual: string[];
+	antEcl: string[];
+	antNotes: string;
+	/** Cases de santé cochées, exemplaire par exemplaire. */
+	antDegs: number[];
+	/** Fiche de personnage du MJ qui lui sert de feuille. */
+	fiche?: string;
+}
+export interface Lieu extends Base {
+	nom: string;
+	zone: string;
+	type: string;
+	description: string;
+	ambiance: string;
+	mythique: string;
+	atmosphere: string;
+	champ: string;
+	lat: string;
+	lng: string;
+}
+export interface Defi {
+	titre: string;
+	type: string;
+	difficulte: string;
+	complication: string;
+	structure: string;
+	description: string;
+	pouvoirs: string;
+}
+export interface Quete extends Base {
+	titre: string;
+	type: string;
+	statut: string;
+	resume: string;
+	accroche: string;
+	objectifs: { texte: string; fait: boolean }[];
+	defis: Defi[];
+	recompenses: string;
+}
+/** Présence, Actes et supplément d'un PJ. */
+export interface XpSolo {
+	p?: boolean;
+	ct?: boolean;
+	lt?: boolean;
+	autre?: number | string;
+}
+export interface XpGroupe {
+	tousCT: boolean;
+	moitie: number | string;
+	pleine: number | string;
+	jalons: number | string;
+	histoire: boolean;
+	autre: number | string;
+}
+export interface Seance extends Base {
+	numero: string;
+	date: string;
+	titre: string;
+	resume: string;
+	xp: { solo: Record<string, XpSolo>; groupe: XpGroupe };
+	/** Scènes prévues, dans l'ordre. */
+	scenes?: string[];
+	/** Quêtes visées. */
+	quetes?: string[];
+}
+export interface Scene extends Base {
+	titre: string;
+	description: string;
+	/** Lieu du registre. */
+	lieu: string;
+	/** PJ et PNJ présents. */
+	qui: string[];
+	quetes: string[];
+	defis: Defi[];
+	faite: boolean;
+}
+export interface NoteRapide {
+	id: string;
+	at: string;
+	texte: string;
+	seance: string;
+}
+export type PjNote = Pick<Base, 'tags' | 'liens' | 'notes' | 'secrets' | 'pistes'>;
+
+export interface Registre {
+	version: number;
+	meta: {
+		titre: string;
+		pitch: string;
+		prochaine: string;
+		v2: {
+			scenes: Scene[];
+			rapides: NoteRapide[];
+			/** Séance et scène montrées dans « En direct ». */
+			seance: string;
+			scene: string;
+			/** Tension dépensée dans le combat en cours. */
+			depensee: number;
+		};
+		[key: string]: unknown;
+	};
+	pools: { tension: number; [key: string]: unknown };
+	pjNotes: Record<string, PjNote>;
+	pnj: Pnj[];
+	lieux: Lieu[];
+	quetes: Quete[];
+	seances: Seance[];
+}
+export type RawRegistre = Record<string, unknown>;
+
+/** Ce que le MJ crée. Les PJ, eux, viennent des fiches. */
+export interface Entities {
+	pnj: Pnj;
+	lieux: Lieu;
+	quetes: Quete;
+	seances: Seance;
+	scenes: Scene;
+}
+export type EntityKind = keyof Entities;
+export type Kind = 'pj' | EntityKind;
+
+export const TYPES_PNJ = ['À préciser', 'Mortel', 'Scion', 'Divinité', 'Titan', 'Dragon', 'Mythos', 'Créature', 'Esprit / âme', 'Autre'];
+export const ATTITUDES = ['Inconnue', 'Alliée', 'Amicale', 'Neutre', 'Méfiante', 'Hostile'];
+export const ETATS = ['—', 'Vivant', 'Décédé', 'Disparu'];
+export const TYPES_LIEU = ['Lieu du Monde', 'Terra Incognita', 'Outre-Monde', 'Enfer', 'Sanctuaire', 'Royaume', 'Autre'];
+export const TYPES_QUETE = ['Principale', 'Personnelle', 'Annexe', 'Accroche'];
+export const STATUTS = ['Active', 'Idée', 'En pause', 'Terminée', 'Échouée'];
+export const TYPES_DEFI = ['Action simple', 'Action mixte', 'Action complexe', 'Combat', 'Intrigue', 'Procédurale', 'Autre'];
+/** Barème de Scion Hero (p. 189). */
+export const XP = { presence: 1, ct: 1, tousCT: 2, lt: 3, moitie: 1, pleine: 1, jalon: 1, histoire: 5 };
+
+type Obj = Record<string, unknown>;
+const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const objects = (v: unknown) => (Array.isArray(v) ? v : []).filter(isObject);
+const strings = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string');
+export const num = (v: unknown) => {
+	const n = parseFloat(String(v ?? ''));
+	return Number.isFinite(n) ? n : 0;
+};
+/** Sans accents ni majuscules, pour comparer et chercher. */
+export const plain = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’`]/g, "'").trim();
+export const newId = (kind: string) => `${kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+export const splitTags = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v.map(String) : String(v ?? '').split(',')).map((s) => s.trim()).filter(Boolean))];
+
+const base = (kind: EntityKind): Base => ({ id: newId(kind), tags: [], cache: false, liens: [], notes: '', secrets: '', pistes: '' });
+export const newDefi = (): Defi => ({ titre: '', type: 'Action simple', difficulte: '', complication: '', structure: '', description: '', pouvoirs: '' });
+export const BLANK: { [K in EntityKind]: () => Entities[K] } = {
+	pnj: () => ({
+		...base('pnj'), nom: '', role: '', type: 'À préciser', pantheon: '', attitude: 'Inconnue', attVal: '', etat: '—', description: '', motivations: '', pouvoirs: '', codexRef: '',
+		antArch: '', antNombre: '', antLeg: '', antDrive: '', antPrim: '', antPrimUse: '', antSec: '', antSecUse: '', antDes: '', antSante: '', antDef: '', antInit: '', antQual: [], antEcl: [], antNotes: '', antDegs: []
+	}),
+	lieux: () => ({ ...base('lieux'), nom: '', zone: '', type: 'Lieu du Monde', description: '', ambiance: '', mythique: '', atmosphere: '', champ: '', lat: '', lng: '' }),
+	quetes: () => ({ ...base('quetes'), titre: '', type: 'Annexe', statut: 'Idée', resume: '', accroche: '', objectifs: [], defis: [], recompenses: '' }),
+	seances: () => ({ ...base('seances'), numero: '', date: '', titre: '', resume: '', xp: { solo: {}, groupe: { tousCT: false, moitie: 0, pleine: 0, jalons: 0, histoire: false, autre: 0 } }, scenes: [], quetes: [] }),
+	scenes: () => ({ ...base('scenes'), titre: '', description: '', lieu: '', qui: [], quetes: [], defis: [], faite: false })
+};
+
+/** Une valeur du même genre que le modèle, sinon celle du modèle. */
+function fill<T extends object>(model: T, raw: Obj): T {
+	const out: Obj = { ...raw };
+	for (const [k, v] of Object.entries(model)) {
+		const got = raw[k];
+		if (typeof v === 'string') out[k] = got === null || got === undefined || typeof got === 'object' ? v : String(got);
+		else if (typeof v === 'boolean') out[k] = !!got;
+		else if (Array.isArray(v)) out[k] = Array.isArray(got) ? got : v;
+		else if (got === null || got === undefined) out[k] = v;
+	}
+	return out as T;
+}
+const liens = (v: unknown): Lien[] => objects(v).map((l) => fill({ id: '', note: '', secret: false }, l)).filter((l) => l.id);
+const defis = (v: unknown): Defi[] => objects(v).map((x) => fill(newDefi(), x));
+
+function prepareEntity<K extends EntityKind>(kind: K, raw: Obj): Entities[K] {
+	const e = fill(BLANK[kind](), raw);
+	const o = e as unknown as Obj;
+	e.tags = splitTags(raw.tags);
+	e.liens = liens(raw.liens);
+	if (kind === 'pnj') {
+		o.antQual = splitTags(raw.antQual);
+		o.antEcl = splitTags(raw.antEcl);
+		// Très anciens registres : un seul exemplaire, dans un autre champ.
+		const degs = (o.antDegs as unknown[]).length || raw.antDeg === undefined ? (o.antDegs as unknown[]) : [raw.antDeg];
+		o.antDegs = degs.map((n) => Math.max(0, Math.floor(num(n))));
+		delete o.antDeg;
+		if (o.type === 'Lieu mythique (Terra Incognita)') o.type = 'Autre';
+	}
+	if (kind === 'lieux' && (o.type === 'Lieu mythique (Terra Incognita)' || o.type === 'Monde mythique')) o.type = 'Terra Incognita';
+	if (kind === 'quetes') o.objectifs = objects(raw.objectifs).map((x) => fill({ texte: '', fait: false }, x));
+	if (kind === 'quetes' || kind === 'scenes') o.defis = defis(raw.defis);
+	if (kind === 'seances') {
+		const xp = isObject(raw.xp) ? raw.xp : {};
+		o.xp = { ...xp, solo: isObject(xp.solo) ? xp.solo : {}, groupe: { ...BLANK.seances().xp.groupe, ...(isObject(xp.groupe) ? xp.groupe : {}) } };
+	}
+	for (const k of ['scenes', 'quetes', 'qui']) if (k in e) o[k] = strings(o[k]);
+	return e;
+}
+
+export function prepareRegistre(source: RawRegistre | Registre | null): Registre {
+	const raw = structuredClone(source ?? {}) as Obj;
+	const meta = isObject(raw.meta) ? raw.meta : {};
+	const v2 = isObject(meta.v2) ? meta.v2 : {};
+	const pools = isObject(raw.pools) ? raw.pools : {};
+	const pjNotes = isObject(raw.pjNotes) ? raw.pjNotes : {};
+	const all = <K extends EntityKind>(kind: K, list: unknown) => objects(list).map((e) => prepareEntity(kind, e));
+	return {
+		...raw,
+		version: num(raw.version) || 3,
+		meta: {
+			...fill({ titre: '', pitch: '', prochaine: '' }, meta),
+			v2: {
+				...fill({ seance: '', scene: '', depensee: 0 }, v2),
+				scenes: all('scenes', v2.scenes),
+				rapides: objects(v2.rapides).map((n) => fill({ id: '', at: '', texte: '', seance: '' }, n))
+			}
+		},
+		pools: { ...pools, tension: Math.max(0, num(pools.tension)) },
+		pjNotes: Object.fromEntries(Object.entries(pjNotes).filter((x): x is [string, Obj] => isObject(x[1])).map(([id, n]) => [id, { ...fill({ notes: '', secrets: '', pistes: '' }, n), tags: splitTags(n.tags), liens: liens(n.liens) }])),
+		pnj: all('pnj', raw.pnj),
+		lieux: all('lieux', raw.lieux),
+		quetes: all('quetes', raw.quetes),
+		seances: all('seances', raw.seances)
+	};
+}
+
+/** La liste où un genre d'élément est rangé. */
+export const listOf = <K extends EntityKind>(r: Registre, kind: K) => (kind === 'scenes' ? r.meta.v2.scenes : r[kind as 'pnj']) as unknown as Entities[K][];
+
+/** Retire un élément et tout ce qui y menait. */
+export function removeEntity(r: Registre, kind: EntityKind, id: string) {
+	const list = listOf(r, kind);
+	list.splice(list.findIndex((e) => e.id === id), 1);
+	const without = (ids: string[]) => ids.filter((x) => x !== id);
+	for (const e of [...r.pnj, ...r.lieux, ...r.quetes, ...r.seances, ...r.meta.v2.scenes, ...Object.values(r.pjNotes)]) if (e.liens.some((l) => l.id === id)) e.liens = e.liens.filter((l) => l.id !== id);
+	for (const s of r.seances) {
+		if (s.scenes?.includes(id)) s.scenes = without(s.scenes);
+		if (s.quetes?.includes(id)) s.quetes = without(s.quetes);
+	}
+	for (const s of r.meta.v2.scenes) {
+		if (s.lieu === id) s.lieu = '';
+		if (s.qui.includes(id)) s.qui = without(s.qui);
+		if (s.quetes.includes(id)) s.quetes = without(s.quetes);
+	}
+}
+
+/** Une copie, avec sa propre identité et une santé intacte. */
+export function copyEntity<K extends EntityKind>(e: Entities[K], kind: K, name: string): Entities[K] {
+	const copy = { ...structuredClone(e), id: newId(kind) };
+	if (kind === 'pnj') (copy as Pnj).antDegs = [];
+	if (kind === 'scenes') (copy as Scene).faite = false;
+	if ('nom' in copy) copy.nom = name;
+	else copy.titre = name;
+	return copy;
+}
+/** « Gardes 2 », « Gardes 3 »… : le premier numéro libre. */
+export function nextName(name: string, taken: string[]): string {
+	const stem = name.replace(/ \d+$/, '');
+	let n = 2;
+	while (taken.includes(`${stem} ${n}`)) n++;
+	return `${stem} ${n}`;
+}
+
+/* ---------- Titres et dates ---------- */
+export const titleOf = (kind: EntityKind, e: Entities[EntityKind]): string => {
+	if (kind === 'seances') {
+		const s = e as Seance;
+		return [s.numero && `Séance ${s.numero}`, s.titre].filter(Boolean).join(' · ') || 'Séance sans titre';
+	}
+	return ('nom' in e ? e.nom : e.titre).trim() || 'Sans nom';
+};
+export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function dateText(iso: string): string {
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+	return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: +m[1] === new Date().getFullYear() ? undefined : 'numeric' }) : iso;
+}
+/** De la plus récente à la plus ancienne. */
+export const bySession = (a: Seance, b: Seance) => num(b.numero) - num(a.numero) || b.date.localeCompare(a.date);
+/** Pas encore jouée : prévue pour plus tard, ou aujourd'hui sans résumé. */
+export const isComing = (s: Seance, now = today()) => s.date > now || (s.date === now && !s.resume.trim());
+
+/* ---------- XP d'une séance ---------- */
+export function xpGroup(s: Seance): number {
+	const g = s.xp.groupe;
+	return (g.tousCT ? XP.tousCT : 0) + num(g.moitie) * XP.moitie + num(g.pleine) * XP.pleine + num(g.jalons) * XP.jalon + (g.histoire ? XP.histoire : 0) + num(g.autre);
+}
+/** Un PJ absent ne gagne rien. */
+export function xpFor(s: Seance, pj: string): number {
+	const x = s.xp.solo[pj];
+	return x?.p ? XP.presence + (x.ct ? XP.ct : 0) + (x.lt ? XP.lt : 0) + num(x.autre) + xpGroup(s) : 0;
+}
+/** Réserve commune : deux par joueur. */
+export const momentumMax = (pjs: number) => Math.max(2, 2 * pjs);
+
+/* ---------- Combat d'un PNJ ---------- */
+export const copies = (p: Pnj) => Math.max(1, Math.min(30, Math.floor(num(p.antNombre))));
+export const health = (p: Pnj) => Math.max(0, Math.min(60, Math.floor(num(p.antSante))));
+export const hasCombat = (p: Pnj) => !!(p.antArch || p.antDrive || p.antPrim || p.antSec || p.antDes || p.antSante || p.antDef || p.antInit || p.antNotes || p.antQual.length || p.antEcl.length);
+/** Un clic coche jusqu'à cette case ; sur la dernière cochée, il la décoche. */
+export function hit(p: Pnj, copy: number, box: number) {
+	const degs = Array.from({ length: copies(p) }, (_, i) => p.antDegs[i] ?? 0);
+	degs[copy] = degs[copy] === box + 1 ? box : box + 1;
+	p.antDegs = degs;
+}
+export const fighterName = (p: Pnj) => `${p.nom.trim() || 'PNJ'}${copies(p) > 1 ? ` ×${copies(p)}` : ''}`;
+export function applyArchetype(p: Pnj, a: Archetype) {
+	Object.assign(p, { antArch: a.nom, antPrim: `${a.prim}`, antSec: `${a.sec}`, antDes: `${a.des}`, antSante: `${a.sante}`, antDef: `${a.def}`, antInit: `${a.init}` });
+	if (a.extras && !p.antNotes.includes(a.extras)) p.antNotes = [p.antNotes.trim(), `${a.nom} (${a.ref}) : ${a.extras}`].filter(Boolean).join('\n');
+}
+/** Bloc de statistiques en texte, à coller ailleurs. */
+export function combatText(p: Pnj): string {
+	return [
+		`${p.nom || p.antArch || 'Antagoniste'}${p.antArch ? ` — ${p.antArch}` : ''}${copies(p) > 1 ? ` ×${copies(p)}` : ''}`,
+		p.antDrive && `Motivation : ${p.antDrive}`,
+		p.antPrim && `Réserve primaire (${p.antPrim})${p.antPrimUse && ` : ${p.antPrimUse}`}`,
+		p.antSec && `Réserve secondaire (${p.antSec})${p.antSecUse && ` : ${p.antSecUse}`}`,
+		p.antDes && `Réserve de désespoir : ${p.antDes}`,
+		[p.antSante && `Santé : ${p.antSante}`, p.antDef && `Défense : ${p.antDef}`, p.antInit && `Initiative : ${p.antInit}`].filter(Boolean).join(' · '),
+		p.antQual.length && `Qualités : ${p.antQual.join(', ')}`,
+		p.antEcl.length && `Éclats : ${p.antEcl.join(', ')}`,
+		p.antNotes
+	]
+		.filter(Boolean)
+		.join('\n');
+}
+
+/** PNJ rempli depuis une entrée du Codex. */
+export function fromCodex(kind: 'divinite' | 'titan' | 'dragon', row: Obj): Pnj {
+	const text = (v: unknown) => (typeof v === 'string' ? v : '');
+	const list = (label: string, v: unknown) => (strings(v).length ? `${label} : ${strings(v).join(', ')}.` : '');
+	return {
+		...BLANK.pnj(),
+		nom: text(row.nom),
+		role: text(row.titre),
+		type: { divinite: 'Divinité', titan: 'Titan', dragon: 'Dragon' }[kind],
+		pantheon: text(row.pantheon) || (row.envolee ? `Envolée ${text(row.envolee)}` : ''),
+		codexRef: `${kind}:${text(row.nom)}`,
+		pouvoirs: [list('Vocations', row.vocations), list('Sphères', row.spheres), list('Magies', row.magies), row.ref && `(${text(row.ref)})`].filter(Boolean).join('\n')
+	};
+}
+
+/* ---------- Recherche ---------- */
+/** Tous les textes d'un élément, sauf ses identifiants. */
+export function textOf(e: object): string {
+	const parts: string[] = [];
+	const walk = (v: unknown) => {
+		if (typeof v === 'string') parts.push(v);
+		else if (Array.isArray(v)) v.forEach(walk);
+		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'qui', 'quetes', 'scenes', 'xp', 'fiche'].includes(k)) walk(x);
+	};
+	walk(e);
+	return plain(parts.join(' '));
+}
+/** Tous les mots doivent y être ; ceux dont le titre suffit passent devant. */
+export function search<T extends { title: string; text: string }>(items: T[], query: string, max = 20): T[] {
+	const words = plain(query).split(/\s+/).filter(Boolean);
+	if (!words.length) return [];
+	const has = (text: string) => words.every((w) => text.includes(w));
+	return items
+		.map((item) => ({ item, title: plain(item.title) }))
+		.filter(({ item, title }) => has(`${title} ${item.text}`))
+		.sort((a, b) => Number(has(b.title)) - Number(has(a.title)) || a.title.localeCompare(b.title, 'fr'))
+		.slice(0, max)
+		.map((x) => x.item);
+}
+/** Coupe un texte autour des [[Noms]] qu'il cite. */
+export const citations = (text: string): { text: string; cited: boolean }[] =>
+	text.split(/\[\[([^\]]+)\]\]/).map((t, i) => ({ text: t, cited: i % 2 === 1 })).filter((p) => p.text);

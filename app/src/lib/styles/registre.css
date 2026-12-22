@@ -1,0 +1,258 @@
+/* Éléments partagés par les onglets du registre du MJ ; s'ajoute à fiche.css (.sheet). */
+.reg h2 {
+	font-size: 24px;
+	color: var(--acc2);
+}
+.reg .title {
+	font-size: 30px;
+	line-height: 1.2;
+	color: var(--text);
+	overflow-wrap: anywhere;
+}
+.reg h3 {
+	font: 600 15px/1.4 var(--body);
+	color: var(--text2);
+}
+.reg p {
+	margin: 0;
+	line-height: 1.55;
+	overflow-wrap: anywhere;
+}
+.reg .sub {
+	font-size: 14px;
+	color: var(--sub);
+}
+.reg .head {
+	align-items: center;
+	gap: 10px 20px;
+}
+.reg .row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.reg .stack {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.reg .btn {
+	padding: 0 16px;
+	font-size: 15px;
+}
+.reg .btn.quiet {
+	background: none;
+	border-color: var(--line);
+	color: var(--sub);
+}
+.reg .btn.quiet:hover {
+	border-color: var(--acc);
+	color: var(--text);
+}
+.reg .btn.on {
+	border-color: var(--acc);
+	color: var(--acc2);
+}
+.reg .two {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+	align-items: start;
+	gap: 20px;
+}
+.reg .two.even {
+	align-items: stretch;
+}
+.reg .lines .boxes {
+	margin-block: 3px;
+}
+/* Rangée de petits champs ou de chiffres. */
+.reg .small {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+	align-items: end;
+	gap: 12px;
+}
+.reg .stat {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: var(--bg);
+	font-size: 13px;
+	color: var(--sub);
+}
+.reg .stat b {
+	font: 400 26px/1.2 var(--disp);
+	font-variant-numeric: lining-nums;
+	color: var(--acc2);
+}
+.reg .chip {
+	display: inline-block;
+	padding: 3px 10px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--chip);
+	font: inherit;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--sub);
+}
+.reg .chip.gold {
+	background: var(--acc);
+	color: var(--onacc);
+}
+.reg .chip.secret {
+	background: color-mix(in srgb, #cf5b58 22%, var(--panel));
+	color: color-mix(in srgb, #cf5b58 35%, var(--text));
+}
+.reg .chip.good {
+	background: color-mix(in srgb, #55ad74 22%, var(--panel));
+	color: color-mix(in srgb, #55ad74 35%, var(--text));
+}
+.reg button.chip {
+	cursor: pointer;
+}
+.reg button.chip:hover {
+	color: var(--text);
+}
+/* Lignes séparées d'un filet. */
+.reg .lines {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+.reg .lines > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 12px;
+	padding: 10px 0;
+	border-top: 1px solid var(--line);
+}
+.reg .lines > li > .stack {
+	flex: 1 1 180px;
+	gap: 2px;
+}
+.reg .go {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	text-align: left;
+	color: var(--text);
+	text-decoration: underline;
+	text-decoration-color: var(--line2);
+	text-underline-offset: 4px;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.reg .go:hover {
+	text-decoration-color: var(--acc);
+}
+.reg .check {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 44px;
+	font-size: 15px;
+	line-height: 1.45;
+	cursor: pointer;
+}
+.reg input[type='checkbox'] {
+	appearance: none;
+	flex-shrink: 0;
+	width: 22px;
+	height: 22px;
+	margin: 0;
+	border: 1.5px solid var(--line2);
+	border-radius: 7px;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+}
+.reg input[type='checkbox']:checked {
+	border-color: var(--acc);
+	background: var(--acc);
+}
+.reg input[type='checkbox']:checked::before {
+	content: '✓';
+	font: 700 14px/1 var(--body);
+	color: var(--onacc);
+}
+.reg .boxes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+.reg .boxes > * {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 1.5px solid var(--line2);
+	border-radius: 7px;
+	background: none;
+}
+.reg .boxes > .on {
+	border-color: #cf5b58;
+	background: #cf5b58;
+}
+.reg .boxes > .armor.on {
+	border-color: #5a96d6;
+	background: #5a96d6;
+}
+.reg .boxes > span {
+	width: 18px;
+	height: 18px;
+	border-radius: 5px;
+}
+.reg .boxes > button {
+	cursor: pointer;
+}
+.reg .meter {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--line);
+	overflow: hidden;
+}
+.reg .meter > div {
+	height: 100%;
+	background: var(--acc);
+	transition: width 0.4s var(--ease-out);
+}
+.reg .prose {
+	white-space: pre-wrap;
+}
+.reg .field textarea {
+	padding-block: 10px;
+	line-height: 1.45;
+	field-sizing: content;
+	min-height: 68px;
+	resize: vertical;
+}
+.reg .field :is(input, textarea, select) {
+	width: 100%;
+	min-width: 0;
+}
+.reg details > summary {
+	min-height: 44px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	cursor: pointer;
+	color: var(--text2);
+}
+.reg details > summary::before {
+	content: '›';
+	font-size: 18px;
+	color: var(--sub);
+	transition: transform 0.2s;
+}
+.reg details[open] > summary::before {
+	transform: rotate(90deg);
+}

@@ -38,6 +38,7 @@
 	import Counters from '#lib/table/Counters.svelte';
 	import MjSends from '#lib/table/MjSends.svelte';
 	import FloatPanel from '#lib/ui/FloatPanel.svelte';
+	import { Windows } from '#lib/ui/windows.svelte.ts';
 	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import { characterName } from '#lib/fiche/types.ts';
 	import QuestBlock from '#lib/table/QuestBlock.svelte';
@@ -137,21 +138,9 @@
 			online = [];
 		};
 	});
-	/* Fenêtres flottantes, de la première ouverte à la dernière. Sans la place pour toutes, la plus ancienne se ferme. */
-	const WIDTHS = { des: 420, envois: 480, initiative: 420 };
-	type Win = keyof typeof WIDTHS;
-	let wins = $state<Win[]>([]);
+	/* Fenêtres flottantes */
 	let nav: HTMLElement | undefined = $state();
-	/** Elles s'ouvrent sous leurs boutons, sans les couvrir. */
-	let under = $state(16);
-	const shut = (w: Win) => (wins = wins.filter((x) => x !== w));
-	function toggle(w: Win) {
-		if (wins.includes(w)) return shut(w);
-		if (!wins.length) under = Math.round(Math.max(16, Math.min(nav!.getBoundingClientRect().bottom + 12, innerHeight - 480)));
-		wins = [...wins, w].slice(innerWidth < 960 ? -1 : innerWidth < 1400 ? -2 : -3);
-	}
-	/** Côte à côte depuis la droite. */
-	const right = (w: Win) => wins.slice(0, wins.indexOf(w)).reduce((x, o) => x + WIDTHS[o] + 16, 16);
+	const wins = new Windows({ des: 420, envois: 480, initiative: 420 }, () => nav);
 
 	/* Piste d'initiative, en direct. */
 	const initiative = $derived(tableId && me ? new LiveTrack(tableId, isMj) : null);
@@ -353,17 +342,17 @@
 
 		<nav class="links" aria-label="Pages et actions de la table" bind:this={nav}>
 			<a class="btn" href={journalHref}>Journal</a>
-			{#if isMj}<a class="btn" href="{oldSite}mj.html?table={encodeURIComponent(table.code)}">Registre du MJ</a>{/if}
+			{#if isMj}<a class="btn" href="{resolve('/registre')}?table={encodeURIComponent(table.code)}">Registre du MJ</a>{/if}
 			<a class="btn" href="{resolve('/codex')}?table={table.id}" target="_blank" rel="noopener">Codex</a>
 			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
 			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
 			<button type="button" class={['btn', { on: settings }]} aria-expanded={settings} aria-controls="reglages" onclick={() => (settings = !settings)}>Réglages</button>
 			{#if isMj && !archived}
-				{#if feed}<button type="button" class={['btn', { on: wins.includes('des') }]} aria-expanded={wins.includes('des')} onclick={() => toggle('des')}>Lancer des dés</button>{/if}
-				<button type="button" class={['btn', { on: wins.includes('envois') }]} aria-expanded={wins.includes('envois')} onclick={() => toggle('envois')}>Envoyer aux joueurs</button>
-				<button type="button" class={['btn', { on: wins.includes('initiative') }]} aria-expanded={wins.includes('initiative')} onclick={() => toggle('initiative')}>{initiative?.track ? 'Initiative' : 'Lancer un combat'}</button>
+				{#if feed}<button type="button" class={['btn', { on: wins.has('des') }]} aria-expanded={wins.has('des')} onclick={() => wins.toggle('des')}>Lancer des dés</button>{/if}
+				<button type="button" class={['btn', { on: wins.has('envois') }]} aria-expanded={wins.has('envois')} onclick={() => wins.toggle('envois')}>Envoyer aux joueurs</button>
+				<button type="button" class={['btn', { on: wins.has('initiative') }]} aria-expanded={wins.has('initiative')} onclick={() => wins.toggle('initiative')}>{initiative?.track ? 'Initiative' : 'Lancer un combat'}</button>
 			{:else if initiative?.track && !archived}
-				<InitiativeTab track={initiative.track} mine={myIds} open={wins.includes('initiative')} onclick={() => toggle('initiative')} />
+				<InitiativeTab track={initiative.track} mine={myIds} open={wins.has('initiative')} onclick={() => wins.toggle('initiative')} />
 			{/if}
 			{#if !isMj}
 				{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
@@ -523,23 +512,23 @@
 		{#if isMj}<LinksBlock {characters} />{/if}
 
 		{#if isMj && !archived}
-			{#if wins.includes('envois')}
-				<FloatPanel title="Envoyer aux joueurs" what="les envois" width={WIDTHS.envois} top={under} bottom={16} right={right('envois')} place={tray.prefs.placeEnvois} onplace={(at) => tray.setPref('placeEnvois', at)} onclose={() => shut('envois')}>
+			{#if wins.has('envois')}
+				<FloatPanel title="Envoyer aux joueurs" what="les envois" width={wins.widths.envois} top={wins.top} bottom={16} right={wins.right('envois')} place={tray.prefs.placeEnvois} onplace={(at) => tray.setPref('placeEnvois', at)} onclose={() => wins.close('envois')}>
 					<MjSends tableId={table.id} characters={others.active.map(named)} />
 				</FloatPanel>
 			{/if}
-			{#if wins.includes('des') && feed}
-				<FloatPanel title="Lanceur de dés" what="le lanceur" top={under} bottom={16} right={right('des')} place={tray.prefs.placeMj} onplace={(at) => tray.setPref('placeMj', at)} onclose={() => shut('des')}>
+			{#if wins.has('des') && feed}
+				<FloatPanel title="Lanceur de dés" what="le lanceur" top={wins.top} bottom={16} right={wins.right('des')} place={tray.prefs.placeMj} onplace={(at) => tray.setPref('placeMj', at)} onclose={() => wins.close('des')}>
 					<MjDice {feed} players={members.filter((m) => m.user_id !== me)} {nameOf} />
 				</FloatPanel>
 			{/if}
-			{#if wins.includes('initiative') && initiative}
-				<FloatPanel title="Initiative" what="l’initiative" top={under} bottom={16} right={right('initiative')} place={tray.prefs.placeInitiative} onplace={(at) => tray.setPref('placeInitiative', at)} onclose={() => shut('initiative')}>
+			{#if wins.has('initiative') && initiative}
+				<FloatPanel title="Initiative" what="l’initiative" top={wins.top} bottom={16} right={wins.right('initiative')} place={tray.prefs.placeInitiative} onplace={(at) => tray.setPref('placeInitiative', at)} onclose={() => wins.close('initiative')}>
 					<InitiativeMj track={initiative.track} error={initiative.error} characters={[...mine.active, ...others.active].map(named)} onchange={(t) => initiative.set(t)} onroll={rollNpc} />
 				</FloatPanel>
 			{/if}
-		{:else if wins.includes('initiative') && initiative?.track && !archived}
-			<InitiativePlayer track={initiative.track} mine={myIds} top={under} bottom={16} onclose={() => shut('initiative')} />
+		{:else if wins.has('initiative') && initiative?.track && !archived}
+			<InitiativePlayer track={initiative.track} mine={myIds} top={wins.top} bottom={16} onclose={() => wins.close('initiative')} />
 		{/if}
 	{/if}
 </div>

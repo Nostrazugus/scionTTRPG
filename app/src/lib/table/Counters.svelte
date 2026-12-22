@@ -1,46 +1,21 @@
 <script lang="ts">
-	import { updateTable, type TableRow } from '#lib/supabase/tables.ts';
+	import type { TableRow } from '#lib/supabase/tables.ts';
+	import { TableCounters, type CounterKey } from './counters.svelte.ts';
 
-	type Key = 'momentum' | 'collateraux';
 	interface Props {
 		table: TableRow;
 		/** Seul le MJ modifie ; les joueurs voient les valeurs en direct. */
 		editable: boolean;
-		onsaved: (key: Key, value: number) => void;
+		onsaved: (key: CounterKey, value: number) => void;
 	}
 	let { table, editable, onsaved }: Props = $props();
 
-	// Clics du MJ pas encore enregistrés : affichés tout de suite, envoyés en une fois
-	// après une courte pause, pour que des clics rapides ne se croisent pas.
-	let pending = $state<Partial<Record<Key, number>>>({});
-	const timers: Partial<Record<Key, ReturnType<typeof setTimeout>>> = {};
-	const shown = (key: Key) => pending[key] ?? table[key] ?? 0;
-	let error = $state('');
+	const counters = new TableCounters(() => table, (key, value) => onsaved(key, value));
 
-	const items: { key: Key; label: string; hint: string }[] = [
+	const items: { key: CounterKey; label: string; hint: string }[] = [
 		{ key: 'momentum', label: 'Momentum', hint: 'Réserve commune de la table.' },
 		{ key: 'collateraux', label: 'Dés Collatéraux', hint: 'Dommages Collatéraux en jeu.' }
 	];
-
-	function bump(key: Key, delta: number) {
-		const next = Math.max(0, shown(key) + delta);
-		if (next === shown(key)) return;
-		pending[key] = next;
-		error = '';
-		clearTimeout(timers[key]);
-		timers[key] = setTimeout(() => save(key, next), 350);
-	}
-
-	async function save(key: Key, value: number) {
-		try {
-			await updateTable(table.id, { [key]: value });
-			onsaved(key, value);
-		} catch (e) {
-			error = `Non enregistré : ${(e as Error).message}`;
-		}
-		// Un clic plus récent attend peut-être encore : on ne l'efface pas.
-		if (pending[key] === value) delete pending[key];
-	}
 </script>
 
 <section class="counters" aria-label="Réserves de la table">
@@ -49,19 +24,19 @@
 			<p class="eyebrow">{it.label}</p>
 			<div class="row">
 				{#if editable}
-					<button type="button" class="step" aria-label="{it.label} moins un" onclick={() => bump(it.key, -1)}>−</button>
+					<button type="button" class="step" aria-label="{it.label} moins un" onclick={() => counters.bump(it.key, -1)}>−</button>
 				{/if}
-				{#key shown(it.key)}
-					<span class="value" aria-live="polite">{shown(it.key)}</span>
+				{#key counters.shown(it.key)}
+					<span class="value" aria-live="polite">{counters.shown(it.key)}</span>
 				{/key}
 				{#if editable}
-					<button type="button" class="step" aria-label="{it.label} plus un" onclick={() => bump(it.key, 1)}>+</button>
+					<button type="button" class="step" aria-label="{it.label} plus un" onclick={() => counters.bump(it.key, 1)}>+</button>
 				{/if}
 			</div>
 			<p class="hint">{it.hint}{editable ? '' : ' Modifié par le MJ.'}</p>
 		</div>
 	{/each}
-	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if counters.error}<p class="error" role="alert">{counters.error}</p>{/if}
 </section>
 
 <style>
