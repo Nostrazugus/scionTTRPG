@@ -1,13 +1,16 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { loadScionData } from '#lib/data/scion-data.ts';
 	import { buildCodex, levelRank, type Codex, type Entry, type Tab } from '#lib/codex/catalog.ts';
-	import { DEFAULT_OPTIONS, makeMatcher, parseQuery, type Query, type Term } from '#lib/codex/search.ts';
+	import { makeLinker } from '#lib/codex/links.ts';
+	import { correct, DEFAULT_OPTIONS, fold, makeMatcher, makeVocabulary, parseQuery, unique, type Query, type Term } from '#lib/codex/search.ts';
 	import EntryView from '#lib/codex/EntryView.svelte';
 	import Highlight from '#lib/codex/Highlight.svelte';
+	import PrintSheet from '#lib/codex/PrintSheet.svelte';
 	import SearchBar from '#lib/codex/SearchBar.svelte';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
@@ -24,8 +27,12 @@
 		);
 	});
 
-	/* ---------- Où on est : #onglet ou #onglet/entrée ---------- */
-	const hash = $derived(decodeURIComponent(page.url.hash.slice(1)));
+	const linker = $derived(codex && makeLinker(codex));
+
+	/* ---------- Où on est : #onglet, #onglet/entrée, ou deux entrées comparées #a~b ---------- */
+	const address = $derived(decodeURIComponent(page.url.hash.slice(1)).split('~'));
+	const hash = $derived(address[0]);
+	const other = $derived(address[1] === hash ? undefined : codex?.entries.get(address[1]));
 	const entry = $derived(codex?.entries.get(hash));
 	const tab = $derived<Tab | undefined>(codex?.tabs.get(hash.split('/')[0]) ?? codex?.tabs.get('pantheons'));
 	const group = $derived(codex?.groups.find((g) => g.id === tab?.group));
@@ -37,6 +44,23 @@
 		if (tab) lastTab[tab.group] = tab.id;
 	});
 	const open = (id: string) => goto(`#${id}`);
+
+	/** Entrée qui attend sa comparaison : la prochaine choisie s'ouvre à côté d'elle. */
+	let pick: Entry | null = $state.raw(null);
+	const hrefOf = (e: Entry) => (pick && pick !== e ? `#${pick.id}~${e.id}` : `#${e.id}`);
+	function compareWith(e: Entry) {
+		pick = e;
+		open(e.tab);
+	}
+	/** L'adresse est figée au clic : une fois l'entrée ouverte, `pick` se vide et le lien change. */
+	function choose(event: MouseEvent, e: Entry) {
+		if (!pick || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		event.preventDefault();
+		goto(hrefOf(e));
+	}
+	$effect(() => {
+		if (entry) pick = null;
+	});
 
 	/* ---------- Recherche ---------- */
 	let terms: Term[] = $state([]);
@@ -50,6 +74,34 @@
 		return { terms: [...terms, ...typing.terms.filter((t) => t.text.length > 1)], mode: typing.mode ?? mode };
 	});
 	const searching = $derived(query.terms.length > 0);
+
+	/** Noms qui commencent par le texte, puis dont un mot commence ainsi, puis qui le contiennent. */
+	const names = $derived(codex ? [...codex.entries.values()].map((e) => ({ entry: e, name: fold(e.name, DEFAULT_OPTIONS) })) : []);
+	function suggest(text: string) {
+		const t = fold(text, DEFAULT_OPTIONS);
+		const rank = (n: string) => (n.startsWith(t) ? 0 : n.includes(` ${t}`) || n.includes(`'${t}`) ? 1 : n.includes(t) ? 2 : 3);
+		return names
+			.map(({ entry, name }) => ({ entry, r: rank(name), length: name.length }))
+			.filter((x) => x.r < 3)
+			.sort((a, b) => a.r - b.r || a.length - b.length)
+			.slice(0, 8)
+			.map(({ entry }) => ({ entry, tab: codex!.tabs.get(entry.tab)!.label }));
+	}
+
+	/** Relu seulement quand une recherche ne donne rien. */
+	const vocabulary = $derived(codex && makeVocabulary([...codex.entries.values()].map((e) => e.name), [...codex.entries.values()].map((e) => e.text)));
+	function corrections(): { from: string; to: string }[] {
+		if (!vocabulary) return [];
+		return query.terms.filter((t) => !t.exclude).flatMap((t) => {
+			const to = correct(t.text, vocabulary);
+			return to ? [{ from: t.text, to }] : [];
+		});
+	}
+	function applyCorrection(from: string, to: string) {
+		mode = query.mode;
+		terms = unique(query.terms.map((t) => (t.text === from ? { ...t, text: to } : t)));
+		input = '';
+	}
 
 	/* ---------- Filtres et tri, gardés pour chaque onglet ---------- */
 	let filters: Record<string, Record<string, string>> = $state({});
@@ -85,6 +137,23 @@
 	const total = $derived([...found.values()].reduce((n, l) => n + l.length, 0));
 	const hits = $derived(searching && codex ? [...codex.tabs.values()].filter((t) => found.get(t.id)?.length) : []);
 
+	/* ---------- Impression : l'entrée ouverte, ou une sélection ---------- */
+	let selection: Entry[] = $state.raw([]);
+	let printing: Entry[] | null = $state.raw(null);
+	const opened = $derived([entry, other].filter((e): e is Entry => !!e));
+	const sheet = $derived(printing ?? opened);
+	const toggle = (e: Entry) => (selection = selection.includes(e) ? selection.filter((x) => x !== e) : [...selection, e]);
+	async function print(entries: Entry[]) {
+		printing = entries;
+		await tick();
+		window.print();
+	}
+	// La feuille reste prête (sur iPhone, l'aperçu la relit après coup), jusqu'au changement de page.
+	$effect(() => {
+		void page.url.hash;
+		printing = null;
+	});
+
 	const at = $derived(entry ? list.indexOf(entry) : -1);
 
 	/* Liste longue : affichée par paquets, pour rester fluide sur téléphone. */
@@ -105,7 +174,7 @@
 	/* Glisser du doigt sur l'entrée : précédente ou suivante. */
 	let touch: { x: number; y: number } | null = null;
 	function swipe(e: TouchEvent) {
-		if (!touch || at < 0) return;
+		if (!touch || at < 0 || other) return;
 		const dx = e.changedTouches[0].clientX - touch.x;
 		const dy = e.changedTouches[0].clientY - touch.y;
 		touch = null;
@@ -138,14 +207,19 @@
 	{:else if !codex || !tab || !group}
 		<p class="info" aria-busy="true">Ouverture du Codex…</p>
 	{:else}
-		<SearchBar bind:terms bind:mode bind:input bind:options />
+		<SearchBar bind:terms bind:mode bind:input bind:options {suggest} found={total > 0} onopen={(e) => goto(hrefOf(e))} />
 
 		{#if searching}
 			<nav class="hits" aria-label="Résultats par onglet">
 				{#each hits as t (t.id)}
 					<a class={['hit', { on: t.id === tab.id }]} href="#{t.id}">{t.label} <b>{found.get(t.id)!.length}</b></a>
 				{:else}
-					<p class="info">Aucun résultat dans le Codex.</p>
+					<p class="info">
+						Aucun résultat dans le Codex.
+						{#each corrections() as c (c.from)}
+							<button type="button" class="btn" onclick={() => applyCorrection(c.from, c.to)}>Chercher « {c.to} »</button>
+						{/each}
+					</p>
 				{/each}
 			</nav>
 		{/if}
@@ -157,7 +231,14 @@
 
 		{#if unknown}<p class="info">Cette adresse ne correspond plus à une entrée du Codex. Voici l’onglet {tab.label}.</p>{/if}
 
-		<div class={['cols', { reading: !!entry }]}>
+		{#if pick}
+			<p class="picking surface" role="status">
+				<span>Choisis l’entrée à comparer avec <b>{pick.name}</b>, dans cet onglet ou un autre.</span>
+				<a class="btn" href="#{pick.id}">Annuler</a>
+			</p>
+		{/if}
+
+		<div class={['cols', { reading: !!entry, comparing: !!other }]}>
 			<section class="list" aria-label={tab.label}>
 				<div class="filters">
 					{#each tab.filters as f (f.key)}
@@ -186,7 +267,7 @@
 				<ul>
 					{#each visible as e (e.id)}
 						<li>
-							<a href="#{e.id}" class={{ on: e.id === entry?.id }} aria-current={e.id === entry?.id ? 'true' : undefined}>
+							<a href={hrefOf(e)} onclick={(event) => choose(event, e)} class={{ on: e.id === entry?.id }} aria-current={e.id === entry?.id ? 'true' : undefined}>
 								<span class="name"><Highlight text={e.name} {query} {options} /></span>
 								{#if e.sub}<span class="sub">{e.sub}</span>{/if}
 							</a>
@@ -202,20 +283,49 @@
 			<div class="detail" bind:this={detail} ontouchstart={(e) => (touch = { x: e.touches[0].clientX, y: e.touches[0].clientY })} ontouchend={swipe}>
 				{#if entry}
 					<a class="back to-list" href="#{tab.id}">← {tab.label}</a>
-					{#key entry.id}
-						<div class="enter">
-							<EntryView {codex} {entry} {query} {options} prev={at > 0 ? list[at - 1] : undefined} next={at >= 0 ? list[at + 1] : undefined} />
-						</div>
-					{/key}
+					<div class="views">
+						{#each opened as e, i (e.id)}
+							<div class="enter">
+								{#if other}<a class="back" href="#{opened[1 - i].id}">Fermer {e.name}</a>{/if}
+								<EntryView
+									codex={codex!}
+									linker={linker!}
+									entry={e}
+									{query}
+									{options}
+									prev={!other && at > 0 ? list[at - 1] : undefined}
+									next={!other && at >= 0 ? list[at + 1] : undefined}
+									oncompare={other ? undefined : () => compareWith(e)}
+									selected={selection.includes(e)}
+									onselect={() => toggle(e)}
+									onprint={() => print([e])}
+								/>
+							</div>
+						{/each}
+					</div>
 				{:else}
 					<p class="info empty">Choisis une entrée dans la liste.</p>
 				{/if}
 			</div>
 		</div>
 
+		{#if selection.length}
+			<section class="selection surface" aria-label="Sélection à imprimer">
+				<p>
+					{#each selection as e (e.id)}
+						<button type="button" title="Retirer de la sélection" aria-label="Retirer {e.name}" onclick={() => toggle(e)}>{e.name} ×</button>
+					{/each}
+				</p>
+				<button type="button" class="btn primary" onclick={() => print(selection)}>Imprimer la sélection ({selection.length})</button>
+				<button type="button" class="btn" onclick={() => (selection = [])}>Vider</button>
+			</section>
+		{/if}
+
 		<p class="date">Data Scion du {dateLabel}</p>
 	{/if}
 </div>
+
+{#if sheet.length}<PrintSheet entries={sheet} />{/if}
 
 <style>
 	.login {
@@ -336,6 +446,53 @@
 	.detail {
 		min-width: 0;
 	}
+	.views {
+		display: grid;
+		gap: 24px;
+		align-items: start;
+	}
+	.views > div {
+		min-width: 0;
+	}
+	.picking,
+	.selection {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 20px;
+	}
+	.picking span,
+	.selection p {
+		flex: 1 1 240px;
+		margin: 0;
+	}
+	.picking {
+		border-color: var(--acc);
+	}
+	.selection {
+		position: sticky;
+		z-index: 10;
+		bottom: 12px;
+		background: var(--panel);
+	}
+	.selection p {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		max-height: 96px;
+		overflow-y: auto;
+	}
+	.selection p button {
+		min-height: 36px;
+		padding: 0 12px;
+		border: 1px solid var(--line2);
+		border-radius: 999px;
+		background: none;
+		font-size: 13px;
+		cursor: pointer;
+	}
 	.to-list {
 		display: none;
 	}
@@ -364,6 +521,23 @@
 		.detail {
 			position: sticky;
 			top: 20px;
+		}
+		.comparing {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.comparing .list {
+			display: none;
+		}
+		.comparing .detail {
+			position: static;
+		}
+		.comparing .views {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media print {
+		.page {
+			display: none;
 		}
 	}
 	/* Téléphone : la liste, ou l'entrée, jamais les deux. */

@@ -1,20 +1,46 @@
 <script lang="ts">
 	import type { Codex, Entry } from './catalog.ts';
 	import type { Query, SearchOptions } from './search.ts';
+	import type { Definition, Linker } from './links.ts';
 	import Highlight from './Highlight.svelte';
+	import RichText from './RichText.svelte';
 
 	interface Props {
+		linker: Linker;
 		codex: Codex;
 		entry: Entry;
 		query: Query;
 		options: SearchOptions;
 		prev?: Entry;
 		next?: Entry;
+		oncompare?: () => void;
+		/** Déjà dans la sélection à imprimer. */
+		selected: boolean;
+		onselect: () => void;
+		onprint: () => void;
 	}
-	let { codex, entry, query, options, prev, next }: Props = $props();
+	let { codex, linker, entry, query, options, prev, next, oncompare, selected, onselect, onprint }: Props = $props();
+	const uid = $props.id();
 
 	const tab = $derived(codex.tabs.get(entry.tab)!);
 	const group = $derived(codex.groups.find((g) => g.id === tab.group)!);
+
+	/* ---------- Bulle des termes de règles ---------- */
+	let definition: Definition | null = $state.raw(null);
+	let bubble: HTMLElement | undefined = $state();
+	let place = $state('');
+	function define(d: Definition, from: HTMLElement) {
+		definition = d;
+		const r = from.getBoundingClientRect();
+		const width = Math.min(420, innerWidth - 32);
+		const left = Math.max(16, Math.min(r.left, innerWidth - width - 16));
+		// Sous le mot, ou au-dessus s'il est dans la moitié basse de l'écran.
+		place =
+			r.top > innerHeight / 2
+				? `left:${left}px; bottom:${innerHeight - r.top + 8}px; max-height:${r.top - 24}px`
+				: `left:${left}px; top:${r.bottom + 8}px; max-height:${innerHeight - r.bottom - 24}px`;
+		bubble?.showPopover();
+	}
 
 	let copied = $state(false);
 	async function copyLink() {
@@ -28,12 +54,12 @@
 	}
 </script>
 
-<article class="entry surface" aria-labelledby="entry-title">
+<article class="entry surface" aria-labelledby="{uid}-title">
 	<nav class="crumbs" aria-label="Fil d’Ariane">
 		<a href="#{group.tabs[0].id}">{group.label}</a> › <a href="#{tab.id}">{tab.label}</a> › <span aria-current="page">{entry.name}</span>
 	</nav>
 	<header>
-		<h2 id="entry-title"><Highlight text={entry.name} {query} {options} /></h2>
+		<h2 class="title" id="{uid}-title"><Highlight text={entry.name} {query} {options} /></h2>
 		{#if entry.sub}<p class="sub"><Highlight text={entry.sub} {query} {options} /></p>{/if}
 	</header>
 
@@ -56,14 +82,14 @@
 					{/each}
 				</p>
 			{/if}
-			{#if x.text}<p class="text"><Highlight text={x.text} {query} {options} /></p>{/if}
+			{#if x.text}<p class="text"><RichText text={x.text} marks={linker(x.text, entry)} {query} {options} ondefine={define} /></p>{/if}
 			{#if x.items}
 				<ul class="items">
 					{#each x.items as it, j (j)}
 						<li>
 							{#if it.title}<strong><Highlight text={it.title} {query} {options} /></strong>{/if}
 							{#if it.note}<span class="note"><Highlight text={it.note} {query} {options} /></span>{/if}
-							<span class="text"><Highlight text={it.text} {query} {options} /></span>
+							<span class="text"><RichText text={it.text} marks={linker(it.text, entry)} {query} {options} ondefine={define} /></span>
 						</li>
 					{/each}
 				</ul>
@@ -82,12 +108,37 @@
 
 	<footer>
 		<span class="ref">{entry.ref || 'Sans référence'}</span>
-		<button type="button" class="btn small" onclick={copyLink}>{copied ? 'Adresse copiée' : 'Copier l’adresse'}</button>
+		<div class="actions">
+			<button type="button" class="btn small" onclick={copyLink}>{copied ? 'Adresse copiée' : 'Copier l’adresse'}</button>
+			{#if oncompare}<button type="button" class="btn small" onclick={oncompare}>Comparer</button>{/if}
+			<button type="button" class="btn small" onclick={onprint}>Imprimer</button>
+			<button type="button" class="btn small" aria-pressed={selected} onclick={onselect}>{selected ? '✓ Dans la sélection' : 'Ajouter à la sélection'}</button>
+		</div>
 	</footer>
 	<nav class="around" aria-label="Entrées voisines">
 		{#if prev}<a href="#{prev.id}">← {prev.name}</a>{/if}
 		{#if next}<a class="next" href="#{next.id}">{next.name} →</a>{/if}
 	</nav>
+
+	<div class="bubble" popover="auto" bind:this={bubble} style={place} role="dialog" aria-label={definition?.term}>
+		{#if definition}
+			{#if definition.tab}
+				<h3>{definition.tab.label}</h3>
+				<ul>
+					{#each definition.entries as e (e.id)}
+						<li><a href="#{e.id}">{e.name}</a>{#if e.sub}<span class="note">{e.sub}</span>{/if}</li>
+					{/each}
+				</ul>
+				<a class="more" href="#{definition.tab.id}">Ouvrir l’onglet {definition.tab.label}</a>
+			{:else}
+				{#each definition.entries as e (e.id)}
+					<h3>{e.name}{#if e.sub}<span class="note">{e.sub}</span>{/if}</h3>
+					{#each e.sections as x, i (i)}{#if x.text}<p class="text">{x.text}</p>{/if}{/each}
+					<a class="more" href="#{e.id}">Ouvrir l’entrée</a>
+				{/each}
+			{/if}
+		{/if}
+	</div>
 </article>
 
 <style>
@@ -209,6 +260,61 @@
 		min-height: 40px;
 		padding: 0 14px;
 		font-size: 13px;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.bubble {
+		position: fixed;
+		inset: auto;
+		width: min(420px, calc(100vw - 32px));
+		margin: 0;
+		padding: 18px 20px;
+		overflow-y: auto;
+		border: 1px solid var(--line2);
+		border-radius: 16px;
+		background: var(--panel);
+		color: var(--text2);
+		box-shadow: 0 20px 60px rgb(0 0 0 / 0.45);
+		animation: focus 0.3s var(--ease-out);
+	}
+	.bubble:not(:popover-open) {
+		display: none;
+	}
+	.bubble h3 {
+		font-size: 15px;
+		letter-spacing: 0;
+	}
+	.bubble .text {
+		font-size: 15px;
+		line-height: 1.55;
+	}
+	.bubble ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.bubble li {
+		padding: 6px 0;
+		font-size: 15px;
+	}
+	.bubble li a {
+		color: var(--text);
+	}
+	.bubble .note {
+		margin-left: 8px;
+		font-weight: 400;
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.more {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: var(--acc2);
+		font-size: 14px;
 	}
 	.around {
 		display: flex;
