@@ -113,3 +113,76 @@ export function highlight(text: string, q: Query, o: SearchOptions): { text: str
 	if (pos < text.length) out.push({ text: text.slice(pos), hit: false });
 	return out;
 }
+
+/** Sans doublons : corriger ou inverser un mot peut le rendre identique à un autre. */
+export const unique = (terms: Term[]): Term[] => terms.filter((t, i) => terms.findIndex((x) => x.text === t.text && x.exclude === t.exclude) === i);
+
+/** L'inverse de parseQuery, pour garder et réafficher une recherche. */
+export function formatQuery(q: Query): string {
+	const kept = q.terms.filter((t) => !t.exclude).map((t) => t.text);
+	const banned = q.terms.filter((t) => t.exclude).map((t) => `SAUF ${t.text}`);
+	return [kept.join(q.mode === 'any' ? ' OU ' : ' ET '), ...banned].filter(Boolean).join(' ');
+}
+
+/* ---------- Tolérance aux fautes ---------- */
+
+const LOOSE = { matchCase: false, matchAccents: false };
+
+/** Mots du Codex : forme repliée → forme à afficher et fréquence. */
+export type Vocabulary = Map<string, { word: string; count: number }>;
+
+/** Les noms d'abord : leur écriture (« Ténèbres ») l'emporte et ils comptent davantage. */
+export function makeVocabulary(names: string[], texts: string[]): Vocabulary {
+	const out: Vocabulary = new Map();
+	const add = (source: string[], weight: number) => {
+		for (const text of source) {
+			for (const [word] of text.matchAll(/[\p{L}\p{N}]{3,}/gu)) {
+				const key = fold(word, LOOSE);
+				const known = out.get(key);
+				if (known) known.count += weight;
+				else out.set(key, { word, count: weight });
+			}
+		}
+	};
+	add(names, 50);
+	add(texts, 1);
+	return out;
+}
+
+/** Nombre de lettres à changer, ajouter, retirer ou inverser ; `max + 1` dès que c'est trop. */
+export function distance(a: string, b: string, max: number): number {
+	if (Math.abs(a.length - b.length) > max) return max + 1;
+	let older: number[] = [];
+	let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+	for (let i = 1; i <= a.length; i++) {
+		const row = [i];
+		for (let j = 1; j <= b.length; j++) {
+			row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+			if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], older[j - 2] + 1);
+		}
+		if (Math.min(...row) > max) return max + 1;
+		older = prev;
+		prev = row;
+	}
+	return prev[b.length];
+}
+
+/** « Tenbres » → « Ténèbres ». null si tous les mots existent, ou si rien ne s'en approche. */
+export function correct(text: string, vocab: Vocabulary): string | null {
+	let changed = false;
+	const known = [...vocab.keys()];
+	const out = text.replace(/[\p{L}\p{N}]+/gu, (word) => {
+		const w = fold(word, LOOSE);
+		if (w.length < 4 || known.some((k) => k.includes(w))) return word;
+		const max = w.length < 7 ? 1 : 2;
+		let best: { word: string; count: number; d: number } | null = null;
+		for (const [k, v] of vocab) {
+			const d = distance(w, k, max);
+			if (d <= max && (!best || d < best.d || (d === best.d && v.count > best.count))) best = { ...v, d };
+		}
+		if (!best) return word;
+		changed = true;
+		return best.word;
+	});
+	return changed ? out : null;
+}
