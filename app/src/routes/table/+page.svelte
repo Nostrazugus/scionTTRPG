@@ -28,7 +28,7 @@
 	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
 	import Counters from '#lib/table/Counters.svelte';
 	import QuestBlock from '#lib/table/QuestBlock.svelte';
-	import FateLinks from '#lib/table/FateLinks.svelte';
+	import LinksBlock from '#lib/table/LinksBlock.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import UserMenu from '#lib/ui/UserMenu.svelte';
 	import CharacterCard from '#lib/table/CharacterCard.svelte';
@@ -435,7 +435,7 @@
 			{/if}
 		</section>
 
-		<FateLinks characters={visibleToAll} />
+		<LinksBlock characters={visibleToAll} />
 	{/if}
 </div>
 
