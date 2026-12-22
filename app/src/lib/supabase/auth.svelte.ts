@@ -1,8 +1,12 @@
 import type { Session, User } from '@supabase/supabase-js';
+import { resolve } from '$app/paths';
 import { supabase } from './client.ts';
 
+/** Page à rouvrir après la connexion Google, qui ramène toujours à l'accueil. */
+const RETURN_KEY = 'scion:retour';
+
 /**
- * Connexion, comme sur le site actuel : e-mail + mot de passe, ou Google.
+ * Connexion : e-mail + mot de passe, ou Google.
  * Mêmes comptes, mêmes données. Aucune liste d'adresses ici.
  */
 class AuthState {
@@ -46,10 +50,26 @@ class AuthState {
 	}
 
 	async signInWithGoogle() {
-		// On revient exactement sur la page en cours, sous /v2/.
-		const redirectTo = window.location.origin + window.location.pathname;
+		const { origin, pathname, search, hash } = window.location;
+		const redirectTo = origin + resolve('/');
+		try {
+			sessionStorage.setItem(RETURN_KEY, pathname + search + hash);
+		} catch {
+			/* stockage indisponible : on arrive sur l'accueil */
+		}
 		const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
 		return error ? traduire(error.message) : null;
+	}
+
+	/** Adresse quittée pour se connecter avec Google, une seule fois. */
+	takeReturn(): string | null {
+		try {
+			const to = sessionStorage.getItem(RETURN_KEY);
+			sessionStorage.removeItem(RETURN_KEY);
+			return to?.startsWith(resolve('/')) && to !== resolve('/') ? to : null;
+		} catch {
+			return null;
+		}
 	}
 
 	async signOut() {

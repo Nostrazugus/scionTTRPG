@@ -164,7 +164,6 @@
 
 	const codexHref = $derived(`${resolve('/codex')}${tableCode ? `?table=${encodeURIComponent(tableCode)}` : ''}`);
 	$effect(() => codexLinks.setBase(codexHref));
-	const oldSheet = $derived(new URL(`../fiche.html${page.url.search}`, new URL(resolve('/'), page.url.href)).href);
 
 	const data = $derived(editor?.data);
 	const subtitle = $derived(
@@ -304,13 +303,6 @@
 						<LoreSection {editor} />
 					{:else if section.id in PRIVILEGES}
 						<PrivilegesSection {editor} {lists} kind={section.id as PrivilegeKind} codex={codexHref} ongoto={goto} />
-					{:else}
-						<section class="card">
-							<h2>{section.label}</h2>
-							<p class="later">
-								Pas encore repris ici. Tout ce que contient cette partie est conservé : tu la retrouves dans <a href={oldSheet}>la fiche actuelle</a>.
-							</p>
-						</section>
 					{/if}
 				</fieldset>
 			{/key}
@@ -428,16 +420,6 @@
 	}
 	.panel {
 		animation: focus 0.6s var(--ease-out) both;
-	}
-	.later {
-		margin: 0;
-		max-width: 65ch;
-		font-size: 17px;
-		line-height: 1.6;
-		color: var(--text2);
-	}
-	.later a {
-		color: var(--acc2);
 	}
 	@media (max-width: 760px) {
 		.top {

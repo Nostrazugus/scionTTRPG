@@ -110,7 +110,7 @@
 	const MESSAGES = {
 		missing: 'Cette table est introuvable.',
 		refused: 'Le Journal est réservé aux membres de cette table.',
-		script: 'Le nouveau Journal attend encore son script Supabase. En attendant, l’ancien Journal reste disponible.'
+		script: 'Le nouveau Journal attend encore son script Supabase.'
 	};
 </script>
 
@@ -125,7 +125,6 @@
 	{:else if status !== 'ready' || !j}
 		<a class="back" href={back}>← Retour</a>
 		<p class="info">{status in MESSAGES ? MESSAGES[status as keyof typeof MESSAGES] : `Impossible d’ouvrir le Journal : ${error}`}</p>
-		{#if status === 'script'}<a class="btn" href="{new URL('../', new URL(resolve('/'), page.url.href)).href}journal.html?table={encodeURIComponent(code)}">Ouvrir l’ancien Journal</a>{/if}
 	{:else}
 		{#if writing}
 			{#key writing}<Editor w={writing} {codex} onclose={written} />{/key}

@@ -1,6 +1,7 @@
 # Publie le site sur GitHub Pages :
-# - les pages actuelles (*.html à la racine), inchangées, pour tous les joueurs ;
-# - le prototype de la nouvelle version, construit depuis app/, sous /v2/.
+# - le site, construit depuis app/, à la racine ;
+# - le tutoriel et la fiche papier, les redirections des anciennes adresses, l'ancien site sous /backup/
+#   (voir app/scripts/assembler.mjs).
 # Prérequis : Settings → Pages → Source = « GitHub Actions ».
 name: Déployer le site
 
@@ -33,10 +34,10 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - name: Construire le prototype
+      - name: Construire le site
         working-directory: app
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/v2
+          BASE_PATH: /${{ github.event.repository.name }}
         run: |
           npm ci
           # Si le Sheet est illisible ou semble abîmé, le site garde le dernier fichier enregistré dans le dépôt.
@@ -46,11 +47,7 @@ jobs:
           npm run build
 
       - name: Assembler le site
-        run: |
-          mkdir -p _site/v2
-          cp *.html _site/
-          cp -r app/build/. _site/v2/
-          touch _site/.nojekyll
+        run: node app/scripts/assembler.mjs _site
 
       - uses: actions/configure-pages@v6
 

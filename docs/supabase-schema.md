@@ -27,7 +27,7 @@ et le ranger dans `docs/sql/`.
 ## Connexion
 
 - E-mail + mot de passe, et Google (OAuth). Le pseudo est aussi gardé dans `user_metadata.display_name`.
-- Supabase → Authentication → URL Configuration → Redirect URLs doit inclure `https://nostrazugus.github.io/scionTTRPG/v2/**` pour que la connexion Google ramène sur le prototype. Rien à changer côté Google.
+- Supabase → Authentication → URL Configuration → Redirect URLs doit inclure `https://nostrazugus.github.io/scionTTRPG/` : la connexion Google ramène toujours à l'accueil, qui rouvre la page quittée. Rien à changer côté Google.
 
 ## Règles d'accès connues
 
