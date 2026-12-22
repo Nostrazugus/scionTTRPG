@@ -11,6 +11,9 @@
 	import IdentitySection from '#lib/fiche/IdentitySection.svelte';
 	import LegendeSection from '#lib/fiche/LegendeSection.svelte';
 	import TableReserves from '#lib/fiche/TableReserves.svelte';
+	import Checks from '#lib/fiche/Checks.svelte';
+	import { checks } from '#lib/fiche/checks.ts';
+	import { codexLinks } from '#lib/fiche/codexLinks.svelte.ts';
 	import SaveDock from '#lib/fiche/SaveDock.svelte';
 	import CascadesSection from '#lib/fiche/CascadesSection.svelte';
 	import DomainesSection from '#lib/fiche/DomainesSection.svelte';
@@ -86,7 +89,10 @@
 	let lists = $state.raw<ScionData['lists']>({});
 	let listsMissing = $state(false);
 	loadScionData()
-		.then((r) => (lists = r.lists))
+		.then((r) => {
+			lists = r.lists;
+			codexLinks.load(r);
+		})
 		.catch(() => (listsMissing = true));
 
 	/* Momentum et Dés Collatéraux de la table, en direct. Sans table, la fiche garde les siens. */
@@ -125,6 +131,7 @@
 
 	const backHref = $derived(tableCode ? `${resolve('/table')}?code=${encodeURIComponent(tableCode)}` : resolve('/'));
 	const codexHref = $derived(`${resolve('/codex')}${tableCode ? `?table=${encodeURIComponent(tableCode)}` : ''}`);
+	$effect(() => codexLinks.setBase(codexHref));
 	const oldSheet = $derived(new URL(`../fiche.html${page.url.search}`, new URL(resolve('/'), page.url.href)).href);
 
 	const data = $derived(editor?.data);
@@ -220,6 +227,8 @@
 			<AnimatedTabs items={family.sections} bind:value={sectionId} label="Sections de {family.label}" variant="underline" idPrefix="section" />
 		</nav>
 
+		<Checks charId={editor.id} checks={checks(data, lists)} ongoto={goto} />
+
 		<div class="folds">
 			{#if FOLDABLE.has(section.id)}
 				<button type="button" onclick={() => (folds.all = folds.all === false)}>{folds.all === false ? 'Déplier' : 'Replier'} les descriptions</button>
@@ -235,7 +244,7 @@
 					{:else if section.id === 'chemins-vocations'}
 						<CheminsSection {editor} {lists} />
 					{:else if section.id === 'attributs-competences'}
-						<AttributsSection {editor} />
+						<AttributsSection {editor} {lists} />
 					{:else if section.id === 'conditions'}
 						<ConditionsSection {editor} ongoto={goto} />
 					{:else if section.id === 'cascades'}

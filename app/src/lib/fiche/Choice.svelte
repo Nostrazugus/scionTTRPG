@@ -1,8 +1,11 @@
 <script lang="ts">
-	/** Liste déroulante. Une valeur absente de la liste (Codex modifié, fiche ancienne) reste affichée et gardée. */
+	import CodexPick from './CodexPick.svelte';
+	import type { Option } from './powers.ts';
+
+	/** Liste déroulante, ou fenêtre de choix quand les options ont une description. Une valeur absente de la liste (Codex modifié, fiche ancienne) reste affichée et gardée. */
 	interface Props {
 		value: string;
-		options: { value: string; label?: string; disabled?: boolean }[];
+		options: Option[];
 		placeholder?: string;
 		label?: string;
 		disabled?: boolean;
@@ -27,7 +30,9 @@
 	</select>
 {/snippet}
 
-{#if accent}
+{#if options.some((o) => o.text)}
+	<CodexPick {value} {options} {placeholder} {label} {disabled} {onpick} />
+{:else if accent}
 	<div class="over">
 		{@render list()}
 		{#if shown}<span aria-hidden="true"><b>{shown[0]}</b>{#if shown.length > 1}{` — ${shown.slice(1).join(' — ')}`}{/if}</span>{/if}

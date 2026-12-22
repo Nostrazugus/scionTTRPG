@@ -6,7 +6,7 @@
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
 	import Levels from './Levels.svelte';
-	import { byText, freeSpheres, str } from './powers.ts';
+	import { byText, codexOption, freeSpheres, str } from './powers.ts';
 	import { ATTACKS, knownTags, LIENS_DESTIN, PRIVILEGES, SECTE_TYPES, type Field, type PrivilegeDef } from './privileges.ts';
 	import RemoveButton from './RemoveButton.svelte';
 	import { nameGuideCascade } from './rules.ts';
@@ -44,7 +44,7 @@
 	/** Chaque nom une seule fois dans la même liste. */
 	const once = (all: string[], used: string[]) => all.map((value) => ({ value, disabled: used.includes(value) }));
 	const row = (list: string, by: Record<string, string>) => lists[list]?.find((r) => Object.entries(by).every(([k, v]) => r[k] === v));
-	const donsOf = (sphere: string) => (lists.dons ?? []).filter((x) => x.sphere === sphere).map((x) => ({ value: String(x.nom) }));
+	const donsOf = (sphere: string) => (lists.dons ?? []).filter((x) => x.sphere === sphere).map((x) => codexOption(x));
 
 	/* Talent de Royaume : une Vocation ou une Voie Surnaturelle. */
 	const groups = $derived([
@@ -53,7 +53,7 @@
 	]);
 	const talentRow = (r: Privileges['royaumes'][0]) => (r.talentType === 'voie' ? row('talentsSurnat', { voie: r.talentGroupe, nom: r.talentNom }) : row('talents', { vocation: r.talentGroupe, nom: r.talentNom }));
 	const talentsOfGroup = (r: Privileges['royaumes'][0]) =>
-		(r.talentType === 'voie' ? (lists.talentsSurnat ?? []).filter((t) => t.voie === r.talentGroupe) : (lists.talents ?? []).filter((t) => t.vocation === r.talentGroupe)).map((t) => ({ value: String(t.nom) }));
+		(r.talentType === 'voie' ? (lists.talentsSurnat ?? []).filter((t) => t.voie === r.talentGroupe) : (lists.talents ?? []).filter((t) => t.vocation === r.talentGroupe)).map((t) => codexOption(t));
 	function pickGroup(r: Privileges['royaumes'][0], value: string) {
 		[r.talentType, r.talentGroupe = ''] = value.split('::');
 		r.talentNom = '';
@@ -202,7 +202,7 @@
 			<h4>Talent de Royaume</h4>
 			<Choice label="Vocation ou Voie Surnaturelle" value={r.talentType ? `${r.talentType}::${r.talentGroupe}` : ''} options={groups} placeholder="— Vocation ou Voie —" onpick={(v) => pickGroup(r, v)} />
 			<Choice label="Talent de Royaume" value={r.talentNom} options={talentsOfGroup(r)} disabled={!r.talentGroupe} placeholder={r.talentGroupe ? '— Talent —' : 'Choisis d’abord une Vocation ou une Voie'} onpick={(v) => (r.talentNom = v)} />
-			{#if talent}<Entry name={r.talentNom} facts={[['Coût', talent.cout]]} texts={[['', talent.description]]} />{/if}
+			{#if talent}<Entry codex={[r.talentType === 'voie' ? 'surnat' : 'talents', r.talentGroupe]} name={r.talentNom} facts={[['Coût', talent.cout]]} texts={[['', talent.description]]} />{/if}
 		</div>
 	</div>
 	<div class="titled"><h4>Échelle</h4>{#if scale}<Go to="legende" {ongoto}>Voir dans Légende</Go>{/if}</div>

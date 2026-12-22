@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import CodexLink from './CodexLink.svelte';
 	import { folds } from './folds.svelte.ts';
 	import { str } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
@@ -16,13 +17,15 @@
 		/** Titre (facultatif) et texte, une fois déplié. */
 		texts?: [title: string, text: unknown][];
 		children?: Snippet;
+		/** Son entrée du Codex : onglet, et groupe qui départage deux noms identiques. */
+		codex?: [tab: string, within?: string];
 		/** Ce que le bouton supprime ; sans lui, pas de bouton. */
 		what?: string;
 		onremove?: () => void;
 		/** Description repliée au départ (textes de référence). */
 		closed?: boolean;
 	}
-	let { name, tag, head, facts = [], texts = [], children, what = name, onremove, closed = false }: Props = $props();
+	let { name, tag, head, facts = [], texts = [], children, codex, what = name, onremove, closed = false }: Props = $props();
 
 	const line = $derived(facts.filter(([, v]) => str(v)));
 	const body = $derived(texts.filter(([, v]) => str(v)));
@@ -35,6 +38,7 @@
 <div class="entry">
 	<div class="row">
 		{#if head}<div class="choose">{@render head()}</div>{:else}<h3>{name}{#if tag}<span>{tag}</span>{/if}</h3>{/if}
+		{#if codex}<CodexLink tab={codex[0]} within={codex[1]} {name} />{/if}
 		{#if onremove}<RemoveButton {what} {onremove} />{/if}
 	</div>
 	{@render children?.()}

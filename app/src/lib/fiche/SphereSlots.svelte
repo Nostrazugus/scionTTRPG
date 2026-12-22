@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ScionData } from '#lib/data/scion-data.ts';
 	import Choice from './Choice.svelte';
+	import CodexLink from './CodexLink.svelte';
 	import Go from './Go.svelte';
 	import { freeSpheres } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
@@ -28,6 +29,7 @@
 {#each items as s, i (i)}
 	<div class="slot">
 		<div class="pick"><Choice label="Sphère {i + 1}" value={nameOf(s)} options={options.map((o) => ({ ...o, disabled: used.includes(o.value) }))} placeholder="— Sphère —" onpick={(name) => pick(i, name)} /></div>
+		<CodexLink tab="spheres" name={nameOf(s)} />
 		{#if typeof s !== 'string'}<input class="plain" type="text" bind:value={s.theme} placeholder="Thème de la Sphère" aria-label="Thème, {s.name || `Sphère ${i + 1}`}" />{/if}
 		<RemoveButton what={nameOf(s) || 'cette Sphère'} onremove={() => items.splice(i, 1)} />
 	</div>

@@ -2,6 +2,7 @@
 	import type { ScionData } from '#lib/data/scion-data.ts';
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import Choice from './Choice.svelte';
+	import CodexLink from './CodexLink.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
@@ -50,11 +51,13 @@
 	{#snippet pick()}
 		{#if manual}
 			<div class="pick"><Choice label="Sphère ajoutée {item.index + 1}" value={manual.name} {options} placeholder="— Sphère —" onpick={(name) => (manual.name = name)} /></div>
+			<CodexLink tab="spheres" name={manual.name} />
 			<RemoveButton what={manual.name || 'cette Sphère'} onremove={() => d.spheres.splice(item.index, 1)} />
 		{/if}
 	{/snippet}
+	{#snippet link()}<CodexLink tab="spheres" name={item.name} />{/snippet}
 	<Bloc
-		id="sphere-{item.name || item.key}" title={item.name || 'Nouvelle Sphère'} empty="Aucun Don choisi" head={manual ? pick : undefined}
+		id="sphere-{item.name || item.key}" title={item.name || 'Nouvelle Sphère'} empty="Aucun Don choisi" head={manual ? pick : undefined} aside={manual ? undefined : link}
 		resume={[[...(manual?.theme ? [{ label: 'Thème', value: manual.theme }] : []), ...(d.sphereDons[item.name] ?? []).filter((x) => x.nom).map((x) => ({ value: x.nom }))]]}
 	>
 		{#if manual}
@@ -85,6 +88,7 @@
 					bind:items={() => d.sphereDons[item.name] ?? [], (v) => (d.sphereDons[item.name] = v)}
 					rows={donsOf(item.name)}
 					what="Don"
+					codex={['dons', 'sphere']}
 					label={(r) => `${r.nom}${MARK[str(r.corrompu)] ?? ''}`}
 					facts={FACTS}
 				/>
@@ -100,7 +104,7 @@
 	<Bloc id="dons-royaume" title="Dons de Royaume" resume={[royaumes.map((r) => ({ value: r.nom }))]}>
 		{#each royaumes as r, i (i)}
 			{const row = $derived(donsOf(r.sphere).find((x) => x.nom === r.nom))}
-			<Entry name={r.nom} tag="{r.sphere} · {r.from}" facts={facts(row)} texts={[['', row?.description]]} />
+			<Entry codex={['dons', r.sphere]} name={r.nom} tag="{r.sphere} · {r.from}" facts={facts(row)} texts={[['', row?.description]]} />
 		{/each}
 	</Bloc>
 {/if}

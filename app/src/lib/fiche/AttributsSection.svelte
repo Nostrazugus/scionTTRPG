@@ -1,13 +1,25 @@
 <script lang="ts">
+	import type { ScionData } from '#lib/data/scion-data.ts';
 	import Bloc, { type Fact } from './Bloc.svelte';
+	import DotLegend from './DotLegend.svelte';
 	import Dots from './Dots.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import RollName from './RollName.svelte';
 	import { nextDot, setApproche } from './rules.ts';
 	import { APPROCHES, ATTR_NAMES, COMPETENCES, type Dot } from './sheet.ts';
 
-	let { editor }: { editor: SheetEditor } = $props();
+	import { canRaise, costOf, raise, xpLeft, type Raised } from './xp.ts';
+
+	interface Props {
+		editor: SheetEditor;
+		/** Pour le barème d'XP ; sans lui (Mode séance), pas d'achat. */
+		lists?: ScionData['lists'];
+	}
+	let { editor, lists = {} }: Props = $props();
 	const d = $derived(editor.data);
+	/** Mode achat : le coût s'affiche à côté de chaque trait. */
+	let buying = $state(false);
+	const COST = $derived({ attr: costOf(lists, 'Attribut'), comp: costOf(lists, 'Compétence') });
 	const count = (dots: Dot[]) => dots.filter(Boolean).length;
 	const skills = $derived(
 		COMPETENCES.flatMap(([key, name]): Fact[] => {
@@ -20,13 +32,36 @@
 	);
 </script>
 
+{#snippet origins(chemins: boolean)}
+	<div class="origins">
+		<DotLegend {chemins} />
+		{#if COST.attr && COST.comp}
+			<div class="spend edit-only">
+				{#if buying}<span>{xpLeft(d)} XP disponibles</span>{/if}
+				<button type="button" class={['btn', { primary: buying }]} aria-pressed={buying} onclick={() => (buying = !buying)}>{buying ? 'Terminer' : 'Dépenser de l’XP'}</button>
+			</div>
+		{/if}
+	</div>
+{/snippet}
+{#snippet buy(trait: Raised, name: string)}
+	{#if buying}
+		{const cost = $derived(COST[trait.kind])}
+		{#if canRaise(d, trait)}
+			<button type="button" class="buy edit-only" disabled={cost > xpLeft(d)} aria-label="Ajouter un point en {name} pour {cost} XP" onclick={() => (editor.notice = raise(d, trait, cost))}>+1 pour {cost} XP</button>
+		{:else}
+			<span class="full">Au maximum</span>
+		{/if}
+	{/if}
+{/snippet}
+
 <Bloc id="attributs" title="Attributs"
-	help="Chaque Attribut commence avec un point. Ton Approche en ajoute deux à chaque Attribut de sa ligne ; répartis ensuite 6, 4 et 2 points entre les colonnes, selon leur priorité. Touche un nom pour le lancer aux dés."
+	help="Chaque Attribut commence avec un point. Ton Approche en ajoute deux à chaque Attribut de sa ligne ; répartis ensuite 6, 4 et 2 points entre les colonnes, selon leur priorité. Chaque clic sur un point change sa couleur. Touche un nom pour le lancer aux dés."
 	resume={[
 		d.approche ? [{ label: 'Approche', value: APPROCHES.find((a) => a.key === d.approche)?.name ?? d.approche, color: 'var(--acc)' }] : [],
 		...APPROCHES.map((a) => a.attrs.map((k): Fact => ({ label: ATTR_NAMES[k], value: count(d.attr[k]), strong: true, color: count(d.attr[k]) ? 'var(--acc2)' : 'var(--muted)' })))
 	]}
 >
+	{@render origins(false)}
 	<div class="attrs">
 		<div class="cols" aria-hidden="true"><span></span><span>Mental</span><span>Physique</span><span>Social</span></div>
 		{#each APPROCHES as a (a.key)}
@@ -36,6 +71,7 @@
 					<div class="attr">
 						<div class="title"><RollName trait={{ kind: 'attr', key }} /></div>
 						<Dots label={ATTR_NAMES[key]} dots={d.attr[key]} onpick={(i) => (d.attr[key][i] = nextDot(d.attr[key][i]))} />
+						{@render buy({ kind: 'attr', key }, ATTR_NAMES[key])}
 					</div>
 				{/each}
 			</div>
@@ -47,7 +83,8 @@
 	help="Les points rouges viennent de tes Chemins et suivent leur priorité. Une Compétence à 3 points ou plus grâce aux Chemins gagne une Spécialité. Touche un nom pour le lancer aux dés."
 	resume={[skills]}
 >
-	<div class="comps">
+	{@render origins(true)}
+	<div class={['comps', { buying }]}>
 		{#each COMPETENCES as [key, name] (key)}
 			{const c = $derived(d.comp[key])}
 			<div class="comp">
@@ -55,6 +92,7 @@
 				<span class="name"><RollName trait={{ kind: 'comp', key }} /></span>
 				<Dots label={name} dots={c.v} locked={c.cheminLocked} onpick={(i) => (c.v[i] = nextDot(c.v[i]))} />
 				<input class="plain" type="text" bind:value={c.spec} placeholder="Spécialité" aria-label="Spécialité, {name}" />
+				{@render buy({ kind: 'comp', key }, name)}
 			</div>
 		{/each}
 	</div>
@@ -129,6 +167,54 @@
 	.comp .plain {
 		grid-column: 2 / -1;
 	}
+	.buying .plain {
+		grid-column: 2;
+	}
+	.origins {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 20px;
+	}
+	.spend {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		font-size: 15px;
+		color: var(--acc2);
+	}
+	.buy {
+		min-height: 36px;
+		margin: 4px 0 4px 8px;
+		padding: 0 12px;
+		border-radius: 999px;
+		border: 1px solid #55ad74;
+		background: none;
+		color: #6fc48d;
+		font-size: 14px;
+		font-variant-numeric: tabular-nums;
+		cursor: pointer;
+	}
+	.attr .buy {
+		margin-left: 0;
+	}
+	.buy:disabled {
+		border-color: var(--line2);
+		color: var(--sub);
+		cursor: default;
+	}
+	.full {
+		align-self: center;
+		margin-left: 8px;
+		font-size: 14px;
+		color: var(--sub);
+	}
+	.attr .full {
+		display: block;
+		margin: 4px 0;
+		line-height: 36px;
+	}
 	@media (max-width: 1000px) {
 		.comps {
 			columns: 1;
@@ -156,10 +242,18 @@
 			margin-bottom: 6px;
 		}
 		.attr {
-			display: flex;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
 			align-items: center;
-			justify-content: space-between;
-			gap: 8px;
+			gap: 0 8px;
+		}
+		.attr .buy,
+		.attr .full {
+			grid-column: 2;
+			justify-self: end;
+		}
+		.buy {
+			min-height: 44px;
 		}
 	}
 </style>

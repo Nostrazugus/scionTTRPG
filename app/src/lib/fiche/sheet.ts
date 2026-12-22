@@ -6,7 +6,7 @@ import type { FicheData } from './types.ts';
  * lisent la même fiche tant qu'ils cohabitent.
  */
 
-/** Un point : 0 vide, 1 or, 2 violet, 3 vert. */
+/** Un point : 0 vide, 1 or (création), 2 violet (gagné en jeu), 3 vert (acheté avec de l'XP). */
 export type Dot = 0 | 1 | 2 | 3;
 export interface Skill {
 	v: Dot[];
@@ -186,6 +186,16 @@ const DEFAULTS = {
 	vertuAxisDivin: 0, vertuAxisTitan: 0, vertuAxisMythos: 0, rememorationAxis: 0,
 	approche: ''
 };
+/** Une amélioration payée en XP ; `trait` : l'Attribut ou la Compétence qui a gagné un point. */
+export interface XpExpense {
+	id: string;
+	/** AAAA-MM-JJ. */
+	date: string;
+	nature: string;
+	detail: string;
+	cout: number;
+	trait?: { kind: 'attr' | 'comp'; key: string };
+}
 export type Resource = 'momentum' | 'desCollateraux' | 'desDivins';
 export type AxisKey = 'vertuAxisDivin' | 'vertuAxisTitan' | 'vertuAxisMythos' | 'rememorationAxis';
 
@@ -201,6 +211,7 @@ export type Sheet = FicheData &
 		chemins: Record<string, Chemin>;
 		conditions: Condition[];
 		echelles: Echelle[];
+		xpDepenses: XpExpense[];
 	};
 
 export const ORIGINES = ['Naissance', 'Création', 'Élu', 'Incarnation', 'Reflet', 'Mutant', 'Machine'];
@@ -324,6 +335,7 @@ export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: s
 	out.rituels = complete<Powers['rituels'][0]>(d.rituels, () => ({ nom: '', etapes: [] })).map((r) => ({ ...r, etapes: Array.isArray(r.etapes) ? r.etapes : [] }));
 	preparePrivileges(out, d);
 	prepareCombatLore(out, d);
+	out.xpDepenses = complete<XpExpense>(d.xpDepenses, () => ({ id: newId('xp'), date: '', nature: '', detail: '', cout: 0 }));
 	out.echelles = complete<Echelle>(d.echelles, () => ({ id: newId('ech'), type: '', niveau: '' }));
 	return out;
 }
