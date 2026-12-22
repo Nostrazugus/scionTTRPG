@@ -14,6 +14,9 @@
 	const what = $derived(revealable(kind, e));
 	const image = $derived(kind === 'quetes' ? undefined : c.portrait(e.id));
 
+	/** Personnages à qui c'est réservé ; vide si toute la table le voit. */
+	const only = $derived(before && !before.everyone ? c.pjs.filter((p) => before.targets.some((t) => t.character_id === p.id)).map((p) => p.name).join(', ') || 'personne' : '');
+
 	let open = $state(false);
 	let name = $state('');
 	let on = $state<string[]>([]);
@@ -99,6 +102,7 @@
 {/snippet}
 
 <button type="button" class="btn" disabled={busy && !open} onclick={start}>{before ? 'Révélé · modifier' : 'Révéler aux joueurs'}</button>
+{#if only}<span class="chip">Révélé seulement à {only}</span>{/if}
 {#if !open && error}<span class="sub" role="alert">{error}</span>{/if}
 
 {#if open}
