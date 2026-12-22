@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addDominion, dominionChoices, dominionOf, removeDominion, spherePowers, sphereItems, themes } from '../src/lib/fiche/powers.ts';
+import { prepareSheet } from '../src/lib/fiche/sheet.ts';
+
+const lists = {
+	spheres: [
+		{ nom: 'Wyrd', pantheon: 'Æsir', theme: 'Destin', pouvoirInne: 'w' },
+		{ nom: 'Calcul', pantheon: 'Mythos', pouvoirInne: '', pouvoirConscient: 'c' },
+		{ nom: 'Art', pantheon: '', pouvoirInne: 'i', epicentre: 'e', pouvoirConscient: 'c' }
+	],
+	dominion: [{ sphere: 'Art', cascades: [{ nom: 'Trace', cout: '2 succès', description: 'x' }] }]
+};
+const sheet = () =>
+	prepareSheet({
+		ichorDivin: true, divinitePantheon: 'Æsir',
+		reliques: [{ nom: 'Lyre', theme: 'Muse', spheres: ['Art'] }], guides: [{ spheres: [{ name: 'Art', theme: 'Peinture' }] }],
+		spheres: [{ name: 'Art', theme: 'Danse', source: 'MJ' }], cascades: [{ id: 'k', nom: 'La mienne' }]
+	});
+
+test('Sphères : Panthéon verrouillé, Privilèges réunis, ajouts à la main', () => {
+	const items = sphereItems(sheet(), lists);
+	assert.deepEqual(items.map((i) => [i.name, i.kind, i.sources.length]), [['Wyrd', 'locked', 1], ['Art', 'privilege', 2], ['Art', 'manual', 0]]);
+	assert.deepEqual(themes(sheet(), lists).map((t) => t.theme), ['Destin', 'Danse', 'Muse', 'Peinture']);
+});
+
+test('pouvoir actif : le Conscient demande la Conscience du Mythos', () => {
+	const d = sheet();
+	assert.deepEqual(spherePowers(d, lists, 'Art').powers.map((p) => p.id), ['inne', 'epicentre']);
+	d.sphereActivePower.Art = 'conscient';
+	assert.equal(spherePowers(d, lists, 'Art').active, 'inne');
+	d.conscienceMythos = true;
+	assert.equal(spherePowers(d, lists, 'Art').active, 'conscient');
+	assert.deepEqual([spherePowers(d, lists, 'Wyrd').choice, spherePowers(d, lists, 'Calcul').active], [false, 'conscient']);
+});
+
+test('Dominion : ses Cascades arrivent et repartent avec lui, sans toucher aux autres', () => {
+	const d = sheet();
+	assert.deepEqual(dominionChoices(d, lists), ['Art']);
+	addDominion(d, lists, 'Art');
+	assert.deepEqual([dominionChoices(d, lists), d.cascades.map((c) => c.nom), dominionOf(d, d.cascades[1].id)], [[], ['La mienne', 'Trace'], 'Art']);
+	removeDominion(d, 'Art');
+	assert.deepEqual(d.cascades.map((c) => c.nom), ['La mienne']);
+});

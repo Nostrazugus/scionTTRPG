@@ -1,5 +1,5 @@
 import type { RangTier } from './sections.ts';
-import { APPROCHES, CHEMINS, COMPETENCES, type Dot, type Sheet, type Vocation } from './sheet.ts';
+import { APPROCHES, CHEMINS, COMPETENCES, newId, type Condition, type Dot, type HealthMark, type Sheet, type Vocation } from './sheet.ts';
 
 /** Règles de calcul de fiche.html : elles modifient la fiche reçue, et rien d'autre. */
 
@@ -85,4 +85,27 @@ export const divineDiceOpen = (d: Sheet) => ['demi-dieu', 'dieu', 'alliance', 's
 export function removeEchelle(d: Sheet, id: string) {
 	d.echelles = d.echelles.filter((e) => e.id !== id);
 	for (const r of (Array.isArray(d.royaumes) ? d.royaumes : []) as { echelleId?: string | null }[]) if (r?.echelleId === id) r.echelleId = null;
+}
+
+export type Deed = 0 | 1 | 2 | 3;
+/** Actes : 0 vide, 1 réussi, 2 réussi pour le Mythos (posé par l'ancien site, montré comme réussi), 3 échoué. */
+export const deedState = (v: unknown): Deed => (v === true ? 1 : v === 1 || v === 2 || v === 3 ? v : 0);
+/** Vide, puis réussi, puis échoué, puis vide. */
+export const nextDeed = (v: unknown): Deed => ([1, 3, 3, 0] as const)[deedState(v)];
+
+/** Types de cases de santé qui blessent ; « Sain » est l'Armure Dure. */
+const WOUNDS = ['Contusion', 'Meurtri', 'Mutilé', 'Hors-Jeu'];
+/**
+ * Coche ou décoche une case de santé. La cocher crée une Condition de Blessure active, que le joueur
+ * renomme et remplit. La décocher rend la Blessure liée : à l'écran de proposer de la retirer.
+ */
+export function tickHealth(d: Sheet, mark: HealthMark, type: string): Condition | undefined {
+	mark.checked = !mark.checked;
+	const linked = mark.blessure ? d.conditions.find((c) => c.blessure?.id === mark.blessure) : undefined;
+	if (!mark.checked) return linked;
+	if (linked) linked.check = true;
+	else if (WOUNDS.includes(type)) {
+		mark.blessure = newId('bls');
+		d.conditions.push({ name: mark.description, effet: '', resolution: '', check: true, blessure: { id: mark.blessure, sante: type } });
+	}
 }

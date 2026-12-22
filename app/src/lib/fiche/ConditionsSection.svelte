@@ -1,7 +1,9 @@
 <script lang="ts">
+	import Bloc, { type Fact } from './Bloc.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
+	import Go from './Go.svelte';
 	import RemoveButton from './RemoveButton.svelte';
-	import { CHEMINS, type Secte } from './sheet.ts';
+	import { CHEMINS, newId, type Condition, type Secte } from './sheet.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -10,6 +12,13 @@
 	let { editor, ongoto }: Props = $props();
 	const d = $derived(editor.data);
 	const sectes = $derived((Array.isArray(d.sectes) ? d.sectes : []) as Secte[]);
+
+	const RED = '#cf5b58';
+	const fromChemins = $derived([...CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]).map((c) => d.chemins[c.key]), ...sectes]);
+	const undefinedCount = $derived(fromChemins.filter((c) => !c.condNom).length);
+	const wounds = $derived(d.conditions.filter((c) => c.blessure));
+	const others = $derived(d.conditions.filter((c) => !c.blessure));
+	const resume = (list: Condition[], color: string): Fact[][] => [list.map((c) => ({ value: c.name || 'Sans nom', box: c.check ? color : '' }))];
 </script>
 
 {#snippet linked(source: string, c: { condNom?: string; condDesc?: string; condResolution?: string; condCheck?: boolean })}
@@ -23,50 +32,56 @@
 	</div>
 {/snippet}
 
-<section class="card">
-	<div class="head">
-		<h2>Conditions des Chemins</h2>
-		<a class="go" href="#chemins-vocations" onclick={(e) => { e.preventDefault(); ongoto('chemins-vocations'); }}>Les modifier dans Chemins →</a>
+{#snippet condition(c: Condition, wound: boolean)}
+	{const what = $derived(wound ? 'Blessure' : 'Condition')}
+	<div class="line">
+		<button type="button" class={['tick', { on: c.check }]} style={wound ? `--c: ${RED}` : undefined} aria-label="{c.name || what} : {c.check ? 'active' : 'inactive'}" aria-pressed={!!c.check} onclick={() => (c.check = !c.check)}></button>
+		<div class="body">
+			<div class="top">
+				<input class="plain" type="text" bind:value={c.name} placeholder="Nom de la {what}" aria-label="Nom de la {what}" />
+				{#if c.blessure?.sante}<span class="sante">Case de santé : {c.blessure.sante}</span>{/if}
+				<RemoveButton what={c.name || `cette ${what}`} onremove={() => (d.conditions = d.conditions.filter((x) => x !== c))} />
+			</div>
+			<div class="grid">
+				<label class="field">Effet <textarea bind:value={c.effet}></textarea></label>
+				<label class="field">Résolution <textarea bind:value={c.resolution}></textarea></label>
+			</div>
+		</div>
 	</div>
-	<p class="hint">Coche une Condition quand elle est active.</p>
+{/snippet}
+
+<Bloc
+	id="conditions-chemins" title="Conditions des Chemins" help="Coche une Condition quand elle est active."
+	resume={[[...fromChemins.filter((c) => c.condNom).map((c) => ({ value: c.condNom, box: c.condCheck ? 'var(--acc)' : '' })), ...(undefinedCount ? [{ label: `${undefinedCount} à définir` }] : [])]]}
+>
+	{#snippet aside()}<Go to="chemins-vocations" {ongoto}>Les modifier dans Chemins</Go>{/snippet}
 	{#each CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]) as def (def.key)}
 		{@render linked(def.title, d.chemins[def.key])}
 	{/each}
 	{#each sectes as s, i (i)}
 		{@render linked(`Secte ${i + 1}${s.nom ? ` · ${s.nom}` : ''}`, s)}
 	{/each}
-</section>
+</Bloc>
 
-<section class="card">
-	<h2>Autres Conditions</h2>
-	{#each d.conditions as c, i (c)}
-		<div class="line">
-			<button type="button" class={['tick', { on: c.check }]} aria-label="{c.name || 'Condition'} : {c.check ? 'active' : 'inactive'}" aria-pressed={!!c.check} onclick={() => (c.check = !c.check)}></button>
-			<div class="body">
-				<div class="top">
-					<input class="plain" type="text" bind:value={c.name} placeholder="Nom de la Condition" aria-label="Nom de la Condition" />
-					<RemoveButton what="cette Condition" onremove={() => d.conditions.splice(i, 1)} />
-				</div>
-				<div class="grid">
-					<label class="field">Effet <textarea bind:value={c.effet}></textarea></label>
-					<label class="field">Résolution <textarea bind:value={c.resolution}></textarea></label>
-				</div>
-			</div>
-		</div>
+<Bloc id="conditions-blessures" title="Conditions de Blessures" empty="Aucune Blessure" resume={resume(wounds, RED)}>
+	{#each wounds as c (c)}
+		{@render condition(c, true)}
+	{:else}
+		<p class="hint">Aucune Blessure.</p>
+	{/each}
+	<button type="button" class="btn edit-only" onclick={() => d.conditions.push({ name: '', effet: '', resolution: '', check: true, blessure: { id: newId('bls'), sante: '' } })}>Ajouter une Blessure</button>
+</Bloc>
+
+<Bloc id="conditions-autres" title="Autres Conditions" empty="Aucune autre Condition" resume={resume(others, 'var(--acc)')}>
+	{#each others as c (c)}
+		{@render condition(c, false)}
 	{:else}
 		<p class="hint">Aucune autre Condition.</p>
 	{/each}
 	<button type="button" class="btn edit-only" onclick={() => d.conditions.push({ name: '', effet: '', resolution: '', check: false })}>Ajouter une Condition</button>
-</section>
+</Bloc>
 
 <style>
-	.go {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		font-size: 15px;
-		color: var(--acc2);
-	}
 	.line {
 		display: flex;
 		align-items: flex-start;
@@ -102,16 +117,18 @@
 	b {
 		font-weight: 500;
 	}
+	.sante {
+		font-size: 14px;
+		color: #e07a77;
+	}
 	.top {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 8px;
 	}
 	.top .plain {
 		flex: 1 1 200px;
 		width: auto;
-	}
-	.btn {
-		align-self: flex-start;
 	}
 </style>

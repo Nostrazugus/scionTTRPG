@@ -24,7 +24,7 @@
 	{#each { length: columns }, i (i)}
 		{const pos = $derived(i + 1)}
 		<div class="col">
-			<span class="num" aria-hidden="true">{pos}</span>
+			<span class={['num', { lit: pos <= total }]} aria-hidden="true">{pos}</span>
 			<button
 				type="button"
 				class={['mark', 'round', { on: pos <= total }]}
@@ -58,8 +58,14 @@
 	}
 	.num {
 		font-size: 13px;
+		line-height: 17px;
 		font-variant-numeric: tabular-nums;
 		color: var(--muted);
+	}
+	.lit {
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--acc2);
 	}
 	.mark {
 		width: 100%;

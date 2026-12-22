@@ -34,6 +34,18 @@ export async function getTableByCode(code: string): Promise<TableRow | null> {
 	return (data as TableRow | null) ?? null;
 }
 
+/** La table d'où vient la fiche (son code est dans l'adresse), sinon la première table en cours du personnage. */
+export async function getCharacterTable(characterId: string, code: string | null): Promise<TableRow | null> {
+	const { data, error } = await supabase.from('character_tables').select(`tables(${TABLE_COLS})`).eq('character_id', characterId);
+	if (error) throw new Error(error.message);
+	const tables = ((data ?? []) as unknown as { tables: TableRow | null }[]).map((r) => r.tables).filter((t): t is TableRow => !!t);
+	return (
+		tables.find((t) => t.code === code) ??
+		tables.filter((t) => !t.archived).sort((a, b) => a.name.localeCompare(b.name, 'fr'))[0] ??
+		null
+	);
+}
+
 /** Rejoindre une table par son code, comme sur le site actuel. */
 export async function joinTable(code: string, userId: string, displayName: string): Promise<TableRow> {
 	const table = await getTableByCode(code.trim().toLowerCase());

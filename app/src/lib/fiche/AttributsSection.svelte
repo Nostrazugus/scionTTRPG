@@ -1,19 +1,31 @@
 <script lang="ts">
+	import Bloc, { type Fact } from './Bloc.svelte';
 	import Dots from './Dots.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import { nextDot, setApproche } from './rules.ts';
-	import { APPROCHES, ATTR_NAMES, COMPETENCES } from './sheet.ts';
+	import { APPROCHES, ATTR_NAMES, COMPETENCES, type Dot } from './sheet.ts';
 
 	let { editor }: { editor: SheetEditor } = $props();
 	const d = $derived(editor.data);
+	const count = (dots: Dot[]) => dots.filter(Boolean).length;
+	const skills = $derived(
+		COMPETENCES.flatMap(([key, name]): Fact[] => {
+			const c = d.comp[key];
+			const fixed = count(c.cheminLocked.map(Number) as Dot[]);
+			const own = c.v.filter((v, i) => v && !c.cheminLocked[i]).length;
+			if (!fixed && !own) return [];
+			return [{ label: c.spec ? `${name} (${c.spec})` : name, value: fixed + own, strong: true, color: own ? 'var(--acc2)' : '#e07a77' }];
+		})
+	);
 </script>
 
-<section class="card">
-	<h2>Attributs</h2>
-	<p class="hint">
-		Chaque Attribut commence avec un point. Ton Approche en ajoute deux à chaque Attribut de sa ligne ; répartis ensuite 6, 4 et 2 points entre les
-		colonnes, selon leur priorité.
-	</p>
+<Bloc id="attributs" title="Attributs"
+	help="Chaque Attribut commence avec un point. Ton Approche en ajoute deux à chaque Attribut de sa ligne ; répartis ensuite 6, 4 et 2 points entre les colonnes, selon leur priorité."
+	resume={[
+		d.approche ? [{ label: 'Approche', value: APPROCHES.find((a) => a.key === d.approche)?.name ?? d.approche, color: 'var(--acc)' }] : [],
+		...APPROCHES.map((a) => a.attrs.map((k): Fact => ({ label: ATTR_NAMES[k], value: count(d.attr[k]), strong: true, color: count(d.attr[k]) ? 'var(--acc2)' : 'var(--muted)' })))
+	]}
+>
 	<div class="attrs">
 		<div class="cols" aria-hidden="true"><span></span><span>Mental</span><span>Physique</span><span>Social</span></div>
 		{#each APPROCHES as a (a.key)}
@@ -28,11 +40,12 @@
 			</div>
 		{/each}
 	</div>
-</section>
+</Bloc>
 
-<section class="card">
-	<h2>Compétences</h2>
-	<p class="hint">Les points rouges viennent de tes Chemins et suivent leur priorité. Une Compétence à 3 points ou plus gagne une Spécialité.</p>
+<Bloc id="competences" title="Compétences" empty="Aucun point"
+	help="Les points rouges viennent de tes Chemins et suivent leur priorité. Une Compétence à 3 points ou plus grâce aux Chemins gagne une Spécialité."
+	resume={[skills]}
+>
 	<div class="comps">
 		{#each COMPETENCES as [key, name] (key)}
 			{const c = $derived(d.comp[key])}
@@ -44,7 +57,7 @@
 			</div>
 		{/each}
 	</div>
-</section>
+</Bloc>
 
 <style>
 	.attrs {

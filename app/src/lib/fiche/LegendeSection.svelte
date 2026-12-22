@@ -1,29 +1,35 @@
 <script lang="ts">
 	import type { ScionData } from '#lib/data/scion-data.ts';
+	import type { TableRow } from '#lib/supabase/tables.ts';
 	import Axis from './Axis.svelte';
+	import Bloc, { type Fact } from './Bloc.svelte';
 	import Boxes from './Boxes.svelte';
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import LevelTrack from './LevelTrack.svelte';
 	import Reminder from './Reminder.svelte';
 	import RemoveButton from './RemoveButton.svelte';
-	import { apotheoseOpen, divineDiceOpen, LEGEND_MAX, removeEchelle } from './rules.ts';
+	import { apotheoseOpen, deedState, divineDiceOpen, LEGEND_MAX, nextDeed, removeEchelle } from './rules.ts';
 	import { newId, type AxisKey, type Resource } from './sheet.ts';
 
 	interface Props {
 		editor: SheetEditor;
 		lists: ScionData['lists'];
+		/** Table du personnage : le Momentum et les Dés Collatéraux y sont tenus par le MJ. */
+		table: TableRow | null;
 	}
-	let { editor, lists }: Props = $props();
+	let { editor, lists, table }: Props = $props();
 	const d = $derived(editor.data);
 
 	const GAIN_COST: [string, string][] = [['Gain', 'Gains'], ['Dépense', 'Dépenses']];
-	const RESOURCES: { key: Resource; label: string; rows: string; color: string; groups: [string, string][] }[] = [
-		{ key: 'momentum', label: 'Momentum', rows: 'momentum', color: 'var(--acc)', groups: [['Usage', 'Usages'], ['Gain', 'Gains']] },
-		{ key: 'desCollateraux', label: 'Dés Collatéraux', rows: 'collateraux', color: '#cf5b58', groups: [['Gain', 'Gains'], ['Cascade', 'Cascades']] },
-		{ key: 'desDivins', label: 'Dés Divins', rows: 'desdivins', color: '#55ad74', groups: [['Gain', 'Gains'], ['Usage', 'Usages'], ['Cascade', 'Cascades'], ['Résultat', 'Résultats']] }
+	const RESOURCES: { key: Resource; label: string; rows: string; color: string; text: string; groups: [string, string][] }[] = [
+		{ key: 'momentum', label: 'Momentum', rows: 'momentum', color: 'var(--acc)', text: 'var(--acc)', groups: [['Usage', 'Usages'], ['Gain', 'Gains']] },
+		{ key: 'desCollateraux', label: 'Dés Collatéraux', rows: 'collateraux', color: '#cf5b58', text: '#e07a77', groups: [['Gain', 'Gains'], ['Cascade', 'Cascades']] },
+		{ key: 'desDivins', label: 'Dés Divins', rows: 'desdivins', color: '#55ad74', text: '#6fc48d', groups: [['Gain', 'Gains'], ['Usage', 'Usages'], ['Cascade', 'Cascades'], ['Résultat', 'Résultats']] }
 	];
 	const resources = $derived(RESOURCES.filter((r) => r.key !== 'desDivins' || divineDiceOpen(d)));
+	const held = (key: Resource) => !!table && key !== 'desDivins';
+	const reserve = (key: Resource) => (table && key !== 'desDivins' ? ((key === 'momentum' ? table.momentum : table.collateraux) ?? 0) : d[key]);
 
 	const axes = $derived.by(() => {
 		const virtues = (pantheon: string) => {
@@ -63,32 +69,32 @@
 	}));
 
 	const text = (key: string) => String(d[key] ?? '');
-	/** 0 vide, 1 accompli, 2 accompli pour le Mythos. Les anciennes fiches notent vrai ou faux. */
-	const doneState = (key: string) => (d[key] === true ? 1 : Number(d[key]) || 0);
-	const DONE = ['à faire', 'accompli', 'accompli pour le Mythos'];
-	function toggle(key: string, simple = false) {
-		if (simple) d[key] = !d[key];
-		else d[key] = d.conscienceMythos ? (doneState(key) + 1) % 3 : doneState(key) ? 0 : 1;
-	}
+	const DONE = ['à faire', 'réussi', 'réussi', 'échoué'];
+	const GREEN = '#6fc48d';
+	const RED = '#e07a77';
+	const deedFact = (label: string, desc: string, key: string): Fact[] => {
+		const state = deedState(d[key]);
+		if (!state && !text(desc)) return [];
+		return [{ label, value: text(desc), struck: !!state, state: state ? { text: DONE[state], color: state === 3 ? RED : GREEN } : undefined }];
+	};
+	const level = (label: string, value: number): Fact => ({ label, value, strong: true, color: 'var(--acc2)' });
+	const steps = (n: number) => `${Math.abs(n)} point${Math.abs(n) > 1 ? 's' : ''}`;
 	const number = (e: Event & { currentTarget: HTMLInputElement }) => parseFloat(e.currentTarget.value) || 0;
 	const linked = (id: string) => (Array.isArray(d.royaumes) ? d.royaumes : []).find((r) => r?.echelleId === id);
 </script>
 
-{#snippet deed(key: string, desc: string, label: string, blue = false)}
-	{const state = $derived(doneState(key))}
+{#snippet deed(key: string, desc: string, label: string)}
+	{const state = $derived(deedState(d[key]))}
 	<button
 		type="button"
-		class={['tick', { on: state }]}
-		style={blue ? '--c: #5a96d6' : state === 2 ? '--c: #9a78e0' : undefined}
+		class={['tick', { on: state, won: state === 1 || state === 2, lost: state === 3 }]}
 		aria-label="{label} : {DONE[state]}"
-		aria-pressed={!!state}
-		onclick={() => toggle(key, blue)}
+		onclick={() => (d[key] = nextDeed(d[key]))}
 	></button>
-	<input class="plain what" type="text" aria-label="Description : {label}" placeholder="Décris l’acte à accomplir" value={text(desc)} oninput={(e) => (d[desc] = e.currentTarget.value)} />
+	<input class={['plain', { struck: state }]} type="text" aria-label="Description : {label}" placeholder="Décris l’acte à accomplir" value={text(desc)} oninput={(e) => (d[desc] = e.currentTarget.value)} />
 {/snippet}
 
-<section class="card">
-	<h2>Légende</h2>
+<Bloc id="legende" title="Légende" resume={[[level('Niveau', d.legendTotal), ...(d.conscienceMythos ? [level('Conscience', d.mythosTotal)] : []), ...(d.heritierDraconique ? [level('Héritage', d.heritageTotal)] : [])]]}>
 	<div>
 		<div class="head"><h3>Niveau de Légende</h3><span class="count">{d.legendTotal - d.legendSpent} disponible{d.legendTotal - d.legendSpent > 1 ? 's' : ''} sur {d.legendTotal}</span></div>
 		<LevelTrack label="Légende" total={d.legendTotal} spent={d.legendSpent} max={LEGEND_MAX[d.rangTier] ?? 0} onpick={(t, s) => { d.legendTotal = t; d.legendSpent = s; }} />
@@ -108,56 +114,50 @@
 			<LevelTrack label="Héritage" color="#5a96d6" columns={10} total={d.heritageTotal} spent={d.heritageSpent} onpick={(t, s) => { d.heritageTotal = t; d.heritageSpent = s; }} />
 		</div>
 	{/if}
-</section>
+</Bloc>
 
-<section class="card">
-	<h2>Réserves</h2>
+<Bloc id="reserves" title="Réserves" resume={[resources.map((r) => ({ label: r.label, value: reserve(r.key), strong: true, color: reserve(r.key) ? r.text : 'var(--muted)' }))]}>
 	<div class="reserves">
 		{#each resources as r (r.key)}
 			<div>
-				<div class="head"><h3>{r.label}</h3><span class="count">{d[r.key]}</span></div>
-				<Boxes label={r.label} value={d[r.key]} color={r.color} onpick={(v) => (d[r.key] = v)} />
+				<div class="head"><h3>{r.label}</h3><span class={['count', { some: reserve(r.key) }]} style="--c: {r.text}">{reserve(r.key)}</span></div>
+				<Boxes label={r.label} value={reserve(r.key)} color={r.color} disabled={held(r.key)} onpick={(v) => (d[r.key] = v)} />
 				<Reminder rows={lists[r.rows]} groups={r.groups} />
 			</div>
 		{/each}
 	</div>
-</section>
+</Bloc>
 
 {#if axes.length}
-	<section class="card">
-		<h2>Vertus</h2>
+	<Bloc id="vertus" title="Vertus" resume={axes.map((a) => [{ label: `${a.ends.join(', ')} :`, value: d[a.key] ? `${steps(d[a.key])} vers ${a.ends[d[a.key] > 0 ? 1 : 0]}` : 'équilibre' }])}>
 		{#each axes as a (a.key)}
 			<Axis title={a.title} left={a.ends[0]} right={a.ends[1]} value={d[a.key]} onpick={(v) => (d[a.key] = v)} />
 		{/each}
-	</section>
+	</Bloc>
 {/if}
 
-<section class="card">
-	<h2>Expérience</h2>
+<Bloc id="experience" title="Expérience" resume={[[{ label: 'Restante', value: d.xpTotale - d.xpDepensee, strong: true, color: 'var(--acc)' }, { label: 'Totale', value: d.xpTotale }, { label: 'Dépensée', value: d.xpDepensee }]]}>
 	<div class="xp">
 		<label class="field">Totale <input type="number" min="0" inputmode="numeric" value={d.xpTotale} oninput={(e) => (d.xpTotale = number(e))} /></label>
 		<label class="field">Dépensée <input type="number" min="0" inputmode="numeric" value={d.xpDepensee} oninput={(e) => (d.xpDepensee = number(e))} /></label>
 		<div class="field">Restante <output>{d.xpTotale - d.xpDepensee}</output></div>
 	</div>
 	<Reminder rows={lists.xp} groups={GAIN_COST} />
-</section>
+</Bloc>
 
-<section class="card">
-	<h2>Actes</h2>
+<Bloc id="actes" title="Actes" empty="Aucun Acte rempli" resume={actes.map((a) => deedFact(a.label, a.key, `${a.key}Done`))}>
 	<ul class="deeds">
 		{#each actes as a (a.key)}
 			<li>
 				<span class="name">{a.label}</span>
-				{@render deed(`${a.key}Done`, a.key, a.label, 'onlyIf' in a && a.onlyIf === 'heritierDraconique')}
+				{@render deed(`${a.key}Done`, a.key, a.label)}
 			</li>
 		{/each}
 	</ul>
-	{#if d.conscienceMythos}<p class="hint">Un clic : acte accompli. Un deuxième, en violet : accompli pour le Mythos.</p>{/if}
-</section>
+</Bloc>
 
 {#if apotheoseOpen(d)}
-	<section class="card">
-		<h2>Apothéose</h2>
+	<Bloc id="apotheose" title="Apothéose" empty="Aucune étape remplie" resume={apotheose.map((s) => deedFact(s.label || text(s.choice) || `Étape ${s.n}`, s.desc, s.done))}>
 		<ul class="deeds">
 			{#each apotheose as s (s.n)}
 				<li>
@@ -177,12 +177,11 @@
 				</li>
 			{/each}
 		</ul>
-	</section>
+	</Bloc>
 {/if}
 
 {#if d.ichorDivin || d.titanide}
-	<section class="card">
-		<h2>Échelle</h2>
+	<Bloc id="echelle" title="Échelle" empty="Aucune Échelle" resume={[d.echelles.filter((e) => e.type || e.niveau !== '').map((e) => level(e.type || 'Sans type', e.niveau || 0))]}>
 		{#each d.echelles as e (e.id)}
 			{const realm = $derived(linked(e.id))}
 			<div class="scale">
@@ -198,24 +197,19 @@
 			<p class="hint">Aucune Échelle pour l’instant.</p>
 		{/each}
 		<button type="button" class="btn edit-only" onclick={() => d.echelles.push({ id: newId('ech'), type: '', niveau: '' })}>Ajouter une Échelle</button>
-	</section>
+	</Bloc>
 {/if}
 
-<section class="card">
-	<h2>Titres Légendaires</h2>
-	<p class="hint">
-		{#if d.legendTotal}
-			Exploit d’Échelle : dépense 1 point de Légende pour invoquer un Titre et ajouter la moitié de ta Légende à ton Échelle.
-		{:else}
-			Chaque point de Légende ouvre un emplacement de Titre.
-		{/if}
-	</p>
+<Bloc id="titres" title="Titres Légendaires" empty="Aucun Titre"
+	help={d.legendTotal ? 'Exploit d’Échelle : dépense 1 point de Légende pour invoquer un Titre et ajouter la moitié de ta Légende à ton Échelle.' : 'Chaque point de Légende ouvre un emplacement de Titre.'}
+	resume={d.titres.slice(0, d.legendTotal).map((t, i) => (t ? [{ label: `Niveau ${i + 1}`, value: t }] : []))}
+>
 	<div class="titles">
 		{#each { length: Math.min(d.legendTotal, d.titres.length) }, i (i)}
 			<label class="field">Niveau {i + 1} <input type="text" bind:value={d.titres[i]} placeholder="Titre à remplir" /></label>
 		{/each}
 	</div>
-</section>
+</Bloc>
 
 <style>
 	h3 {
@@ -226,6 +220,36 @@
 		font-size: 15px;
 		font-variant-numeric: tabular-nums;
 		color: var(--sub);
+	}
+	.some {
+		font-weight: 600;
+		color: var(--c);
+	}
+	.head:has(+ :global(.track)) {
+		margin-bottom: 16px;
+	}
+	.won {
+		--c: #55ad74;
+	}
+	.lost {
+		--c: #cf5b58;
+	}
+	.won::before,
+	.lost::before {
+		font: 700 14px/1 var(--body);
+		display: grid;
+		place-items: center;
+		color: #0f0e14;
+	}
+	.won::before {
+		content: '✓' !important;
+	}
+	.lost::before {
+		content: '✕' !important;
+	}
+	.struck {
+		text-decoration: line-through;
+		color: var(--muted) !important;
 	}
 	.reserves {
 		display: grid;

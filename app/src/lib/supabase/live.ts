@@ -51,3 +51,12 @@ export function watchTable(tableId: string, me: OnlineUser, h: LiveHandlers): Li
 		stop: () => void supabase.removeChannel(channel)
 	};
 }
+
+/** Depuis une fiche : seulement les valeurs de la table, sans apparaître parmi les joueurs présents sur sa page. */
+export function watchTableRow(tableId: string, ontable: (row: Record<string, unknown>) => void): () => void {
+	const channel = supabase
+		.channel(`fiche:${tableId}`)
+		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tables', filter: `id=eq.${tableId}` }, (p) => ontable(p.new as Record<string, unknown>))
+		.subscribe();
+	return () => void supabase.removeChannel(channel);
+}

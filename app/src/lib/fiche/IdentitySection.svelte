@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ScionData } from '#lib/data/scion-data.ts';
+	import Bloc, { type Fact } from './Bloc.svelte';
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import { setRang } from './rules.ts';
@@ -23,6 +24,11 @@
 		spheres?: string[];
 		magies?: string[];
 	}
+	/** Rang pas encore choisi : l'identité s'ouvre d'elle-même. */
+	// svelte-ignore state_referenced_locally
+	const fresh = !editor.data.rangTier && editor.editable;
+	const fact = (label: string, value: string, color?: string): Fact[] => (value ? [{ label, value, color }] : []);
+
 	const byName = (a: { nom: string }, b: { nom: string }) => a.nom.localeCompare(b.nom, 'fr');
 	const parents = (list: string, key: 'pantheon' | 'envolee', group: string) =>
 		((lists[list] ?? []) as unknown as Parent[]).filter((x) => x[key] === group).sort(byName);
@@ -38,11 +44,15 @@
 	const envolees = $derived(((lists.envolees ?? []) as { nom: string }[]).toSorted(byName).map((e) => ({ value: e.nom })));
 
 	const SWITCHES = [
-		{ key: 'ichorDivin', label: 'Ichor Divin', color: '#55ad74' },
-		{ key: 'titanide', label: 'Titanide', color: '#cf5b58' },
-		{ key: 'conscienceMythos', label: 'Conscience du Mythos', color: '#9a78e0' },
-		{ key: 'heritierDraconique', label: 'Héritier Draconique', color: '#5a96d6' }
+		{ key: 'ichorDivin', label: 'Ichor Divin', color: '#55ad74', text: '#6fc48d' },
+		{ key: 'titanide', label: 'Titanide', color: '#cf5b58', text: '#e07a77' },
+		{ key: 'conscienceMythos', label: 'Conscience du Mythos', color: '#9a78e0', text: '#b79cf0' },
+		{ key: 'heritierDraconique', label: 'Héritier Draconique', color: '#5a96d6', text: '#85b4e6' }
 	] as const;
+
+	const resume = $derived([
+		[...fact('Joueur', d.joueur), ...fact('Personnage', d.personnage), ...fact('Origine', d.origine), ...fact('Rang', d.rangTier && RANG_LABELS[d.rangTier]), ...SWITCHES.filter((s) => d[s.key]).map((s) => ({ value: s.label, color: s.text }))]
+	]);
 
 	type Line = {
 		when: (typeof SWITCHES)[number]['key'];
@@ -66,6 +76,7 @@
 	}
 </script>
 
+<Bloc id="identite" title="Identité et lignées" bare start={fresh} {resume}>
 <div class="grid">
 	<label class="field">Joueur <input type="text" bind:value={d.joueur} placeholder="Ton nom ou ton pseudo" /></label>
 	<label class="field">Personnage <input type="text" bind:value={d.personnage} placeholder="Nom du Scion" /></label>
@@ -88,13 +99,13 @@
 		</button>
 	{/each}
 </div>
+</Bloc>
 
 {#each LINES.filter((l) => d[l.when]) as line (line.title)}
 	{const group = $derived(line.group ? d[line.group.key] : 'Mythos')}
 	{const choices = $derived(group ? parents(line.list, line.by, group) : [])}
 	{const chosen = $derived(choices.find((x) => x.nom === d[line.name]))}
-	<div class="line">
-		<h3>{line.title}</h3>
+	<Bloc id="lignee-{line.when}" title={line.title} bare start={fresh} resume={[[...(line.group ? fact(line.group.label, group, 'var(--acc)') : []), ...fact(line.title, d[line.name], 'var(--acc)')]]}>
 		<div class="grid">
 			{#if line.group}
 				<div class="field">
@@ -102,6 +113,7 @@
 					<Choice
 						label="{line.group.label}, {line.title}"
 						value={group}
+						accent
 						options={line.by === 'envolee' ? envolees : pantheons}
 						onpick={(v) => pickGroup(line, v)}
 					/>
@@ -112,6 +124,7 @@
 				<Choice
 					label={line.title}
 					value={d[line.name]}
+					accent
 					options={choices.map(option)}
 					placeholder={group ? '— Choisir —' : `— Choisis d’abord : ${line.group?.label} —`}
 					onpick={(v) => (d[line.name] = v)}
@@ -124,7 +137,7 @@
 				{#if line.by === 'envolee'}Magies : {chosen.magies?.join(', ') || '—'}{:else}Sphères : {chosen.spheres?.join(', ') || '—'}{/if}
 			</p>
 		{/if}
-	</div>
+	</Bloc>
 {/each}
 
 <style>
@@ -180,16 +193,5 @@
 	}
 	[aria-checked='true'] .knob::after {
 		transform: translateX(14px);
-	}
-	.line {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		padding-top: 16px;
-		border-top: 1px solid var(--line);
-	}
-	h3 {
-		font-size: 20px;
-		color: var(--text);
 	}
 </style>
