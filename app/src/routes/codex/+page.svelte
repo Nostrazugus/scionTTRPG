@@ -1,18 +1,19 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { loadScionData } from '#lib/data/scion-data.ts';
-	import { buildCodex, levelRank, type Codex, type Entry, type Tab } from '#lib/codex/catalog.ts';
+	import { buildCodex, type Codex, type Entry, type Tab } from '#lib/codex/catalog.ts';
 	import { account } from '#lib/codex/account.svelte.ts';
 	import { ownedEntries } from '#lib/codex/owned.ts';
 	import AccountBar from '#lib/codex/AccountBar.svelte';
 	import { makeLinker } from '#lib/codex/links.ts';
 	import { correct, DEFAULT_OPTIONS, fold, makeMatcher, makeVocabulary, parseQuery, unique, type Query, type Term } from '#lib/codex/search.ts';
 	import EntryView from '#lib/codex/EntryView.svelte';
-	import Highlight from '#lib/codex/Highlight.svelte';
+	import EntryList from '#lib/codex/EntryList.svelte';
 	import PrintSheet from '#lib/codex/PrintSheet.svelte';
 	import SearchBar from '#lib/codex/SearchBar.svelte';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
@@ -53,9 +54,10 @@
 	const second = $derived(address[1] === hash ? undefined : codex?.entries.get(address[1]));
 	const other = $derived(second && !concealed(second) ? second : undefined);
 	const asked = $derived(codex?.entries.get(hash));
-	const entry = $derived(asked && !concealed(asked) ? asked : undefined);
+	/** L'entrée demandée par l'adresse. */
+	const chosen = $derived(asked && !concealed(asked) ? asked : undefined);
 	$effect(() => {
-		if (entry) untrack(() => account.visited(entry));
+		if (chosen) untrack(() => account.visited(chosen));
 	});
 	const tab = $derived<Tab | undefined>(codex?.tabs.get(hash.split('/')[0]) ?? codex?.tabs.get('pantheons'));
 	const group = $derived(codex?.groups.find((g) => g.id === tab?.group));
@@ -72,17 +74,20 @@
 	let pick: Entry | null = $state.raw(null);
 	const hrefOf = (e: Entry) => (pick && pick !== e ? `#${pick.id}~${e.id}` : `#${e.id}`);
 	function compareWith(e: Entry) {
+		folded = false;
 		pick = e;
 		open(e.tab);
 	}
 	/** L'adresse est figée au clic : une fois l'entrée ouverte, `pick` se vide et le lien change. */
 	function choose(event: MouseEvent, e: Entry) {
-		if (!pick || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+		folded = true;
+		if (!pick) return;
 		event.preventDefault();
 		goto(hrefOf(e));
 	}
 	$effect(() => {
-		if (entry) pick = null;
+		if (chosen) pick = null;
 	});
 
 	/* ---------- Recherche ---------- */
@@ -126,37 +131,56 @@
 		input = '';
 	}
 
-	/* ---------- Filtres et tri, gardés pour chaque onglet ---------- */
+	/* ---------- Filtres, gardés pour chaque onglet ---------- */
 	let filters: Record<string, Record<string, string>> = $state({});
 	const active = $derived((tab && filters[tab.id]) ?? {});
-	let sort = $state<'sheet' | 'name' | 'level' | 'book'>('sheet');
 
 	function setFilter(key: string, value: string) {
 		if (tab) filters[tab.id] = { ...active, [key]: value };
 	}
 	const passes = (e: Entry, f: Record<string, string>) => Object.entries(f).every(([k, v]) => !v || e.filters[k]?.includes(v));
 
-	const compare: Record<typeof sort, ((a: Entry, b: Entry) => number) | null> = {
-		sheet: null,
-		name: (a, b) => a.name.localeCompare(b.name, 'fr'),
-		level: (a, b) => levelRank(a.level) - levelRank(b.level) || a.name.localeCompare(b.name, 'fr'),
-		book: (a, b) => a.book.localeCompare(b.book, 'fr') || a.ref.localeCompare(b.ref, 'fr', { numeric: true })
-	};
-
 	/** Entrées trouvées, onglet par onglet, filtres de chaque onglet compris. */
 	const found = $derived.by(() => {
 		const out = new Map<string, Entry[]>();
 		if (!codex) return out;
 		const match = searching ? makeMatcher(query, options) : null;
-		const by = compare[sort];
 		for (const t of codex.tabs.values()) {
 			const f = filters[t.id] ?? {};
-			const list = t.entries.filter((e) => wanted(e) && passes(e, f) && (!match || match(options.nameOnly ? e.name : e.text)));
-			out.set(t.id, by ? list.sort(by) : list);
+			out.set(t.id, t.entries.filter((e) => wanted(e) && passes(e, f) && (!match || match(options.nameOnly ? e.name : e.text))));
 		}
 		return out;
 	});
 	const list = $derived((tab && found.get(tab.id)) ?? []);
+	/**
+	 * Entrée affichée. Sur ordinateur, un onglet n'est jamais vide : la dernière ouverte, sinon la première.
+	 * Sur téléphone, la liste d'abord.
+	 */
+	const wide = new MediaQuery('(min-width: 861px)', true);
+	const entry = $derived.by(() => {
+		if (chosen || asked || !tab || !wide.current) return chosen;
+		if (pick) return pick;
+		const last = account.last[tab.id];
+		return list.find((e) => e.id === last) ?? list[0];
+	});
+
+	/** Liste repliée en bandeau dès qu'une entrée est choisie ; un clic sur le bandeau la rouvre. */
+	let folded = $state(false);
+	$effect(() => {
+		folded = !!chosen;
+	});
+	// Des résultats changent : on les montre, même pendant la lecture d'une entrée.
+	$effect(() => {
+		void [query, active, personal];
+		if (searching || personal || Object.values(active).some(Boolean)) folded = false;
+	});
+	let aside: HTMLElement | undefined = $state();
+	async function unfold() {
+		folded = false;
+		await tick();
+		aside?.querySelector<HTMLElement>('[aria-current]')?.focus({ preventScroll: true });
+	}
+
 	const total = $derived([...found.values()].reduce((n, l) => n + l.length, 0));
 	const hits = $derived((searching || personal) && codex ? [...codex.tabs.values()].filter((t) => found.get(t.id)?.length) : []);
 
@@ -179,19 +203,10 @@
 
 	const at = $derived(entry ? list.indexOf(entry) : -1);
 
-	/* Liste longue : affichée par paquets, pour rester fluide sur téléphone. */
-	const PAGE = 80;
-	let shown = $state(PAGE);
-	$effect(() => {
-		void list;
-		shown = PAGE;
-	});
-	const visible = $derived(list.slice(0, Math.max(shown, at + 1)));
-
-	/* Téléphone : l'entrée remplace la liste, on la montre depuis son début. */
+	/* Une nouvelle entrée se lit depuis son début, même choisie au milieu d'une longue page. */
 	let detail: HTMLElement | undefined = $state();
 	$effect(() => {
-		if (entry && matchMedia('(max-width: 860px)').matches) detail?.scrollIntoView();
+		if (chosen && detail && (!wide.current || detail.getBoundingClientRect().top < 0)) detail.scrollIntoView();
 	});
 
 	/* Glisser du doigt sur l'entrée : précédente ou suivante. */
@@ -250,7 +265,7 @@
 			</nav>
 		{/if}
 
-		<div class={['tabs', { reading: !!entry }]}>
+		<div class={['tabs', { reading: !!chosen }]}>
 			<AnimatedTabs items={codex.groups} value={group.id} label="Chapitres" idPrefix="chapitre" onchange={(id) => open(lastTab[id] ?? codex!.groups.find((g) => g.id === id)!.tabs[0].id)} />
 			<AnimatedTabs items={group.tabs} value={tab.id} label="Onglets de {group.label}" variant="underline" idPrefix="onglet" onchange={open} />
 		</div>
@@ -265,46 +280,28 @@
 			</p>
 		{/if}
 
-		<div class={['cols', { reading: !!entry, comparing: !!other }]}>
-			<section class="list" aria-label={tab.label}>
-				<div class="filters">
-					{#each tab.filters as f (f.key)}
-						<label>
-							<span class="sr">{f.label}</span>
-							<select value={active[f.key] ?? ''} class={{ on: active[f.key] }} onchange={(e) => setFilter(f.key, e.currentTarget.value)}>
-								<option value="">{f.label} : tout</option>
-								{#each f.options as o (o)}<option>{o}</option>{/each}
-							</select>
-						</label>
-					{/each}
-					<label>
-						<span class="sr">Trier</span>
-						<select bind:value={sort}>
-							<option value="sheet">Tri : ordre du Sheet</option>
-							<option value="name">Tri : alphabétique</option>
-							{#if tab.hasLevels}<option value="level">Tri : par niveau</option>{/if}
-							<option value="book">Tri : par livre</option>
-						</select>
-					</label>
-				</div>
-				<p class="count" role="status">
-					{list.length} sur {tab.entries.length} dans {tab.label}{searching || personal ? `, ${total} dans tout le Codex` : ''}
-					{#if Object.values(active).some(Boolean)}<button type="button" onclick={() => (filters[tab.id] = {})}>Retirer les filtres</button>{/if}
-				</p>
-				<ul>
-					{#each visible as e (e.id)}
-						<li>
-							<a href={hrefOf(e)} onclick={(event) => choose(event, e)} class={{ on: e.id === entry?.id, dim: account.has('codex_hidden', e.id) }} aria-current={e.id === entry?.id ? 'true' : undefined}>
-								<span class="name"><Highlight text={e.name} {query} {options} />{#if owned.has(e.id)}<span class="mark" title="Sur ma fiche">✓</span>{/if}{#if account.has('codex_favorites', e.id)}<span class="mark" title="Favori">★</span>{/if}</span>
-								{#if e.sub}<span class="sub">{e.sub}</span>{/if}
-							</a>
-						</li>
-					{/each}
-				</ul>
-				{#if visible.length < list.length}
-					<button type="button" class="btn" onclick={() => (shown += PAGE)}>Afficher la suite ({list.length - visible.length})</button>
+		<div class={['filters', { reading: !!chosen }]}>
+			{#each tab.filters as f (f.key)}
+				<label>
+					<span class="sr">{f.label}</span>
+					<select value={active[f.key] ?? ''} class={{ on: active[f.key] }} onchange={(e) => setFilter(f.key, e.currentTarget.value)}>
+						<option value="">{f.label} : tout</option>
+						{#each f.options as o (o)}<option>{o}</option>{/each}
+					</select>
+				</label>
+			{/each}
+			{#if Object.values(active).some(Boolean)}<button type="button" onclick={() => (filters[tab.id] = {})}>Retirer les filtres</button>{/if}
+			<p class="count" role="status">{list.length} sur {tab.entries.length} dans {tab.label}{searching || personal ? `, ${total} dans tout le Codex` : ''}</p>
+		</div>
+
+		<div class={['cols', { reading: !!chosen, comparing: !!other, folded: folded && wide.current }]}>
+			<aside class="list" aria-label={tab.label} bind:this={aside}>
+				{#if folded && wide.current}
+					<button type="button" class="rail surface" aria-expanded="false" onclick={unfold}>☰ {tab.label} ({list.length})</button>
+				{:else}
+					<EntryList label={tab.label} entries={list} current={entry} {owned} {query} {options} href={hrefOf} onchoose={choose} />
 				{/if}
-			</section>
+			</aside>
 
 			<!-- svelte-ignore a11y_no_static_element_interactions : le glissé double les liens précédent / suivant -->
 			<div class="detail" bind:this={detail} ontouchstart={(e) => (touch = { x: e.touches[0].clientX, y: e.touches[0].clientY })} ontouchend={swipe}>
@@ -332,16 +329,16 @@
 						{/each}
 					</div>
 				{:else}
-					<p class="info empty">Choisis une entrée dans la liste.</p>
+					{#if list.length}<p class="info empty">Choisis une entrée dans la liste.</p>{/if}
 				{/if}
 			</div>
 		</div>
 
 		{#if selection.length}
-			<section class="selection surface" aria-label="Sélection à imprimer">
+			<section class="selection surface" aria-label="Entrées à imprimer">
 				<p>
 					{#each selection as e (e.id)}
-						<button type="button" title="Retirer de la sélection" aria-label="Retirer {e.name}" onclick={() => toggle(e)}>{e.name} ×</button>
+						<button type="button" title="Retirer de l’impression" aria-label="Retirer {e.name}" onclick={() => toggle(e)}>{e.name} ×</button>
 					{/each}
 				</p>
 				<button type="button" class="btn primary" onclick={() => print(selection)}>Imprimer la sélection ({selection.length})</button>
@@ -396,23 +393,35 @@
 	}
 	.cols {
 		display: grid;
-		grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
-		gap: 28px;
+		grid-template-columns: 280px minmax(0, 1fr);
+		gap: 20px;
 		align-items: start;
 	}
 	.list {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
 		min-width: 0;
 	}
+	.rail {
+		width: 100%;
+		height: min(420px, calc(100vh - 40px));
+		padding: 16px 0;
+		writing-mode: vertical-rl;
+		transform: rotate(180deg);
+		color: var(--acc2);
+		font: 500 15px/1.2 var(--body);
+		letter-spacing: 0.02em;
+		cursor: pointer;
+	}
+	.rail:hover {
+		border-color: var(--acc);
+	}
 	.filters {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
 		gap: 8px;
 	}
 	select {
-		width: 100%;
+		max-width: 100%;
 		min-height: 44px;
 		padding: 0 10px;
 		border-radius: 12px;
@@ -427,11 +436,11 @@
 		color: var(--text);
 	}
 	.count {
-		margin: 0;
+		margin: 0 0 0 auto;
 		font-size: 13px;
 		color: var(--muted);
 	}
-	.count button {
+	.filters button {
 		padding: 4px 6px;
 		border: 0;
 		background: none;
@@ -439,48 +448,9 @@
 		text-decoration: underline;
 		cursor: pointer;
 	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	li a {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		gap: 2px;
-		min-height: 52px;
-		padding: 8px 14px;
-		border-radius: 12px;
-		color: inherit;
-		text-decoration: none;
-		transition: background-color 0.2s;
-	}
-	li a:hover {
-		background: var(--chip);
-	}
-	li a.on {
-		background: color-mix(in srgb, var(--acc) 16%, transparent);
-	}
-	li a.dim {
-		opacity: 0.5;
-	}
-	.mark {
-		margin-left: 8px;
-		color: var(--acc);
-		font-size: 13px;
-	}
-	li .name {
-		color: var(--text);
-	}
-	li .sub {
-		font-size: 13px;
-		color: var(--muted);
-	}
 	.detail {
 		min-width: 0;
+		scroll-margin-top: 16px;
 	}
 	.views {
 		display: grid;
@@ -548,24 +518,23 @@
 		overflow: hidden;
 		clip: rect(0 0 0 0);
 	}
-	/* La liste défile seule à côté de l'entrée sur ordinateur. */
+	/* Ordinateur : la liste, ou son bandeau, reste à l'écran pendant la lecture. */
 	@media (min-width: 861px) {
-		ul {
-			max-height: 75vh;
-			overflow-y: auto;
+		.cols {
+			transition: grid-template-columns 0.35s var(--ease-out);
 		}
-		.detail {
+		.list {
 			position: sticky;
 			top: 20px;
+		}
+		.folded {
+			grid-template-columns: 52px minmax(0, 1fr);
 		}
 		.comparing {
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.comparing .list {
 			display: none;
-		}
-		.comparing .detail {
-			position: static;
 		}
 		.comparing .views {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -582,6 +551,7 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.tabs.reading,
+		.filters.reading,
 		.reading .list,
 		.cols:not(.reading) .detail {
 			display: none;
