@@ -26,6 +26,11 @@
 		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
+	import type { Die, Setup } from '#lib/fiche/dice.ts';
+	import InitiativeMj from '#lib/initiative/InitiativeMj.svelte';
+	import InitiativePlayer from '#lib/initiative/InitiativePlayer.svelte';
+	import InitiativeTab from '#lib/initiative/InitiativeTab.svelte';
+	import { LiveTrack } from '#lib/initiative/live.svelte.ts';
 	import MjDice from '#lib/table/MjDice.svelte';
 	import RollLog from '#lib/fiche/RollLog.svelte';
 	import { rollFeed } from '#lib/fiche/rolls.svelte.ts';
@@ -132,21 +137,27 @@
 			online = [];
 		};
 	});
-	/* Jets de dés lancés depuis les fiches, en direct. */
-	/* Fenêtres du MJ. Sans la place pour deux côte à côte, ouvrir l'une ferme l'autre. */
-	let casting = $state(false);
-	let sending = $state(false);
+	/* Fenêtres flottantes, de la première ouverte à la dernière. Sans la place pour toutes, la plus ancienne se ferme. */
+	const WIDTHS = { des: 420, envois: 480, initiative: 420 };
+	type Win = keyof typeof WIDTHS;
+	let wins = $state<Win[]>([]);
 	let nav: HTMLElement | undefined = $state();
 	/** Elles s'ouvrent sous leurs boutons, sans les couvrir. */
 	let under = $state(16);
-	function toggle(which: 'des' | 'envois') {
-		const alone = innerWidth < 960;
-		if (!casting && !sending) under = Math.round(Math.max(16, Math.min(nav!.getBoundingClientRect().bottom + 12, innerHeight - 480)));
-		if (which === 'des') casting = !casting;
-		else sending = !sending;
-		if (alone && which === 'des' && casting) sending = false;
-		if (alone && which === 'envois' && sending) casting = false;
+	const shut = (w: Win) => (wins = wins.filter((x) => x !== w));
+	function toggle(w: Win) {
+		if (wins.includes(w)) return shut(w);
+		if (!wins.length) under = Math.round(Math.max(16, Math.min(nav!.getBoundingClientRect().bottom + 12, innerHeight - 480)));
+		wins = [...wins, w].slice(innerWidth < 960 ? -1 : innerWidth < 1400 ? -2 : -3);
 	}
+	/** Côte à côte depuis la droite. */
+	const right = (w: Win) => wins.slice(0, wins.indexOf(w)).reduce((x, o) => x + WIDTHS[o] + 16, 16);
+
+	/* Piste d'initiative, en direct. */
+	const initiative = $derived(tableId && me ? new LiveTrack(tableId, isMj) : null);
+	$effect(() => initiative?.start());
+
+	/* Jets de dés lancés depuis les fiches, en direct. */
 	const feed = $derived(tableId ? rollFeed(tableId) : null);
 	$effect(() => feed?.start());
 	const isOnline = (id: string) => online.some((u) => u.user_id === id);
@@ -162,6 +173,12 @@
 		characters = next ? characters.map((c) => (c.id === id ? next : c)) : characters.filter((c) => c.id !== id);
 	}
 	const nameOf = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
+
+	const named = (c: TableCharacter) => ({ id: c.id, name: characterName(c), player: nameOf(c.owner_id) });
+	/** L'initiative d'un PNJ rejoint les jets de la séance, pour le MJ seul. */
+	function rollNpc(character: string, dice: Die[], setup: Setup) {
+		void feed?.send({ id: crypto.randomUUID(), character, title: 'Initiative', label: '', audience: 'mj', viewers: [], at: new Date().toISOString(), dice, setup }).catch(() => {});
+	}
 
 	function ficheHref(c: { id: string }) {
 		return `${resolve('/fiche')}?table=${encodeURIComponent(table!.code)}&char=${encodeURIComponent(c.id)}`;
@@ -342,8 +359,11 @@
 			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
 			<button type="button" class={['btn', { on: settings }]} aria-expanded={settings} aria-controls="reglages" onclick={() => (settings = !settings)}>Réglages</button>
 			{#if isMj && !archived}
-				{#if feed}<button type="button" class={['btn', { on: casting }]} aria-expanded={casting} onclick={() => toggle('des')}>Lancer des dés</button>{/if}
-				<button type="button" class={['btn', { on: sending }]} aria-expanded={sending} onclick={() => toggle('envois')}>Envoyer aux joueurs</button>
+				{#if feed}<button type="button" class={['btn', { on: wins.includes('des') }]} aria-expanded={wins.includes('des')} onclick={() => toggle('des')}>Lancer des dés</button>{/if}
+				<button type="button" class={['btn', { on: wins.includes('envois') }]} aria-expanded={wins.includes('envois')} onclick={() => toggle('envois')}>Envoyer aux joueurs</button>
+				<button type="button" class={['btn', { on: wins.includes('initiative') }]} aria-expanded={wins.includes('initiative')} onclick={() => toggle('initiative')}>{initiative?.track ? 'Initiative' : 'Lancer un combat'}</button>
+			{:else if initiative?.track && !archived}
+				<InitiativeTab track={initiative.track} mine={myIds} open={wins.includes('initiative')} onclick={() => toggle('initiative')} />
 			{/if}
 			{#if !isMj}
 				{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
@@ -503,16 +523,23 @@
 		{#if isMj}<LinksBlock {characters} />{/if}
 
 		{#if isMj && !archived}
-			{#if sending}
-				<FloatPanel title="Envoyer aux joueurs" what="les envois" width={480} top={under} bottom={16} right={casting ? 452 : 16} place={tray.prefs.placeEnvois} onplace={(at) => tray.setPref('placeEnvois', at)} onclose={() => (sending = false)}>
-					<MjSends tableId={table.id} characters={others.active.map((c) => ({ id: c.id, name: characterName(c), player: nameOf(c.owner_id) }))} />
+			{#if wins.includes('envois')}
+				<FloatPanel title="Envoyer aux joueurs" what="les envois" width={WIDTHS.envois} top={under} bottom={16} right={right('envois')} place={tray.prefs.placeEnvois} onplace={(at) => tray.setPref('placeEnvois', at)} onclose={() => shut('envois')}>
+					<MjSends tableId={table.id} characters={others.active.map(named)} />
 				</FloatPanel>
 			{/if}
-			{#if casting && feed}
-				<FloatPanel title="Lanceur de dés" what="le lanceur" top={under} bottom={16} place={tray.prefs.placeMj} onplace={(at) => tray.setPref('placeMj', at)} onclose={() => (casting = false)}>
+			{#if wins.includes('des') && feed}
+				<FloatPanel title="Lanceur de dés" what="le lanceur" top={under} bottom={16} right={right('des')} place={tray.prefs.placeMj} onplace={(at) => tray.setPref('placeMj', at)} onclose={() => shut('des')}>
 					<MjDice {feed} players={members.filter((m) => m.user_id !== me)} {nameOf} />
 				</FloatPanel>
 			{/if}
+			{#if wins.includes('initiative') && initiative}
+				<FloatPanel title="Initiative" what="l’initiative" top={under} bottom={16} right={right('initiative')} place={tray.prefs.placeInitiative} onplace={(at) => tray.setPref('placeInitiative', at)} onclose={() => shut('initiative')}>
+					<InitiativeMj track={initiative.track} error={initiative.error} characters={[...mine.active, ...others.active].map(named)} onchange={(t) => initiative.set(t)} onroll={rollNpc} />
+				</FloatPanel>
+			{/if}
+		{:else if wins.includes('initiative') && initiative?.track && !archived}
+			<InitiativePlayer track={initiative.track} mine={myIds} top={under} bottom={16} onclose={() => shut('initiative')} />
 		{/if}
 	{/if}
 </div>

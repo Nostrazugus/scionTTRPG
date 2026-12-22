@@ -31,6 +31,9 @@
 	import TechniquesSection from '#lib/fiche/TechniquesSection.svelte';
 	import TransformationsSection from '#lib/fiche/TransformationsSection.svelte';
 	import DicePanel from '#lib/fiche/DicePanel.svelte';
+	import InitiativePlayer from '#lib/initiative/InitiativePlayer.svelte';
+	import InitiativeTab from '#lib/initiative/InitiativeTab.svelte';
+	import { LiveTrack } from '#lib/initiative/live.svelte.ts';
 	import SessionView from '#lib/fiche/SessionView.svelte';
 	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import { SheetEditor } from '#lib/fiche/editor.svelte.ts';
@@ -104,6 +107,17 @@
 	/* Momentum et Dés Collatéraux de la table, en direct. Sans table, la fiche garde les siens. */
 	let table = $state<TableRow | null>(null);
 	const tableId = $derived(table?.id);
+	/* Piste d'initiative de la table. Sur un petit écran, elle et le lanceur ne s'ouvrent pas ensemble. */
+	const initiative = $derived(tableId ? new LiveTrack(tableId, false) : null);
+	$effect(() => initiative?.start());
+	let fighting = $state(false);
+	$effect(() => {
+		if (tray.open && innerWidth < 960) fighting = false;
+	});
+	function openInitiative() {
+		fighting = !fighting;
+		if (fighting && innerWidth < 960) tray.open = false;
+	}
 	const tableCode = $derived(page.url.searchParams.get('table'));
 	async function readTable(id: string, code: string | null) {
 		const t = await getCharacterTable(id, code).catch(() => undefined);
@@ -303,8 +317,10 @@
 	<div class="bar">
 		{#if !locked}<button type="button" class="btn primary" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
 		<button type="button" class="btn" onclick={() => { tray.setPref('session', !session); scrollTo({ top: 0 }); }}>{session ? 'Fiche complète' : 'Mode séance'}</button>
+		{#if initiative?.track}<InitiativeTab track={initiative.track} mine={[editor.id]} open={fighting} onclick={openInitiative} />{/if}
 	</div>
 	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} />{/key}{/if}
+	{#if fighting && initiative?.track}<InitiativePlayer track={initiative.track} mine={[editor.id]} right={tray.open ? 452 : 16} onclose={() => (fighting = false)} />{/if}
 	<SaveDock {editor} />
 {/if}
 
@@ -335,9 +351,11 @@
 		left: max(16px, env(safe-area-inset-left));
 		bottom: max(16px, env(safe-area-inset-bottom));
 		display: flex;
+		flex-wrap: wrap-reverse;
 		gap: 8px;
+		max-width: calc(100vw - 32px);
 	}
-	.bar .btn {
+	.bar :global(.btn) {
 		box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
 	}
 	.back {

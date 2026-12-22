@@ -10,12 +10,13 @@ interface Prefs {
 	audience: Audience;
 	/** Place choisie par le joueur sur grand écran ; sinon le lanceur reste à droite. */
 	place: Place;
-	/** De même pour les fenêtres du MJ. */
+	/** De même pour les autres fenêtres. */
 	placeMj: Place;
 	placeEnvois: Place;
+	placeInitiative: Place;
 }
 function read(): Prefs {
-	const start: Prefs = { session: false, animated: true, audience: 'tous', place: null, placeMj: null, placeEnvois: null };
+	const start: Prefs = { session: false, animated: true, audience: 'tous', place: null, placeMj: null, placeEnvois: null, placeInitiative: null };
 	try {
 		return { ...start, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
 	} catch {
