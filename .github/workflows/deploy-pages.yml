@@ -42,6 +42,7 @@ jobs:
           # Si le Sheet est illisible ou semble abîmé, le site garde le dernier fichier enregistré dans le dépôt.
           npm run data || echo "::warning::Data Scion non relu, dernières données enregistrées gardées."
           npm run check
+          npm test
           npm run build
 
       - name: Assembler le site

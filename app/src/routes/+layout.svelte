@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import '#lib/styles/global.css';
 	import { theme } from '#lib/theme/theme.svelte.ts';
@@ -6,6 +7,9 @@
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	// Le Codex se lit sans compte ; tout le reste demande la connexion.
+	const open = $derived(page.route.id === '/codex');
 
 	$effect(() => {
 		theme.init();
@@ -23,6 +27,6 @@
 	/>
 </svelte:head>
 
-<AuthGate>
+<AuthGate {open}>
 	{@render children()}
 </AuthGate>
