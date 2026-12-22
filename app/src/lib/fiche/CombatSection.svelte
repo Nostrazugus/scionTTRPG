@@ -6,10 +6,11 @@
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
+	import HealthTrack from './HealthTrack.svelte';
 	import { byText, str } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
-	import { tickHealth } from './rules.ts';
-	import { fitSegments, newForme, SANTE, type Condition, type Forme, type Gear, type HealthMark, type Segment } from './sheet.ts';
+	import { segmentSize, segmentTypes } from './rules.ts';
+	import { fitSegments, newForme, SANTE, type Forme, type Gear, type HealthMark, type Segment } from './sheet.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -34,21 +35,11 @@
 	const label = (type: string) => (type === 'Sain' ? 'Armure Dure' : type);
 	const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 	const number = (e: Event & { currentTarget: HTMLInputElement }) => (e.currentTarget.value === '' ? '' : parseInt(e.currentTarget.value, 10) || 0);
-	const total = (f: Forme, type: string) => f.segmentDefinition[type].count + f.segmentDefinition[type].casesBonus;
-	const types = (f: Forme) => SANTE.filter((t) => total(f, t) > 0);
+	const total = segmentSize;
+	const types = segmentTypes;
 	const ticked = (f: Forme, s: Segment) => types(f).flatMap((type) => s.marks[type].slice(0, total(f, type)).filter((m) => m.checked).map((mark) => ({ type, mark })));
 	const woundOf = (mark: HealthMark) => (mark.blessure ? d.conditions.find((c) => c.blessure?.id === mark.blessure) : undefined);
 
-	/** Blessure dont la case vient d'être décochée : on propose de la retirer. */
-	let healed: { segment: Segment; wound: Condition } | undefined = $state.raw();
-	function tick(segment: Segment, mark: HealthMark, type: string) {
-		const wound = tickHealth(d, mark, type);
-		healed = wound && { segment, wound };
-	}
-	function dropWound(wound: Condition) {
-		d.conditions = d.conditions.filter((c) => c.blessure?.id !== wound.blessure?.id);
-		healed = undefined;
-	}
 	/** Le nom vit sur la Condition ; la case en garde une copie pour l'ancien site. */
 	function rename(mark: HealthMark, name: string) {
 		mark.description = name;
@@ -105,28 +96,7 @@
 					<input class="plain" type="text" bind:value={s.nom} placeholder="Segment {n + 1}" aria-label="Nom du Segment {n + 1}" />
 					<RemoveButton what={s.nom || 'ce Segment'} onremove={() => f.segments.splice(n, 1)} />
 				</div>
-				<div class="track">
-					{#each types(f) as type (type)}
-						<div class="kind" style="--c: {type === 'Sain' ? ARMOR : RED}">
-							<span>{label(type)}{#if f.segmentDefinition[type].penalite}<b>{signed(f.segmentDefinition[type].penalite)}</b>{/if}</span>
-							<div class="squares">
-								{#each s.marks[type].slice(0, total(f, type)) as mark, m (m)}
-									<button type="button" class={{ on: mark.checked }} aria-label="{label(type)} {m + 1}" aria-pressed={mark.checked} onclick={() => tick(s, mark, type)}></button>
-								{/each}
-							</div>
-						</div>
-					{:else}
-						<p class="hint">Règle les cases ci-dessous pour les voir ici.</p>
-					{/each}
-				</div>
-				{#if healed?.segment === s}
-					{const wound = $derived(healed.wound)}
-					<p class="healed">
-						Retirer aussi la Blessure « {wound.name || 'sans nom'} » des Conditions ?
-						<button type="button" class="btn" onclick={() => dropWound(wound)}>Retirer</button>
-						<button type="button" class="btn" onclick={() => (healed = undefined)}>Garder</button>
-					</p>
-				{/if}
+				<HealthTrack {editor} forme={f} segment={s} />
 				{#each ticked(f, s) as { type, mark } (mark)}
 					{const wound = $derived(woundOf(mark))}
 					{const penalty = $derived(f.segmentDefinition[type].penalite)}
@@ -249,46 +219,6 @@
 		padding-top: 20px;
 		border-top: 1px solid var(--line);
 	}
-	.track {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 14px 32px;
-	}
-	.kind {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		font-size: 14px;
-		color: var(--sub);
-	}
-	.kind b {
-		margin-left: 8px;
-		font-weight: 600;
-		color: color-mix(in srgb, var(--c) 80%, var(--text));
-	}
-	.squares {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-	}
-	.squares button {
-		width: 36px;
-		height: 36px;
-		flex-shrink: 0;
-		padding: 0;
-		border: 1.5px solid var(--line2);
-		border-radius: 10px;
-		background: none;
-		cursor: pointer;
-		transition: background 0.2s, border-color 0.2s;
-	}
-	.squares button:hover {
-		border-color: var(--c, var(--acc));
-	}
-	.squares .on {
-		background: var(--c, var(--acc));
-		border-color: var(--c, var(--acc));
-	}
 	.wound textarea {
 		field-sizing: content;
 		min-height: 44px;
@@ -300,14 +230,6 @@
 		gap: 12px;
 		padding-left: 14px;
 		border-left: 1px solid var(--c);
-	}
-	.healed {
-		margin: 0;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px 12px;
-		color: var(--text2);
 	}
 	.settings summary {
 		min-height: 44px;

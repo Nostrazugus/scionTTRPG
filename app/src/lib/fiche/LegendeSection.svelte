@@ -10,6 +10,7 @@
 	import Reminder from './Reminder.svelte';
 	import RemoveButton from './RemoveButton.svelte';
 	import { apotheoseOpen, deedState, divineDiceOpen, LEGEND_MAX, nextDeed, removeEchelle } from './rules.ts';
+	import XpLedger from './XpLedger.svelte';
 	import { newId, type AxisKey, type Resource } from './sheet.ts';
 
 	interface Props {
@@ -142,6 +143,7 @@
 		<label class="field">Dépensée <input type="number" min="0" inputmode="numeric" value={d.xpDepensee} oninput={(e) => (d.xpDepensee = number(e))} /></label>
 		<div class="field">Restante <output>{d.xpTotale - d.xpDepensee}</output></div>
 	</div>
+	<XpLedger {editor} {lists} />
 	<Reminder rows={lists.xp} groups={GAIN_COST} />
 </Bloc>
 

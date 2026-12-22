@@ -11,6 +11,9 @@
 	import IdentitySection from '#lib/fiche/IdentitySection.svelte';
 	import LegendeSection from '#lib/fiche/LegendeSection.svelte';
 	import TableReserves from '#lib/fiche/TableReserves.svelte';
+	import Checks from '#lib/fiche/Checks.svelte';
+	import { checks } from '#lib/fiche/checks.ts';
+	import { codexLinks } from '#lib/fiche/codexLinks.svelte.ts';
 	import SaveDock from '#lib/fiche/SaveDock.svelte';
 	import CascadesSection from '#lib/fiche/CascadesSection.svelte';
 	import DomainesSection from '#lib/fiche/DomainesSection.svelte';
@@ -27,6 +30,9 @@
 	import TalentsSection from '#lib/fiche/TalentsSection.svelte';
 	import TechniquesSection from '#lib/fiche/TechniquesSection.svelte';
 	import TransformationsSection from '#lib/fiche/TransformationsSection.svelte';
+	import DicePanel from '#lib/fiche/DicePanel.svelte';
+	import SessionView from '#lib/fiche/SessionView.svelte';
+	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import { SheetEditor } from '#lib/fiche/editor.svelte.ts';
 	import { blocs, folds } from '#lib/fiche/folds.svelte.ts';
 	import { visibleFamilies } from '#lib/fiche/sections.ts';
@@ -83,7 +89,10 @@
 	let lists = $state.raw<ScionData['lists']>({});
 	let listsMissing = $state(false);
 	loadScionData()
-		.then((r) => (lists = r.lists))
+		.then((r) => {
+			lists = r.lists;
+			codexLinks.load(r);
+		})
 		.catch(() => (listsMissing = true));
 
 	/* Momentum et Dés Collatéraux de la table, en direct. Sans table, la fiche garde les siens. */
@@ -122,6 +131,7 @@
 
 	const backHref = $derived(tableCode ? `${resolve('/table')}?code=${encodeURIComponent(tableCode)}` : resolve('/'));
 	const codexHref = $derived(`${resolve('/codex')}${tableCode ? `?table=${encodeURIComponent(tableCode)}` : ''}`);
+	$effect(() => codexLinks.setBase(codexHref));
 	const oldSheet = $derived(new URL(`../fiche.html${page.url.search}`, new URL(resolve('/'), page.url.href)).href);
 
 	const data = $derived(editor?.data);
@@ -171,7 +181,16 @@
 	</div>
 {:else}
 	{const locked = $derived(!editor.editable)}
+	{const session = $derived(tray.prefs.session)}
 	<div class="page">
+		{#if session}
+			<div class="brief">
+				<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
+				<h1>{data.personnage || 'Sans nom'}</h1>
+				<p class="sub">{subtitle}</p>
+			</div>
+			<fieldset class="sheet" disabled={locked}><SessionView {editor} {table} /></fieldset>
+		{:else}
 		<div class="top">
 			<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
 			<header class="hero">
@@ -208,6 +227,8 @@
 			<AnimatedTabs items={family.sections} bind:value={sectionId} label="Sections de {family.label}" variant="underline" idPrefix="section" />
 		</nav>
 
+		<Checks charId={editor.id} checks={checks(data, lists)} ongoto={goto} />
+
 		<div class="folds">
 			{#if FOLDABLE.has(section.id)}
 				<button type="button" onclick={() => (folds.all = folds.all === false)}>{folds.all === false ? 'Déplier' : 'Replier'} les descriptions</button>
@@ -223,7 +244,7 @@
 					{:else if section.id === 'chemins-vocations'}
 						<CheminsSection {editor} {lists} />
 					{:else if section.id === 'attributs-competences'}
-						<AttributsSection {editor} />
+						<AttributsSection {editor} {lists} />
 					{:else if section.id === 'conditions'}
 						<ConditionsSection {editor} ongoto={goto} />
 					{:else if section.id === 'cascades'}
@@ -263,7 +284,13 @@
 				</fieldset>
 			{/key}
 		</div>
+		{/if}
 	</div>
+	<div class="bar">
+		{#if !locked}<button type="button" class="btn primary" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
+		<button type="button" class="btn" onclick={() => { tray.setPref('session', !session); scrollTo({ top: 0 }); }}>{session ? 'Fiche complète' : 'Mode séance'}</button>
+	</div>
+	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} />{/key}{/if}
 	<SaveDock {editor} />
 {/if}
 
@@ -279,6 +306,25 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-rows: auto 1fr;
 		gap: 8px 32px;
+	}
+	.brief {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.brief h1 {
+		font-size: clamp(30px, 5vw, 40px);
+	}
+	.bar {
+		position: fixed;
+		z-index: 21;
+		left: max(16px, env(safe-area-inset-left));
+		bottom: max(16px, env(safe-area-inset-bottom));
+		display: flex;
+		gap: 8px;
+	}
+	.bar .btn {
+		box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
 	}
 	.back {
 		justify-self: start;

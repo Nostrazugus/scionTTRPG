@@ -1,0 +1,65 @@
+import type { Audience } from '#lib/fiche/dice.svelte.ts';
+import type { Die, Setup } from '#lib/fiche/dice.ts';
+import { supabase } from './client.ts';
+
+/** Un jet partagé avec la table. */
+export interface Roll {
+	id: string;
+	character: string;
+	/** Titre libre donné par le joueur, « Frappe au marteau ». */
+	title: string;
+	/** « Athlétisme + Force ». */
+	label: string;
+	audience: Audience;
+	at: string;
+	dice: Die[];
+	setup: Setup;
+}
+
+interface Row extends Omit<Roll, 'character' | 'at'> {
+	character_name: string;
+	created_at: string;
+}
+const toRoll = ({ character_name, created_at, id, title, label, audience, dice, setup }: Row): Roll => ({ id, character: character_name, title, label, audience, at: created_at, dice, setup });
+
+/** Durée d'une séance : les jets plus anciens ne sont plus montrés. */
+export const SESSION_MS = 12 * 3600_000;
+
+/** Jets de la séance que j'ai le droit de voir (la base écarte les jets « pour le MJ » des autres), du plus récent au plus ancien. */
+export async function listRolls(tableId: string): Promise<Roll[]> {
+	const { data, error } = await supabase
+		.from('table_rolls')
+		.select('id, character_name, title, label, audience, dice, setup, created_at')
+		.eq('table_id', tableId)
+		.gte('created_at', new Date(Date.now() - SESSION_MS).toISOString())
+		.order('created_at', { ascending: false })
+		.limit(100);
+	if (error) throw new Error(error.message);
+	return ((data ?? []) as Row[]).map(toRoll);
+}
+
+export async function sendRoll(tableId: string, r: Roll) {
+	const { error } = await supabase
+		.from('table_rolls')
+		.insert({ id: r.id, table_id: tableId, character_name: r.character.slice(0, 200), title: r.title, label: r.label, audience: r.audience, dice: r.dice, setup: r.setup });
+	if (error) throw new Error(error.message);
+}
+
+/** Réservé au MJ de la table : la base refuse les autres. */
+export async function deleteRoll(id: string) {
+	const { data, error } = await supabase.from('table_rolls').delete().eq('id', id).select('id');
+	if (error) throw new Error(error.message);
+	if (!data?.length) throw new Error('la base a refusé la suppression');
+}
+
+/** Jets des autres en direct. `onready` est appelé à chaque (re)connexion, pour rattraper ce qui a été manqué. */
+export function watchRolls(tableId: string, onroll: (r: Roll) => void, onremoved: (id: string) => void, onready: () => void): () => void {
+	const channel = supabase
+		// Nom unique : deux abonnements du même nom s'arrêteraient l'un l'autre.
+		.channel(`jets:${tableId}:${crypto.randomUUID()}`)
+		.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'table_rolls', filter: `table_id=eq.${tableId}` }, (p) => onroll(toRoll(p.new as Row)))
+		// Une suppression n'annonce que l'identifiant du jet, et ne peut pas être filtrée par table.
+		.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'table_rolls' }, (p) => onremoved((p.old as { id: string }).id))
+		.subscribe((status) => status === 'SUBSCRIBED' && onready());
+	return () => void supabase.removeChannel(channel);
+}

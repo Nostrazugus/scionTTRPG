@@ -4,6 +4,7 @@
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
+	import { codexOption } from './powers.ts';
 	import { COMPETENCES } from './sheet.ts';
 
 	interface Props {
@@ -14,13 +15,14 @@
 	const d = $derived(editor.data);
 
 	const info = (nom: string) => lists.transformations?.find((t) => t.nom === nom);
-	const options = $derived((lists.transformations ?? []).map((t) => ({ value: String(t.nom), disabled: d.transformationsDraconiques.some((x) => x.nom === t.nom) })));
+	const options = $derived((lists.transformations ?? []).map((t) => codexOption(t, { disabled: d.transformationsDraconiques.some((x) => x.nom === t.nom) })));
 </script>
 
 <Bloc id="transformations" title="Transformations Draconiques" empty="Aucune Transformation" resume={[d.transformationsDraconiques.filter((t) => t.nom).map((t) => ({ label: t.transformationDefinitiveCheck ? 'Définitive' : '', value: t.nom }))]}>
 	{#each d.transformationsDraconiques as t, i (t)}
 		{const row = $derived(info(t.nom))}
 		<Entry
+			codex={['transformations']}
 			name={t.nom}
 			what={t.nom || 'cette Transformation'}
 			facts={[['Coût', row?.cout]]}

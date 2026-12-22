@@ -6,7 +6,7 @@
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
 	import NameList from './NameList.svelte';
-	import { byText, knownVocations, linkedTalents } from './powers.ts';
+	import { byText, codexOption, knownVocations, linkedTalents } from './powers.ts';
 	import { COMPETENCES } from './sheet.ts';
 
 	interface Props {
@@ -28,7 +28,7 @@
 
 	const voies = $derived([...new Set((lists.talentsSurnat ?? []).map((t) => String(t.voie)))].sort(byText).map((value) => ({ value })));
 	const ofVoie = (voie: string) =>
-		(lists.talentsSurnat ?? []).filter((t) => t.voie === voie).map((t) => ({ value: String(t.nom), label: t.niveau ? `${t.nom} (${t.niveau})` : String(t.nom) }));
+		(lists.talentsSurnat ?? []).filter((t) => t.voie === voie).map((t) => codexOption(t));
 
 	const known = $derived(knownVocations(d));
 	const echelle = $derived((lists.talentsDraconiques ?? []).filter((t) => known.has(String(t.vocation))));
@@ -37,6 +37,7 @@
 {#snippet talent(t: (typeof linked)[0])}
 	{const row = $derived(info(t))}
 	<Entry
+		codex={t.surnat ? ['surnat', t.group] : ['talents', t.group]}
 		name={t.nom}
 		tag={[t.group, row?.niveau === 'Immortel' && 'Immortel', t.from].filter(Boolean).join(' · ')}
 		facts={[['Coût', row?.cout], ['Choc de Volontés', row?.chocVolonte]]}
@@ -77,6 +78,7 @@
 	{#each d.talentsSurnatAjoutes as t, i (t)}
 		{const row = $derived(info({ nom: t.nom, group: t.voie, surnat: true }))}
 		<Entry
+			codex={['surnat', t.voie]}
 			name={t.nom}
 			what={t.nom || 'ce Talent'}
 			facts={[['Niveau', row?.niveau], ['Coût', row?.cout], ['Choc de Volontés', row?.chocVolonte]]}
@@ -96,7 +98,7 @@
 
 {#if d.heritierDraconique}
 	<Bloc id="talents-echelle" title="Talents d’Échelle" empty="Aucun Talent d’Échelle" help="Proposés d’après tes Vocations et celles de tes Guides." resume={[d.talentsEchelle.filter((t) => t.nom).map((t) => ({ value: t.nom }))]}>
-		<NameList bind:items={d.talentsEchelle} rows={echelle} what="Talent d’Échelle" label={(r) => `${r.nom} (${r.vocation})`} />
+		<NameList bind:items={d.talentsEchelle} rows={echelle} what="Talent d’Échelle" codex={['talentsdraconiques', 'vocation']} label={(r) => `${r.nom} (${r.vocation})`} />
 	</Bloc>
 {/if}
 

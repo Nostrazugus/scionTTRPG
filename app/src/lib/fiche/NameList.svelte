@@ -2,6 +2,7 @@
 	import type { Row } from '#lib/data/scion-data.ts';
 	import Choice from './Choice.svelte';
 	import Entry from './Entry.svelte';
+	import { codexOption } from './powers.ts';
 	import type { Named } from './sheet.ts';
 
 	/** Liste de noms choisis dans le Codex (Dons, Sorts, Talents d'Échelle), chacun avec ses détails. */
@@ -10,12 +11,14 @@
 		rows: Row[];
 		/** « Don », « Sort »… */
 		what: string;
+		/** Onglet du Codex, et champ qui départage deux noms identiques. */
+		codex: [tab: string, by: string];
 		label?: (row: Row) => string;
 		facts?: [label: string, field: string][];
 		texts?: [title: string, field: string][];
 	}
-	let { items = $bindable(), rows, what, label = (r) => String(r.nom), facts = [], texts = [['', 'description']] }: Props = $props();
-	const options = $derived(rows.map((r) => ({ value: String(r.nom), label: label(r), disabled: items.some((i) => i.nom === r.nom) })));
+	let { items = $bindable(), rows, what, codex, label = (r) => String(r.nom), facts = [], texts = [['', 'description']] }: Props = $props();
+	const options = $derived(rows.map((r) => codexOption(r, { label: label(r), disabled: items.some((i) => i.nom === r.nom) })));
 </script>
 
 {#each items as item, i (item)}
@@ -25,6 +28,7 @@
 		what={item.nom || `ce ${what}`}
 		facts={facts.map(([l, f]) => [l, row?.[f]])}
 		texts={texts.map(([t, f]) => [t, row?.[f]])}
+		codex={[codex[0], String(row?.[codex[1]] ?? '')]}
 		onremove={() => (items = items.filter((x) => x !== item))}
 	>
 		{#snippet head()}

@@ -4,6 +4,7 @@
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
+	import { codexOption } from './powers.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -12,7 +13,7 @@
 	let { editor, lists }: Props = $props();
 	const d = $derived(editor.data);
 
-	const options = $derived((lists.domaines ?? []).map((x) => ({ value: String(x.nom), disabled: d.domainesChoisis.some((c) => c.name === x.nom) })));
+	const options = $derived((lists.domaines ?? []).map((x) => codexOption(x, { disabled: d.domainesChoisis.some((c) => c.name === x.nom) })));
 </script>
 
 <Bloc id="domaines" title="Domaines" empty="Aucun Domaine" resume={[d.domainesChoisis.filter((c) => c.name).map((c) => ({ value: c.name }))]}>
@@ -20,6 +21,7 @@
 		{const row = $derived(lists.domaines?.find((x) => x.nom === c.name))}
 		<Entry
 			closed
+			codex={['domaines']}
 			name={c.name}
 			what={c.name || 'ce Domaine'}
 			facts={[['Technique Inhérente', row?.techInherenteNom]]}

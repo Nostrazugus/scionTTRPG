@@ -7,6 +7,21 @@ type Lists = ScionData['lists'];
 export const str = (v: unknown) => (v === null || v === undefined || v === '—' || v === '-' ? '' : String(v));
 export const byText = (a: string, b: string) => a.localeCompare(b, 'fr');
 const rows = (v: unknown) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object') as Record<string, unknown>[];
+/** Une ligne d'une liste de choix ; avec un `text`, la liste s'ouvre en grand et montre les descriptions. */
+export interface Option {
+	value: string;
+	label?: string;
+	disabled?: boolean;
+	facts?: string;
+	text?: string;
+}
+/** Entrée du Codex à choisir : niveau, coût, durée, et sa description. */
+export const codexOption = (row: Record<string, unknown> | undefined, more: Partial<Option> = {}): Option => ({
+	value: str(row?.nom),
+	facts: [str(row?.niveau), str(row?.cout) && `Coût : ${str(row?.cout)}`, str(row?.duree) && `Durée : ${str(row?.duree)}`].filter(Boolean).join(' · '),
+	text: str(row?.description),
+	...more
+});
 /** Privilège numéroté, comme dans ses onglets : « Relique 2 · Mjöllnir ». */
 export const numbered = (kind: string, i: number, name: unknown) => `${kind} ${i + 1}${name ? ` · ${name}` : ''}`;
 
@@ -70,11 +85,14 @@ export function sphereItems(d: Sheet, lists: Lists): SphereItem[] {
 }
 
 /** Sphères qu'on peut choisir librement, les Denizens à la fin. */
-export function freeSpheres(lists: Lists): { value: string }[] {
+export function freeSpheres(lists: Lists): Option[] {
 	const names = (lists.spheres ?? []).filter((s) => !s.pantheon).map((s) => String(s.nom)).sort(byText);
 	const denizen = (n: string) => n.startsWith('Denizen');
-	return [...names.filter((n) => !denizen(n)), ...names.filter(denizen)].map((value) => ({ value }));
+	return [...names.filter((n) => !denizen(n)), ...names.filter(denizen)].map((nom) => codexOption(lists.spheres?.find((s) => s.nom === nom)));
 }
+/** Vocations, avec leurs mots-clés. */
+export const vocationOptions = (lists: Lists): Option[] =>
+	[...new Set((lists.talents ?? []).map((t) => str(t.vocation)).filter(Boolean))].sort(byText).map((value) => ({ value, text: str(lists.vocations?.find((v) => v.nom === value)?.motsCles) }));
 
 export interface PowerView {
 	id: SpherePower;

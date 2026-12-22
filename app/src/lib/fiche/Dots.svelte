@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Dot } from './sheet.ts';
 
-	/** Cinq points à couleur : chaque clic passe au suivant (vide, or, violet, vert). */
+	/** Cinq points à couleur : chaque clic passe au suivant (vide, création, gagné en jeu, acheté avec de l'XP). */
 	interface Props {
 		label: string;
 		dots: Dot[];
@@ -10,7 +10,7 @@
 		onpick: (index: number) => void;
 	}
 	let { label, dots, locked = [], onpick }: Props = $props();
-	const NAMES = ['vide', 'or', 'violet', 'vert'];
+	const NAMES = ['vide', 'création', 'gagné en jeu', 'acheté avec de l’XP'];
 </script>
 
 <div class="dots" role="group" aria-label={label}>

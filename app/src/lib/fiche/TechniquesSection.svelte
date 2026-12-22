@@ -5,6 +5,7 @@
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
+	import { codexOption } from './powers.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -16,7 +17,7 @@
 
 	const domaines = $derived(d.domainesChoisis.filter((c) => c.name).map((c) => ({ value: c.name })));
 	const ofDomaine = (domaine: string) =>
-		(lists.techniques ?? []).filter((t) => t.domaine === domaine).map((t) => ({ value: String(t.nom), disabled: d.techniquesChoisies.some((x) => x.domaine === domaine && x.nom === t.nom) }));
+		(lists.techniques ?? []).filter((t) => t.domaine === domaine).map((t) => codexOption(t, { disabled: d.techniquesChoisies.some((x) => x.domaine === domaine && x.nom === t.nom) }));
 </script>
 
 <Bloc id="techniques" title="Techniques" empty="Aucune Technique" resume={[...new Set(d.techniquesChoisies.filter((t) => t.nom).map((t) => t.domaine))].map((domaine) => [{ label: domaine, value: d.techniquesChoisies.filter((t) => t.domaine === domaine && t.nom).map((t) => t.nom).join(', ') }])}>
@@ -24,6 +25,7 @@
 	{#each d.techniquesChoisies as t, i (t)}
 		{const row = $derived(lists.techniques?.find((x) => x.domaine === t.domaine && x.nom === t.nom))}
 		<Entry
+			codex={['techniques', t.domaine]}
 			name={t.nom}
 			what={t.nom || 'cette Technique'}
 			facts={[['Coût', row?.cout], ['Jet', row?.jetCompetence], ['Durée', row?.duree], ['Cible', row?.cible], ['Portée', row?.portee]]}

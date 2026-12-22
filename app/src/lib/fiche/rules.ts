@@ -1,5 +1,5 @@
 import type { RangTier } from './sections.ts';
-import { APPROCHES, CHEMINS, COMPETENCES, newId, type Condition, type Dot, type GuideSkill, type HealthMark, type Sheet, type Vocation } from './sheet.ts';
+import { APPROCHES, CHEMINS, COMPETENCES, newId, SANTE, type Condition, type Dot, type Forme, type GuideSkill, type HealthMark, type Sheet, type Vocation } from './sheet.ts';
 
 /** Règles de calcul de fiche.html : elles modifient la fiche reçue, et rien d'autre. */
 
@@ -120,3 +120,7 @@ export function nameGuideCascade(d: Sheet, slot: GuideSkill, nom: string) {
 		d.cascades.push({ id: slot.cascadeRef, nom, type: '', cout: '', effet: '' });
 	}
 }
+
+/** Nombre de cases d'un type de santé, bonus compris, et types qui en ont au moins une. */
+export const segmentSize = (f: Forme, type: string) => f.segmentDefinition[type].count + f.segmentDefinition[type].casesBonus;
+export const segmentTypes = (f: Forme) => SANTE.filter((t) => segmentSize(f, t) > 0);
