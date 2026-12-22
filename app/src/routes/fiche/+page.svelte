@@ -1,66 +1,110 @@
 <script lang="ts">
+	import '#lib/styles/fiche.css';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import UserMenu from '#lib/ui/UserMenu.svelte';
-	import { visibleFamilies, type FicheSummary } from '#lib/fiche/sections.ts';
-	import { characterName, levels, parentage, RANG_LABELS, type CharacterRow } from '#lib/fiche/types.ts';
-	import { getCharacter } from '#lib/supabase/characters.ts';
+	import { loadScionData, type ScionData } from '#lib/data/scion-data.ts';
+	import AttributsSection from '#lib/fiche/AttributsSection.svelte';
+	import CheminsSection from '#lib/fiche/CheminsSection.svelte';
+	import ConditionsSection from '#lib/fiche/ConditionsSection.svelte';
+	import FileActions from '#lib/fiche/FileActions.svelte';
+	import IdentitySection from '#lib/fiche/IdentitySection.svelte';
+	import LegendeSection from '#lib/fiche/LegendeSection.svelte';
+	import SaveDock from '#lib/fiche/SaveDock.svelte';
+	import { SheetEditor } from '#lib/fiche/editor.svelte.ts';
+	import { visibleFamilies } from '#lib/fiche/sections.ts';
+	import { levels, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
+	import { getCharacter, getOwnerName } from '#lib/supabase/characters.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 
-	let row = $state<CharacterRow | null>(null);
+	let editor = $state.raw<SheetEditor | null>(null);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
+	let ownerName = $state('');
+
+	const charId = $derived(page.url.searchParams.get('char'));
+	// L'identifiant seul : une session renouvelée en cours de route ne doit pas recharger la fiche.
+	const userId = $derived(auth.user?.id);
 
 	$effect(() => {
-		const id = page.url.searchParams.get('char');
-		if (!auth.user) return;
+		const id = charId;
+		const me = userId;
+		if (!me) return;
 		if (!id) {
 			status = 'missing';
 			return;
 		}
 		status = 'loading';
+		let opened: SheetEditor | null = null;
+		let left = false;
 		getCharacter(id)
-			.then((r) => {
-				row = r;
-				status = r ? 'ready' : 'missing';
+			.then((row) => {
+				if (left) return;
+				if (!row) return void (status = 'missing');
+				const mine = row.owner_id === me;
+				editor = opened = new SheetEditor(row, mine);
+				openIdentity = mine && !editor.data.rangTier;
+				status = 'ready';
+				ownerName = '';
+				if (!mine) getOwnerName(row.owner_id).then((n) => (ownerName = n));
 			})
 			.catch((e: Error) => {
 				error = e.message;
 				status = 'error';
 			});
+		return () => {
+			left = true;
+			opened?.close();
+		};
 	});
+	$effect(() => editor?.watch());
+
+	// Listes du Codex (Panthéons, Talents, rappels de règles). Sans elles, la fiche reste lisible et modifiable.
+	let lists = $state.raw<ScionData['lists']>({});
+	let listsMissing = $state(false);
+	loadScionData()
+		.then((r) => (lists = r.lists))
+		.catch(() => (listsMissing = true));
+
+	function onvisibility() {
+		if (document.visibilityState === 'hidden') void editor?.save();
+		else void editor?.refresh();
+	}
+	function onbeforeunload(e: BeforeUnloadEvent) {
+		if (!editor?.editable || !editor.unsaved) return;
+		void editor.save();
+		e.preventDefault();
+	}
 
 	const tableCode = $derived(page.url.searchParams.get('table'));
 	const backHref = $derived(tableCode ? `${resolve('/table')}?code=${encodeURIComponent(tableCode)}` : resolve('/'));
-	const data = $derived(row?.data ?? {});
-	const mine = $derived(!!row && row.owner_id === auth.user?.id);
-	const summary: FicheSummary = $derived({
-		legendTotal: Number(data.legendTotal) || 0,
-		heritierDraconique: !!data.heritierDraconique,
-		rangTier: data.rangTier ?? ''
-	});
-	const subtitle = $derived(
-		[RANG_LABELS[summary.rangTier], data.pantheon, parentage(data), ...levels(data).map((l) => `${l.label} ${l.value}`)]
-			.filter(Boolean)
-			.join(' · ')
-	);
+	const codexHref = $derived(`${resolve('/codex')}${tableCode ? `?table=${encodeURIComponent(tableCode)}` : ''}`);
+	const oldSheet = $derived(new URL(`../fiche.html${page.url.search}`, new URL(resolve('/'), page.url.href)).href);
 
-	const families = $derived(visibleFamilies(summary));
+	const data = $derived(editor?.data);
+	const subtitle = $derived(
+		data
+			? [RANG_LABELS[data.rangTier], data.pantheon, parentage(data), ...levels(data).map((l) => `${l.label} ${l.value}`)].filter(Boolean).join(' · ')
+			: ''
+	);
+	let openIdentity = $state(false);
+
+	const families = $derived(visibleFamilies(data ?? { legendTotal: 0, heritierDraconique: false, rangTier: '' }));
 	let familyId = $state('personnage');
 	let sectionId = $state('legende');
-	let direction = $state(1);
 
 	const family = $derived(families.find((f) => f.id === familyId) ?? families[0]);
 	const section = $derived(family.sections.find((s) => s.id === sectionId) ?? family.sections[0]);
 
 	function onFamily(id: string) {
-		const before = families.findIndex((f) => f.id === familyId);
-		const after = families.findIndex((f) => f.id === id);
-		direction = after >= before ? 1 : -1;
 		familyId = id;
-		sectionId = families[after].sections[0].id;
+		sectionId = families.find((f) => f.id === id)!.sections[0].id;
+	}
+	function goto(id: string) {
+		familyId = families.find((f) => f.sections.some((s) => s.id === id))?.id ?? familyId;
+		sectionId = id;
 	}
 
 	$effect(() => {
@@ -70,10 +114,12 @@
 </script>
 
 <svelte:head>
-	<title>Fiche de personnage · Scion</title>
+	<title>{data?.personnage || 'Fiche de personnage'} · Scion</title>
 </svelte:head>
+<svelte:window {onbeforeunload} ononline={() => editor?.refresh()} />
+<svelte:document onvisibilitychange={onvisibility} />
 
-{#if status !== 'ready' || !row}
+{#if status !== 'ready' || !editor || !data}
 	<div class="page">
 		<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
 		<p class="info" aria-busy={status === 'loading'}>
@@ -81,70 +127,117 @@
 		</p>
 	</div>
 {:else}
-<div class="page">
-	<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
-	<header class="hero">
-		<div class="legend-ring" aria-hidden="true">
-			<span>{summary.legendTotal}</span>
+	{const locked = $derived(!editor.editable)}
+	<div class="page">
+		<div class="top">
+			<a class="back" href={backHref}>← {tableCode ? 'Retour à la table' : 'Mes tables'}</a>
+			<div class="tools">
+				<UserMenu />
+				<ThemePicker />
+			</div>
 		</div>
-		<div class="ident">
-			<p class="eyebrow">{mine ? 'Ma fiche · lecture seule pour l’instant' : 'Consultation'}</p>
-			<h1>{characterName(row)}</h1>
-			<p class="sub">{subtitle}</p>
-		</div>
-		<div class="tools">
-			<UserMenu />
-			<ThemePicker />
-		</div>
-	</header>
+		<header class="hero">
+			<div class="legend-ring" aria-hidden="true">
+				<span>{data.legendTotal}</span>
+			</div>
+			<div class="ident">
+				<p class="eyebrow">{locked ? `Lecture seule${ownerName ? ` · ${ownerName}` : ''}` : 'Ma fiche'}</p>
+				<h1>{data.personnage || 'Sans nom'}</h1>
+				<p class="sub">{subtitle}</p>
+			</div>
+			<div class="actions">
+				<a class="btn" href={codexHref}>Codex</a>
+				<FileActions {editor} />
+			</div>
+		</header>
 
-	<nav class="nav" aria-label="Sections de la fiche">
-		<AnimatedTabs items={families} value={familyId} label="Familles de sections" idPrefix="famille" onchange={onFamily} />
-		<AnimatedTabs
-			items={family.sections}
-			bind:value={sectionId}
-			label="Sections de {family.label}"
-			variant="underline"
-			idPrefix="section"
-		/>
-	</nav>
+		{#if listsMissing}
+			<p class="info" role="alert">Les listes du Codex n’ont pas pu être chargées : les menus (Panthéons, Talents…) sont vides, mais tes choix sont conservés. Recharge la page pour réessayer.</p>
+		{/if}
 
-	<div id="section-panel" role="tabpanel" aria-labelledby="section-{section.id}">
-		{#key section.id}
-			<section class="panel">
-				<h2>{section.label}</h2>
-				<p>Cette section sera reprise de la fiche actuelle, avec les mêmes champs et calculs.</p>
-			</section>
-		{/key}
+		<details class="identity" bind:open={openIdentity}>
+			<summary>Identité et lignées</summary>
+			<fieldset class="sheet" disabled={locked}>
+				<IdentitySection {editor} {lists} />
+			</fieldset>
+		</details>
+
+		<nav class="nav" aria-label="Sections de la fiche">
+			<AnimatedTabs items={families} value={family.id} label="Familles de sections" idPrefix="famille" onchange={onFamily} />
+			<AnimatedTabs items={family.sections} bind:value={sectionId} label="Sections de {family.label}" variant="underline" idPrefix="section" />
+		</nav>
+
+		<div id="section-panel" role="tabpanel" aria-labelledby="section-{section.id}">
+			{#key section.id}
+				<fieldset class="sheet panel" disabled={locked}>
+					{#if section.id === 'legende'}
+						<LegendeSection {editor} {lists} />
+					{:else if section.id === 'chemins-vocations'}
+						<CheminsSection {editor} {lists} />
+					{:else if section.id === 'attributs-competences'}
+						<AttributsSection {editor} />
+					{:else if section.id === 'conditions'}
+						<ConditionsSection {editor} ongoto={goto} />
+					{:else}
+						<section class="card">
+							<h2>{section.label}</h2>
+							<p class="later">
+								Pas encore repris ici. Tout ce que contient cette partie est conservé : tu la retrouves dans <a href={oldSheet}>la fiche actuelle</a>.
+							</p>
+						</section>
+					{/if}
+				</fieldset>
+			{/key}
+		</div>
 	</div>
-</div>
+	<SaveDock {editor} />
 {/if}
 
 <style>
 	.page {
-		max-width: 1280px;
-		margin: 0 auto;
-		padding: clamp(24px, 5vw, 56px) clamp(16px, 5vw, 72px);
+		gap: 28px;
+		/* La pastille d'enregistrement ne recouvre jamais le dernier champ. */
+		padding-bottom: 110px;
+	}
+	.top {
 		display: flex;
-		flex-direction: column;
-		gap: 32px;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 8px 16px;
 	}
-	.back {
-		align-self: flex-start;
-		display: inline-flex;
+	.actions {
+		margin-left: auto;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.identity {
+		border-block: 1px solid var(--line);
+	}
+	.identity summary {
+		min-height: 56px;
+		display: flex;
 		align-items: center;
-		min-height: 44px;
-		color: var(--sub);
-		text-decoration: none;
-		font-size: 14px;
+		gap: 10px;
+		width: fit-content;
+		cursor: pointer;
+		list-style: none;
+		font: 400 20px var(--disp);
+		color: var(--acc2);
 	}
-	.back:hover {
-		color: var(--text);
+	.identity summary::-webkit-details-marker {
+		display: none;
 	}
-	.info {
-		margin: 0;
-		color: var(--sub);
-		font-size: 17px;
+	.identity summary::before {
+		content: '›';
+		transition: transform 0.25s;
+	}
+	.identity[open] summary::before {
+		transform: rotate(90deg);
+	}
+	.identity fieldset {
+		padding: 4px 0 24px;
 	}
 	.hero {
 		display: flex;
@@ -180,18 +273,11 @@
 		gap: 6px;
 		min-width: 0;
 	}
-	.eyebrow {
-		margin: 0;
-		font-size: 13px;
-		font-weight: 500;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--acc);
-	}
 	h1 {
 		font-size: clamp(36px, 6vw, 58px);
 		line-height: 1.05;
 		color: var(--text);
+		overflow-wrap: anywhere;
 	}
 	.sub {
 		margin: 0;
@@ -199,8 +285,6 @@
 		color: var(--sub);
 	}
 	.tools {
-		margin-left: auto;
-		align-self: flex-start;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-end;
@@ -213,30 +297,16 @@
 		min-width: 0;
 	}
 	.panel {
-		background: color-mix(in srgb, var(--panel) 85%, transparent);
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
-		padding: 32px;
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
 		animation: focus 0.6s var(--ease-out) both;
 	}
-	.panel h2 {
-		font-size: 26px;
-		color: var(--acc2);
-	}
-	.panel p {
+	.later {
 		margin: 0;
+		max-width: 65ch;
 		font-size: 17px;
 		line-height: 1.6;
 		color: var(--text2);
 	}
-	@keyframes focus {
-		from {
-			opacity: 0;
-			filter: blur(10px);
-			transform: scale(0.96);
-		}
+	.later a {
+		color: var(--acc2);
 	}
 </style>

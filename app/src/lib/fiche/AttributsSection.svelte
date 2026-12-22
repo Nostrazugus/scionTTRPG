@@ -1,0 +1,151 @@
+<script lang="ts">
+	import Dots from './Dots.svelte';
+	import type { SheetEditor } from './editor.svelte.ts';
+	import { nextDot, setApproche } from './rules.ts';
+	import { APPROCHES, ATTR_NAMES, COMPETENCES } from './sheet.ts';
+
+	let { editor }: { editor: SheetEditor } = $props();
+	const d = $derived(editor.data);
+</script>
+
+<section class="card">
+	<h2>Attributs</h2>
+	<p class="hint">
+		Chaque Attribut commence avec un point. Ton Approche en ajoute deux à chaque Attribut de sa ligne ; répartis ensuite 6, 4 et 2 points entre les
+		colonnes, selon leur priorité.
+	</p>
+	<div class="attrs">
+		<div class="cols" aria-hidden="true"><span></span><span>Mental</span><span>Physique</span><span>Social</span></div>
+		{#each APPROCHES as a (a.key)}
+			<div class={['row', { active: d.approche === a.key }]}>
+				<button type="button" class="approche" aria-pressed={d.approche === a.key} aria-label="Approche {a.name}" onclick={() => setApproche(d, a.key)}>{a.name}</button>
+				{#each a.attrs as key (key)}
+					<div class="attr">
+						<span>{ATTR_NAMES[key]}</span>
+						<Dots label={ATTR_NAMES[key]} dots={d.attr[key]} onpick={(i) => (d.attr[key][i] = nextDot(d.attr[key][i]))} />
+					</div>
+				{/each}
+			</div>
+		{/each}
+	</div>
+</section>
+
+<section class="card">
+	<h2>Compétences</h2>
+	<p class="hint">Les points rouges viennent de tes Chemins et suivent leur priorité. Une Compétence à 3 points ou plus gagne une Spécialité.</p>
+	<div class="comps">
+		{#each COMPETENCES as [key, name] (key)}
+			{const c = $derived(d.comp[key])}
+			<div class="comp">
+				<button type="button" class={['tick', { on: c.check }]} aria-label="{name}, liée à un Chemin" aria-pressed={c.check} onclick={() => (c.check = !c.check)}></button>
+				<span class="name">{name}</span>
+				<Dots label={name} dots={c.v} locked={c.cheminLocked} onpick={(i) => (c.v[i] = nextDot(c.v[i]))} />
+				<input class="plain" type="text" bind:value={c.spec} placeholder="Spécialité" aria-label="Spécialité, {name}" />
+			</div>
+		{/each}
+	</div>
+</section>
+
+<style>
+	.attrs {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.cols,
+	.row {
+		display: grid;
+		grid-template-columns: 130px repeat(3, minmax(0, 1fr));
+		gap: 16px;
+		align-items: center;
+		padding: 0 12px;
+	}
+	.cols {
+		font-size: 14px;
+		color: var(--muted);
+	}
+	.row {
+		padding-block: 10px;
+		border-radius: 14px;
+		transition: background-color 0.3s;
+	}
+	.row.active {
+		background: color-mix(in srgb, var(--acc) 9%, transparent);
+	}
+	.approche {
+		min-height: 44px;
+		padding: 0 14px;
+		border-radius: 12px;
+		border: 1px solid var(--line2);
+		background: none;
+		color: var(--text2);
+		font-size: 15px;
+		cursor: pointer;
+	}
+	.approche[aria-pressed='true'] {
+		background: var(--acc);
+		border-color: var(--acc);
+		color: var(--onacc);
+	}
+	.approche:disabled {
+		cursor: default;
+	}
+	.attr span {
+		font: 400 18px var(--disp);
+		color: var(--text);
+	}
+	.attr :global(.dots) {
+		margin-left: -5px;
+	}
+	.comps {
+		columns: 2;
+		column-gap: 40px;
+	}
+	.comp {
+		break-inside: avoid;
+		display: grid;
+		grid-template-columns: 44px minmax(0, 1fr) auto;
+		align-items: center;
+		padding-bottom: 14px;
+	}
+	.name {
+		font-size: 16px;
+		color: var(--text);
+	}
+	.comp .plain {
+		grid-column: 2 / -1;
+	}
+	@media (max-width: 1000px) {
+		.comps {
+			columns: 1;
+		}
+	}
+	@media (max-width: 640px) {
+		.name {
+			font-size: 15px;
+		}
+		.comp :global(.dot) {
+			width: 30px;
+		}
+	}
+	@media (max-width: 760px) {
+		.cols {
+			display: none;
+		}
+		.row {
+			grid-template-columns: 1fr;
+			gap: 4px;
+			border: 1px solid var(--line);
+		}
+		.approche {
+			justify-self: start;
+			margin-bottom: 6px;
+		}
+		.attr {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+	}
+</style>

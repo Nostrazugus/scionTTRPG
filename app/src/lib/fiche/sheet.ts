@@ -1,0 +1,191 @@
+import type { FicheData } from './types.ts';
+
+/**
+ * Forme de la fiche pour les sections déjà reprises (Identité, Légende, Chemins & Vocations,
+ * Attributs & Compétences, Conditions). Mêmes noms de champs que fiche.html : les deux sites
+ * lisent la même fiche tant qu'ils cohabitent.
+ */
+
+/** Un point : 0 vide, 1 or, 2 violet, 3 vert. */
+export type Dot = 0 | 1 | 2 | 3;
+export interface Skill {
+	v: Dot[];
+	check: boolean;
+	spec: string;
+	/** Points donnés par un Chemin : non modifiables. */
+	cheminLocked: boolean[];
+}
+export interface Vocation {
+	level: number;
+	name: string;
+	talents: string[];
+}
+export interface Chemin {
+	nom: string;
+	priorite: string;
+	comp1: string;
+	comp2: string;
+	comp3: string;
+	condNom: string;
+	condDesc: string;
+	condResolution: string;
+	condCheck: boolean;
+}
+export interface Condition {
+	name: string;
+	effet: string;
+	resolution: string;
+	check: boolean;
+}
+export interface Echelle {
+	id: string;
+	type: string;
+	niveau: number | '';
+}
+/** Une Secte porte sa propre Condition ; le reste de ses champs appartient à l'onglet Sectes. */
+export interface Secte {
+	nom?: string;
+	condNom?: string;
+	condDesc?: string;
+	condResolution?: string;
+	condCheck?: boolean;
+	[key: string]: unknown;
+}
+
+/** Valeurs de départ, comme dans fiche.html. */
+const DEFAULTS = {
+	joueur: '', personnage: '', origine: '', rangTier: '' as NonNullable<FicheData['rangTier']>,
+	ichorDivin: false, titanide: false, conscienceMythos: false, heritierDraconique: false,
+	divinitePantheon: '', diviniteNom: '', titanPantheon: '', titanNom: '', seigneurMythos: '', envolee: '', ancetreDraconique: '',
+	legendTotal: 0, legendSpent: 0, mythosTotal: 0, mythosSpent: 0, heritageTotal: 0, heritageSpent: 0,
+	momentum: 0, desCollateraux: 0, desDivins: 0,
+	xpTotale: 0, xpDepensee: 0,
+	vertuAxisDivin: 0, vertuAxisTitan: 0, vertuAxisMythos: 0, rememorationAxis: 0,
+	approche: ''
+};
+export type Resource = 'momentum' | 'desCollateraux' | 'desDivins';
+export type AxisKey = 'vertuAxisDivin' | 'vertuAxisTitan' | 'vertuAxisMythos' | 'rememorationAxis';
+
+export type Sheet = FicheData &
+	typeof DEFAULTS & {
+		titres: string[];
+		attr: Record<string, Dot[]>;
+		comp: Record<string, Skill>;
+		vocations: Vocation[];
+		chemins: Record<string, Chemin>;
+		conditions: Condition[];
+		echelles: Echelle[];
+	};
+
+export const ORIGINES = ['Naissance', 'Création', 'Élu', 'Incarnation', 'Reflet', 'Mutant', 'Machine'];
+
+export const APPROCHES = [
+	{ key: 'puissance', name: 'Puissance', attrs: ['intellect', 'force', 'presence'] },
+	{ key: 'finesse', name: 'Finesse', attrs: ['ruse', 'dexterite', 'manipulation'] },
+	{ key: 'resistance', name: 'Résistance', attrs: ['resolution', 'endurance', 'calme'] }
+];
+export const ATTR_NAMES: Record<string, string> = {
+	intellect: 'Intellect', ruse: 'Ruse', resolution: 'Résolution',
+	force: 'Force', dexterite: 'Dextérité', endurance: 'Endurance',
+	presence: 'Présence', manipulation: 'Manipulation', calme: 'Calme'
+};
+/** Clé rangée dans la fiche → nom affiché (c'est le nom que retiennent les Chemins). */
+export const COMPETENCES: [key: string, name: string][] = [
+	['academiques', 'Académisme'], ['armes-a-feu', 'Armes à feu'], ['athletisme', 'Athlétisme'], ['combat-rapproche', 'Combat Rapproché'],
+	['commandement', 'Commandement'], ['culture', 'Culture'], ['empathie', 'Empathie'], ['integrite', 'Intégrité'],
+	['medecine', 'Médecine'], ['occulte', 'Occulte'], ['persuasion', 'Persuasion'], ['pilotage', 'Pilotage'],
+	['science', 'Science'], ['subterfuge', 'Subterfuge'], ['survie', 'Survie'], ['technologie', 'Technologie']
+];
+export const CHEMINS: { key: string; title: string; onlyIf?: 'ichorDivin' | 'titanide' | 'conscienceMythos' | 'heritierDraconique' }[] = [
+	{ key: 'origine', title: "Chemin d'Origine" },
+	{ key: 'role', title: 'Chemin de Rôle' },
+	{ key: 'pantheon', title: 'Chemin de Panthéon Divin', onlyIf: 'ichorDivin' },
+	{ key: 'titan', title: 'Chemin du Titan', onlyIf: 'titanide' },
+	{ key: 'eveil', title: "Chemin d'Éveil", onlyIf: 'conscienceMythos' },
+	{ key: 'draconique', title: 'Chemin Draconique', onlyIf: 'heritierDraconique' }
+];
+export const TITLE_SLOTS = 12;
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Une ancienne valeur chiffrée (0 à 5) devient autant de points or. */
+function toDots(v: unknown): Dot[] {
+	if (Array.isArray(v)) return Array.from({ length: Math.max(5, v.length) }, (_, i) => (v[i] ?? 0) as Dot);
+	const n = typeof v === 'number' ? v : 0;
+	return Array.from({ length: 5 }, (_, i) => (i < n ? 1 : 0));
+}
+
+/** Chaque ligne garde tous ses champs ; seuls ceux qui manquent sont ajoutés. */
+const complete = <T extends object>(list: unknown, defaults: (i: number) => T): T[] =>
+	(Array.isArray(list) ? list : []).filter(isObject).map((x, i) => ({ ...defaults(i), ...x }) as T);
+
+/**
+ * Prépare une fiche à l'affichage : ajoute ce qui manque, sans jamais retirer un champ,
+ * même inconnu ou appartenant à une section pas encore reprise.
+ */
+export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: string | null): Sheet {
+	const d = structuredClone(raw ?? {}) as FicheData;
+	const out = { ...DEFAULTS, ...d } as Sheet;
+	for (const [k, v] of Object.entries(DEFAULTS)) if (out[k] === null || out[k] === undefined) (out as Record<string, unknown>)[k] = v;
+	// Le nom choisi à la création devient celui de la fiche tant qu'elle n'en a pas.
+	if (!out.personnage && fallbackName && fallbackName !== '(Sans nom)') out.personnage = fallbackName;
+
+	const titres = Array.isArray(d.titres) ? (d.titres as unknown[]) : [];
+	out.titres = Array.from({ length: Math.max(TITLE_SLOTS, titres.length) }, (_, i) => String(titres[i] ?? ''));
+
+	const attr = isObject(d.attr) ? d.attr : {};
+	out.attr = { ...attr } as Sheet['attr'];
+	for (const key of Object.keys(ATTR_NAMES)) out.attr[key] = toDots(attr[key]);
+
+	const comp = isObject(d.comp) ? d.comp : {};
+	out.comp = { ...comp } as Sheet['comp'];
+	for (const [key] of COMPETENCES) {
+		const old = isObject(comp[key]) ? comp[key] : {};
+		const locked = Array.isArray(old.cheminLocked) ? old.cheminLocked : [];
+		out.comp[key] = { check: false, spec: '', ...old, v: toDots(old.v), cheminLocked: Array.from({ length: 5 }, (_, i) => !!locked[i]) } as Skill;
+	}
+
+	const vocations = Array.isArray(d.vocations) ? (d.vocations as unknown[]) : [];
+	out.vocations = Array.from({ length: Math.max(3, vocations.length) }, (_, i) => {
+		const old = isObject(vocations[i]) ? vocations[i] : {};
+		const talents = Array.isArray(old.talents) ? old.talents : [];
+		return { level: 0, name: '', ...old, talents: Array.from({ length: Math.max(5, talents.length) }, (_, t) => talents[t] ?? '') } as Vocation;
+	});
+
+	const chemins = isObject(d.chemins) ? d.chemins : {};
+	out.chemins = { ...chemins } as Sheet['chemins'];
+	for (const { key } of CHEMINS)
+		out.chemins[key] = {
+			nom: '', priorite: '', comp1: '', comp2: '', comp3: '', condNom: '', condDesc: '', condResolution: '', condCheck: false,
+			...(isObject(chemins[key]) ? chemins[key] : {})
+		};
+
+	out.conditions = complete<Condition>(d.conditions, () => ({ name: '', effet: '', resolution: '', check: false }));
+	out.echelles = complete<Echelle>(d.echelles, () => ({ id: newId('ech'), type: '', niveau: '' }));
+	return out;
+}
+
+let counter = 0;
+export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(++counter).toString(36)}`;
+
+/** Même contenu, quel que soit l'ordre des champs (la base ne le garde pas). */
+export function sameContent(a: unknown, b: unknown): boolean {
+	if (Object.is(a, b)) return true;
+	if (Array.isArray(a) || Array.isArray(b))
+		return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => sameContent(x, b[i]));
+	if (!isObject(a) || !isObject(b)) return false;
+	const keys = Object.keys(a);
+	return keys.length === Object.keys(b).length && keys.every((k) => k in b && sameContent(a[k], b[k]));
+}
+
+/** Un fichier exporté par l'une ou l'autre version de la fiche. */
+export function readExport(text: string): FicheData {
+	let data: unknown;
+	try {
+		data = JSON.parse(text);
+	} catch {
+		throw new Error("Ce fichier n'est pas une fiche exportée.");
+	}
+	if (!isObject(data) || !['personnage', 'attr', 'comp', 'rangTier'].some((k) => k in data)) throw new Error("Ce fichier n'est pas une fiche exportée.");
+	return data as FicheData;
+}
