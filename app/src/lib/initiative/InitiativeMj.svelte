@@ -13,8 +13,11 @@
 		characters: { id: string; name: string; player: string }[];
 		onchange: (t: Track | null) => void;
 		onroll: (name: string, dice: Die[], setup: Setup) => void;
+		/** PNJ du registre à faire entrer dans le combat. */
+		waiting?: { id: string; name: string; pool: number }[];
+		onwaited?: (id: string) => void;
 	}
-	let { track, error = '', characters, onchange, onroll }: Props = $props();
+	let { track, error = '', characters, onchange, onroll, waiting = [], onwaited }: Props = $props();
 
 	/* Préparation */
 	let scores = $state<Record<string, number | null>>({});
@@ -45,6 +48,15 @@
 		adding = false;
 	}
 </script>
+
+{#snippet expected(onadd: (e: Entry) => void)}
+	{#each waiting as w (w.id)}
+		<div class="expected">
+			<NpcForm known={w} onadd={(e) => { onadd(e); onwaited?.(w.id); }} {onroll} />
+			<button type="button" class="link" onclick={() => onwaited?.(w.id)}>Finalement non</button>
+		</div>
+	{/each}
+{/snippet}
 
 {#snippet detail(s: Slot)}
 	{const t = $derived(track!)}
@@ -92,6 +104,7 @@
 					{/each}
 				</ul>
 			{/if}
+			{@render expected((e) => npcs.push(e))}
 			<NpcForm onadd={(e) => npcs.push(e)} {onroll} />
 		</section>
 		<button type="button" class="btn primary big" disabled={ready.length < 2} onclick={begin}>Commencer le combat</button>
@@ -111,6 +124,7 @@
 				<button type="button" class="btn" onclick={() => (ending = true)}>Fin du combat</button>
 			{/if}
 		</div>
+		{@render expected((e) => onchange(add(track!, e)))}
 		{#if adding}
 			{#each absent as c (c.id)}
 				<form class="late" onsubmit={(e) => { e.preventDefault(); join({ id: c.id, name: c.name, side: 'pj', shown: true, score: Math.max(0, Math.floor(scores[c.id] ?? 0)) }); scores[c.id] = null; }}>
@@ -124,6 +138,11 @@
 </div>
 
 <style>
+	.expected {
+		padding: 12px;
+		border: 1px solid var(--acc);
+		border-radius: 14px;
+	}
 	.mj,
 	section,
 	.detail {

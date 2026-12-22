@@ -6,10 +6,15 @@
 	interface Props {
 		onadd: (e: Entry) => void;
 		onroll: (name: string, dice: Die[], setup: Setup) => void;
+		/** PNJ du registre, avec sa réserve d'Initiative. */
+		known?: { id: string; name: string; pool: number };
 	}
-	let { onadd, onroll }: Props = $props();
-	let name = $state('');
-	let pool = $state<number | null>(null);
+	let { onadd, onroll, known }: Props = $props();
+	// Valeurs de départ seulement : le MJ peut les changer.
+	// svelte-ignore state_referenced_locally
+	let name = $state(known?.name ?? '');
+	// svelte-ignore state_referenced_locally
+	let pool = $state<number | null>(known?.pool || null);
 	let score = $state<number | null>(null);
 
 	function roll() {
@@ -21,7 +26,7 @@
 	}
 	function submit(e: SubmitEvent) {
 		e.preventDefault();
-		onadd({ name: name.trim() || 'PNJ', side: 'pnj', shown: false, score: Math.max(0, Math.floor(score ?? 0)) });
+		onadd({ id: known?.id, name: name.trim() || 'PNJ', side: 'pnj', shown: false, score: Math.max(0, Math.floor(score ?? 0)) });
 		name = '';
 		score = null;
 	}

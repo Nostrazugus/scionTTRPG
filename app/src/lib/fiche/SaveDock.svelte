@@ -1,10 +1,19 @@
 <script lang="ts">
-	import type { SheetEditor } from './editor.svelte.ts';
+	import type { Snippet } from 'svelte';
+	import type { AutoSaver } from '#lib/autosave.svelte.ts';
+	import SavePill from '#lib/ui/SavePill.svelte';
 
 	/** En bas de l'écran, toujours visible : état de l'enregistrement, messages et conflit à trancher. */
-	let { editor }: { editor: SheetEditor } = $props();
-
-	const LABELS = { saved: 'Enregistré ✓', pending: 'Enregistrement…', error: '⚠ Non enregistré', conflict: '⚠ Non enregistré' };
+	interface Props {
+		editor: AutoSaver<object, object>;
+		/** « Cette fiche », « Ce registre ». */
+		what?: string;
+		/** État de l'enregistrement ; sans lui, il est montré ailleurs sur la page. */
+		pill?: boolean;
+		/** Message à la place des autres, en dehors des problèmes d'enregistrement. */
+		message?: Snippet | false;
+	}
+	let { editor, what = 'Cette fiche', pill = true, message = false }: Props = $props();
 
 	$effect(() => {
 		if (!editor.notice) return;
@@ -15,8 +24,8 @@
 
 <div class="dock">
 	{#if editor.status === 'conflict'}
-		<div class="message" role="alertdialog" aria-label="Fiche modifiée ailleurs">
-			<p><b>Cette fiche a changé ailleurs</b> (autre onglet, autre appareil ou ancien site) pendant que tu la modifiais. Quelle version garder ?</p>
+		<div class="message" role="alertdialog" aria-label="{what} a changé ailleurs">
+			<p><b>{what} a changé ailleurs</b> (autre onglet, autre appareil ou ancien site) pendant que tu la modifiais. Quelle version garder ?</p>
 			<div class="actions">
 				<button type="button" class="btn" onclick={() => editor.takeTheirs()}>Reprendre l’autre version</button>
 				<button type="button" class="btn primary" onclick={() => editor.keepMine()}>Garder ce que j’ai à l’écran</button>
@@ -27,19 +36,13 @@
 			<p><b>Non enregistré :</b> {editor.error} Tes modifications restent gardées dans ce navigateur.</p>
 			<div class="actions"><button type="button" class="btn" onclick={() => editor.save()}>Réessayer</button></div>
 		</div>
-	{:else if editor.beforeImport}
-		<div class="message" role="status">
-			<p>Fiche importée.</p>
-			<div class="actions">
-				<button type="button" class="btn" onclick={() => editor.undoImport()}>Annuler l’import</button>
-				<button type="button" class="btn" onclick={() => (editor.beforeImport = null)}>D’accord</button>
-			</div>
-		</div>
+	{:else if message}
+		<div class="message" role="status">{@render message()}</div>
 	{:else if editor.notice}
 		<div class="message" role="status"><p>{editor.notice}</p></div>
 	{/if}
-	{#if editor.editable}
-		<p class={['pill', editor.status]} role="status">{LABELS[editor.status]}</p>
+	{#if pill && editor.editable}
+		<SavePill status={editor.status} />
 	{/if}
 </div>
 
@@ -56,28 +59,12 @@
 		gap: 10px;
 		pointer-events: none;
 	}
-	.pill,
 	.message {
 		pointer-events: auto;
 		margin: 0;
 		background: var(--chip);
 		border: 1px solid var(--line2);
 		box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
-	}
-	.pill {
-		padding: 8px 14px;
-		border-radius: 999px;
-		font-size: 14px;
-		color: var(--sub);
-	}
-	.pill.pending {
-		color: var(--text);
-	}
-	.pill:is(.error, .conflict) {
-		border-color: #cf5b58;
-		color: var(--text);
-	}
-	.message {
 		max-width: 460px;
 		padding: 16px 18px;
 		border-radius: 16px;
@@ -86,16 +73,16 @@
 		gap: 12px;
 		animation: rise 0.45s var(--ease-out);
 	}
-	.message p {
+	.message :global(p) {
 		margin: 0;
 		font-size: 15px;
 		line-height: 1.5;
 		color: var(--text);
 	}
-	b {
+	.message :global(b) {
 		font-weight: 600;
 	}
-	.actions {
+	.message :global(.actions) {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;

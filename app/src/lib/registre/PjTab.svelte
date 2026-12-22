@@ -1,0 +1,72 @@
+<script lang="ts">
+	import Links from './Links.svelte';
+	import Listing from './Listing.svelte';
+	import MjNotes from './MjNotes.svelte';
+	import PjSheet from './PjSheet.svelte';
+	import Split from './Split.svelte';
+	import type { Campaign } from './campaign.svelte.ts';
+	import { describe } from './pj.ts';
+	import { plain, xpFor } from './registre.ts';
+	import { relativeTime } from '#lib/time.ts';
+
+	let { c, id, sheetHref, journalHref }: { c: Campaign; id: string; sheetHref: (id: string) => string; journalHref: string } = $props();
+	const p = $derived(c.pjs.find((x) => x.id === id));
+	const active = $derived(new Set(c.active.map((x) => x.id)));
+	/** Ses articles : signés de son nom, écrits par son joueur, ou qui parlent de lui. */
+	const articles = $derived(p ? c.articles.filter((a) => a.author_id === p.owner || plain(a.signed_as) === plain(p.name) || plain(`${a.title} ${a.body}`).includes(plain(p.name))) : []);
+	const earned = $derived(p ? c.data.seances.reduce((n, s) => n + xpFor(s, p.id), 0) : 0);
+	let reloading = $state(false);
+	async function reload() {
+		reloading = true;
+		await c.reload();
+		reloading = false;
+	}
+</script>
+
+<Split open={!!p} back="Les PJ" onback={() => c.go('pj')}>
+	{#snippet list()}
+		<Listing
+			title="PJ" items={c.of('pj')} selected={id} onopen={(x) => c.go('pj', x)} action={reloading ? 'Lecture…' : 'Recharger les fiches'} onaction={reload} empty="Aucun personnage à cette table."
+			modes={[{ label: 'Actifs', keep: (i) => active.has(i.id) }, { label: 'Inactifs', keep: (i) => !active.has(i.id) }]}
+		/>
+	{/snippet}
+	{#if p}
+		<section class="card">
+			<div class="head"><h2 class="title">{p.name}</h2><a class="btn" href={sheetHref(p.id)} target="_blank" rel="noopener">Ouvrir la fiche complète</a></div>
+			<p class="sub">{[describe(p), `Joué par ${p.player}`, p.row.updated_at && `fiche modifiée ${relativeTime(p.row.updated_at)}`].filter(Boolean).join(' · ')}</p>
+			<PjSheet {c} {p} />
+			<p class="sub">XP donnée dans les séances du registre : {earned}. Total sur la fiche : {p.sheet.xpTotale}.</p>
+		</section>
+		<MjNotes {c} e={c.pjNote(p.id)} onwrite={(patch) => c.writePjNote(p.id, patch)} />
+		<div class="two">
+			{#key p.id}<Links {c} id={p.id} />{/key}
+			<section class="card">
+				<div class="head"><h2>Dans le Journal</h2><span class="sub">Lecture seule</span></div>
+				{#if articles.length}
+					<ul class="lines">
+						{#each articles as a (a.id)}
+							<li>
+								<details>
+									<summary>{a.title || 'Sans titre'}<span class="sub">{[a.signed_as || c.nameOf(a.author_id), a.session_number && `séance ${a.session_number}`].filter(Boolean).join(' · ')}</span></summary>
+									<p class="sub prose">{a.body}</p>
+								</details>
+							</li>
+						{/each}
+					</ul>
+				{:else}<p class="sub">Aucun article de lui ou sur lui.</p>{/if}
+				<a class="btn quiet" href={journalHref} target="_blank" rel="noopener">Ouvrir le Journal</a>
+			</section>
+		</div>
+	{:else}
+		<p class="info">Choisis un personnage. Le registre lit sa fiche, sans jamais la modifier.</p>
+	{/if}
+</Split>
+
+<style>
+	details {
+		flex: 1;
+	}
+	summary {
+		flex-wrap: wrap;
+	}
+</style>

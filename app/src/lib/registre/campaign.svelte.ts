@@ -1,0 +1,250 @@
+import { AutoSaver } from '#lib/autosave.svelte.ts';
+import type { ScionData } from '#lib/data/scion-data.ts';
+import type { LiveTrack } from '#lib/initiative/live.svelte.ts';
+import type { Track } from '#lib/initiative/initiative.ts';
+import { getRegistre, listArticles, saveRegistre, sheetDates, type Article } from '#lib/supabase/registre.ts';
+import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+import { RANG_LABELS } from '#lib/fiche/types.ts';
+import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
+import {
+	bySession, copyEntity, dateText, fighterName, isComing, listOf, momentumMax, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, BLANK,
+	type Entities, type EntityKind, type Kind, type Lien, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
+} from './registre.ts';
+
+export const KINDS: Record<Kind, { one: string; many: string }> = {
+	pj: { one: 'PJ', many: 'PJ' },
+	pnj: { one: 'PNJ', many: 'PNJ' },
+	lieux: { one: 'Lieu', many: 'Lieux' },
+	quetes: { one: 'Quête', many: 'Quêtes' },
+	seances: { one: 'Séance', many: 'Séances' },
+	scenes: { one: 'Scène', many: 'Scènes' }
+};
+/** Un élément du registre, quel que soit son genre : pour les listes, les liens et la recherche. */
+export interface Item {
+	kind: Kind;
+	id: string;
+	title: string;
+	sub: string;
+	text: string;
+	hidden: boolean;
+}
+/** Un lien vu depuis l'élément affiché. */
+export interface Bound {
+	item: Item;
+	lien: Lien;
+}
+/** Un PNJ qui attend son initiative. */
+export interface Waiting {
+	id: string;
+	name: string;
+	pool: number;
+}
+
+/** Relire les fiches des joueurs toutes les 10 secondes, seulement si l'une d'elles a changé. */
+const POLL = 10_000;
+
+/** Tout ce que le registre d'une table affiche et modifie. */
+export class Campaign {
+	table: TableRow = $state()!;
+	readonly editor: AutoSaver<Registre, RawRegistre>;
+	readonly me: string;
+	members = $state.raw<Member[]>([]);
+	characters = $state.raw<TableCharacter[]>([]);
+	articles = $state.raw<Article[]>([]);
+	lists = $state.raw<ScionData['lists']>({});
+	/** Fiches ou Journal illisibles pour l'instant. */
+	missing = $state('');
+	/** PNJ à faire entrer dans l'initiative. */
+	waiting = $state<Waiting[]>([]);
+	readonly initiative: LiveTrack;
+	/** Aller à un onglet, ou à un élément. */
+	readonly go: (view: string, id?: string, edit?: boolean) => void;
+	/** Ouvrir la fenêtre d'initiative. */
+	readonly openInitiative: () => void;
+	#dates = '';
+
+	static async open(table: TableRow, me: string, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void): Promise<Campaign> {
+		const first = await getRegistre(table.id);
+		const c = new Campaign(table, me, first, initiative, go, openInitiative);
+		await c.reload();
+		return c;
+	}
+	private constructor(table: TableRow, me: string, first: Awaited<ReturnType<typeof getRegistre>>, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void) {
+		this.table = table;
+		this.me = me;
+		this.initiative = initiative;
+		this.go = go;
+		this.openInitiative = openInitiative;
+		this.editor = new AutoSaver<Registre, RawRegistre>(
+			{
+				key: `scion-v2-registre:${table.id}`,
+				read: () => getRegistre(table.id),
+				write: (data, from) => saveRegistre(table.id, data, from),
+				prepare: prepareRegistre,
+				what: 'ce registre',
+				updated: 'Registre mis à jour : il avait changé ailleurs.'
+			},
+			first,
+			true
+		);
+	}
+
+	get data() {
+		return this.editor.data;
+	}
+	get v2() {
+		return this.editor.data.meta.v2;
+	}
+
+	/* ---------- Fiches et Journal ---------- */
+	/** Fiches, joueurs et Journal, relus tout de suite. */
+	async reload() {
+		try {
+			[this.members, this.characters, this.articles] = await Promise.all([listMembers(this.table.id), listTableCharacters(this.table.id), listArticles(this.table.id)]);
+			this.#dates = await sheetDates(this.characters.map((c) => c.id));
+			this.missing = '';
+		} catch (e) {
+			this.missing = `Fiches des joueurs indisponibles : ${(e as Error).message}`;
+		}
+	}
+	/** À appeler dans un $effect. */
+	follow(): () => void {
+		const look = async () => {
+			if (document.visibilityState !== 'visible') return;
+			const dates = await sheetDates(this.characters.map((c) => c.id)).catch(() => this.#dates);
+			if (dates !== this.#dates) await this.reload();
+		};
+		const back = () => {
+			if (document.visibilityState !== 'visible') return;
+			void this.reload();
+			void this.editor.refresh();
+		};
+		const timer = setInterval(() => void look(), POLL);
+		document.addEventListener('visibilitychange', back);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', back);
+		};
+	}
+	nameOf = (id: string) => this.members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
+
+	/** Fiches du MJ qui servent de feuille à un PNJ : ce ne sont pas des PJ. */
+	readonly #npcSheets = $derived(new Set(this.data.pnj.map((p) => p.fiche).filter(Boolean)));
+	readonly sheets: Pj[] = $derived(this.characters.map((c) => toPj(c, this.nameOf(c.owner_id))));
+	readonly pjs: Pj[] = $derived(this.sheets.filter((p) => p.row.status !== 'pnj' && !this.#npcSheets.has(p.id)));
+	readonly active: Pj[] = $derived(this.pjs.filter((p) => (p.row.status ?? 'actif') === 'actif'));
+	readonly mySheets: Pj[] = $derived(this.sheets.filter((p) => p.owner === this.me));
+	readonly momentumMax = $derived(momentumMax(this.active.length));
+	readonly archived = $derived(!!this.table.archived);
+
+	/* ---------- Éléments ---------- */
+	readonly items: Item[] = $derived.by(() => {
+		const d = this.data;
+		const entity = <K extends EntityKind>(kind: K, sub: (e: Entities[K]) => (string | false)[]) =>
+			listOf(d, kind).map((e): Item => ({ kind, id: e.id, title: titleOf(kind, e), sub: sub(e).filter(Boolean).join(' · '), text: textOf(e), hidden: e.cache }));
+		return [
+			...this.pjs.map((p): Item => ({ kind: 'pj', id: p.id, title: p.name, sub: [RANG_LABELS[p.sheet.rangTier ?? ''], p.player].filter(Boolean).join(' · '), text: this.#pjText(p), hidden: false })),
+			...entity('pnj', (e) => [e.type !== 'À préciser' && e.type, e.attitude !== 'Inconnue' && e.attitude, (e.etat === 'Décédé' || e.etat === 'Disparu') && e.etat]),
+			...entity('lieux', (e) => [e.type, e.zone]),
+			...entity('quetes', (e) => [e.type, e.statut]),
+			...entity('seances', (e) => [dateText(e.date), isComing(e) && 'à venir']),
+			...entity('scenes', (e) => {
+				const s = d.seances.find((x) => x.scenes?.includes(e.id));
+				return [s ? (s.numero ? `Séance ${s.numero}` : titleOf('seances', s)) : 'Sans séance', e.faite ? 'déroulée' : 'à venir'];
+			})
+		];
+	});
+	#pjText(p: Pj) {
+		const n = this.data.pjNotes[p.id];
+		const s = p.sheet;
+		return textOf([p.player, describe(p), deeds(s).map((x) => x.text), privileges(s).map((x) => x.name), playerNotes(s), s.vocations.map((v) => v.name), s.spheres.map((v) => String((v as { name?: string }).name ?? '')), n ?? []]);
+	}
+	readonly #byId = $derived(new Map(this.items.map((i) => [i.id, i])));
+	readonly #byName = $derived(new Map(this.items.toReversed().map((i) => [plain(i.title), i])));
+	item = (id: string) => this.#byId.get(id);
+	named = (name: string) => this.#byName.get(plain(name));
+	get<K extends EntityKind>(kind: K, id: string): Entities[K] | undefined {
+		return listOf(this.data, kind).find((e) => e.id === id);
+	}
+	of = (kind: Kind) => this.items.filter((i) => i.kind === kind);
+
+	/** Notes du MJ sur un PJ : rien n'est écrit tant qu'elles sont vides. */
+	pjNote(id: string): PjNote {
+		return this.data.pjNotes[id] ?? { tags: [], liens: [], notes: '', secrets: '', pistes: '' };
+	}
+	writePjNote(id: string, patch: Partial<PjNote>) {
+		this.data.pjNotes[id] = { ...this.pjNote(id), ...patch };
+	}
+	liensOf(id: string): Lien[] {
+		const i = this.item(id);
+		if (!i) return [];
+		return i.kind === 'pj' ? this.pjNote(id).liens : (this.get(i.kind, id)?.liens ?? []);
+	}
+	setLiens(id: string, liens: Lien[]) {
+		const i = this.item(id);
+		if (i?.kind === 'pj') this.writePjNote(id, { liens });
+		else if (i) this.get(i.kind, id)!.liens = liens;
+	}
+	/** Liens qui partent de l'élément, et ceux qui y mènent. */
+	bounds(id: string): { out: Bound[]; back: Bound[] } {
+		const out = this.liensOf(id).flatMap((lien) => {
+			const item = this.item(lien.id);
+			return item ? [{ item, lien }] : [];
+		});
+		const back = this.items.flatMap((item) => (item.id === id ? [] : this.liensOf(item.id).filter((l) => l.id === id).map((lien) => ({ item, lien }))));
+		return { out, back };
+	}
+	/** Ce que les fiches des joueurs disent de quelqu'un, d'après son nom. */
+	bondsTo(name: string) {
+		const key = plain(name);
+		return this.pjs.flatMap((p) => bonds(p.sheet).filter((b) => plain(b.name) === key).map((bond) => ({ pj: p, bond })));
+	}
+
+	/* ---------- Créer, copier, supprimer ---------- */
+	add<K extends EntityKind>(kind: K, more: Partial<Entities[K]> = {}, edit = true): string {
+		const e = { ...BLANK[kind](), ...more };
+		listOf(this.data, kind).push(e);
+		this.go(kind, e.id, edit);
+		return e.id;
+	}
+	addSession() {
+		const numero = String(this.data.seances.reduce((n, s) => Math.max(n, Math.floor(num(s.numero))), 0) + 1);
+		const solo = Object.fromEntries(this.active.map((p) => [p.id, { p: true }]));
+		this.add('seances', { numero, xp: { solo, groupe: BLANK.seances().xp.groupe } });
+	}
+	copy(kind: 'pnj' | 'lieux' | 'scenes', id: string, variant = false) {
+		const e = $state.snapshot(this.get(kind, id)) as Entities[typeof kind];
+		const name = titleOf(kind, e);
+		const made = copyEntity(e, kind, variant ? `${name} (variante)` : nextName(name, this.of(kind).map((i) => i.title)));
+		const list = listOf(this.data, kind);
+		list.splice(list.findIndex((x) => x.id === id) + 1, 0, made as never);
+		this.go(kind, made.id, variant);
+		return made.id;
+	}
+	remove(kind: EntityKind, id: string) {
+		this.go(kind);
+		removeEntity(this.data, kind, id);
+	}
+
+	/* ---------- En séance ---------- */
+	readonly sessions: Seance[] = $derived([...this.data.seances].sort(bySession));
+	/** Celle que le MJ a ouverte ; sinon celle du jour, la prochaine, ou la dernière. */
+	readonly session: Seance | undefined = $derived(this.data.seances.find((s) => s.id === this.v2.seance) ?? this.sessions.filter((s) => isComing(s)).at(-1) ?? this.sessions[0]);
+
+	spend(delta: number) {
+		const pools = this.data.pools;
+		const next = Math.max(0, pools.tension + delta);
+		if (next < pools.tension && this.initiative.track) this.v2.depensee += pools.tension - next;
+		pools.tension = next;
+	}
+	setTrack(t: Track | null) {
+		if (!this.initiative.track || !t) this.v2.depensee = 0;
+		this.initiative.set(t);
+	}
+	/** Ces PNJ attendent leur initiative dans la fenêtre du combat. */
+	enter(npcs: Pnj[]) {
+		const known = new Set([...this.waiting.map((w) => w.id), ...(this.initiative.track?.fighters ?? []).map((f) => f.id)]);
+		this.waiting.push(...npcs.filter((p) => !known.has(p.id)).map((p) => ({ id: p.id, name: fighterName(p), pool: Math.max(0, Math.floor(num(p.antInit))) })));
+		this.openInitiative();
+	}
+}
