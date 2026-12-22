@@ -1,0 +1,124 @@
+import { characterName } from '#lib/fiche/types.ts';
+import { journalFolder, removeImages } from '#lib/supabase/images.ts';
+import {
+	deleteArticle, getPinned, lastVisit, listArticles, listDrafts, listReveals, markVisit, react, removeOldImages, watchJournal,
+	type Article, type Draft, type Reveal
+} from '#lib/supabase/journal.ts';
+import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+
+/** Tout ce que le Journal d'une table montre, tenu à jour en direct. */
+export class Journal {
+	readonly table: TableRow;
+	readonly me: string;
+	readonly isMj: boolean;
+	articles = $state.raw<Article[]>([]);
+	drafts = $state.raw<Draft[]>([]);
+	reveals = $state.raw<Reveal[]>([]);
+	pinned = $state<string | null>(null);
+	members = $state.raw<Member[]>([]);
+	characters = $state.raw<TableCharacter[]>([]);
+	/** La mise à jour en direct a échoué : ce qui est à l'écran peut dater. */
+	stale = $state('');
+	/** Dernière visite avant celle-ci. */
+	readonly #since: number | null;
+	#asked = 0;
+
+	static async open(table: TableRow, me: string): Promise<Journal | null> {
+		const members = await listMembers(table.id);
+		if (table.created_by !== me && !members.some((m) => m.user_id === me)) return null;
+		const j = new Journal(table, me, members);
+		[j.characters] = await Promise.all([listTableCharacters(table.id), j.#read()]);
+		return j;
+	}
+	private constructor(table: TableRow, me: string, members: Member[]) {
+		this.table = table;
+		this.me = me;
+		this.isMj = table.created_by === me;
+		this.members = members;
+		this.#since = lastVisit(table.id);
+	}
+	async #read() {
+		const asked = ++this.#asked;
+		const [articles, drafts, reveals, pinned] = await Promise.all([listArticles(this.table.id), listDrafts(this.table.id), listReveals(this.table.id), getPinned(this.table.id)]);
+		// Une réponse plus récente est déjà affichée.
+		if (asked !== this.#asked) return;
+		this.articles = articles;
+		this.drafts = drafts;
+		this.reveals = reveals;
+		this.pinned = pinned;
+		if (document.visibilityState === 'visible') markVisit(this.table.id);
+	}
+	reload = async () => {
+		try {
+			await this.#read();
+			this.stale = '';
+		} catch (e) {
+			this.stale = (e as Error).message;
+		}
+	};
+	/** À appeler dans un $effect. */
+	start(): () => void {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		// Plusieurs changements arrivent souvent ensemble.
+		const soon = () => {
+			clearTimeout(timer);
+			timer = setTimeout(() => void this.reload(), 250);
+		};
+		const back = () => document.visibilityState === 'visible' && soon();
+		const stop = watchJournal(this.table.id, soon);
+		document.addEventListener('visibilitychange', back);
+		return () => {
+			clearTimeout(timer);
+			stop();
+			document.removeEventListener('visibilitychange', back);
+		};
+	}
+
+	/* ---------- Qui ---------- */
+	nameOf = (id: string) => this.members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
+	readonly mine = $derived(this.characters.filter((c) => c.owner_id === this.me).map((c) => ({ id: c.id, name: characterName(c) })));
+	/** « Brann Olafsson (Léa) », ou « Léa ». */
+	signature = (a: Pick<Article, 'signed_as' | 'author_id'>) => (a.signed_as ? `${a.signed_as} (${this.nameOf(a.author_id)})` : this.nameOf(a.author_id));
+	/** Le personnage qui signe, si sa fiche m'est ouverte. Les anciens articles n'ont gardé que son nom. */
+	signer(a: Article): TableCharacter | undefined {
+		return a.signed_as
+			? this.characters.find((c) => (a.signed_character ? c.id === a.signed_character : c.owner_id === a.author_id && (c.name === a.signed_as || characterName(c) === a.signed_as)))
+			: undefined;
+	}
+
+	/* ---------- Rangement ---------- */
+	/** La frise : les textes cachés du MJ sont rangés à part. */
+	readonly shown = $derived(this.articles.filter((a) => a.visibility !== 'cache'));
+	readonly hidden = $derived(this.articles.filter((a) => a.visibility === 'cache'));
+	/** Écrits par les joueurs pour le MJ seul. */
+	readonly secrets = $derived.by(() => (this.isMj ? this.articles.filter((a) => a.visibility === 'mj' && a.author_id !== this.me) : []));
+	readonly myDrafts = $derived(this.drafts.filter((d) => d.author_id === this.me));
+	readonly toReview = $derived(this.drafts.filter((d) => d.author_id !== this.me));
+
+	#fresh = (x: { author_id: string; created_at: string }) => this.#since !== null && x.author_id !== this.me && Date.parse(x.created_at) > this.#since;
+	isNew = (a: Article) => this.#fresh(a);
+	newComments = (a: Article) => a.comments.filter(this.#fresh).length;
+	isNewComment = this.#fresh;
+
+	/* ---------- Gestes ---------- */
+	/** Là où vont mes images. */
+	get folder() {
+		return journalFolder(this.table.id, this.me);
+	}
+	async remove(a: Article) {
+		await deleteArticle(a.id);
+		void removeImages(a.images.filter((i) => i.source === 'prive').map((i) => i.url));
+		void removeOldImages(a.images);
+		await this.reload();
+	}
+	async toggle(a: Article, emoji: string) {
+		const on = !a.reactions.some((r) => r.user_id === this.me && r.emoji === emoji);
+		const reactions = on ? [...a.reactions, { user_id: this.me, emoji }] : a.reactions.filter((r) => r.user_id !== this.me || r.emoji !== emoji);
+		this.articles = this.articles.map((x) => (x.id === a.id ? { ...x, reactions } : x));
+		try {
+			await react(a.id, this.me, emoji, on);
+		} finally {
+			await this.reload();
+		}
+	}
+}

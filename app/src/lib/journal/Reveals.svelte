@@ -1,0 +1,84 @@
+<script lang="ts">
+	import type { RevealKind } from '#lib/supabase/journal.ts';
+	import Lightbox from '#lib/ui/Lightbox.svelte';
+	import Picture from '#lib/ui/Picture.svelte';
+	import ArticleText from './ArticleText.svelte';
+	import { longDate } from './journal.ts';
+	import type { Journal } from './live.svelte.ts';
+
+	/** Ce que le MJ a révélé : seulement le texte choisi, jamais son registre. */
+	let { j }: { j: Journal } = $props();
+	const GROUPS: [RevealKind, string][] = [['pnj', 'PNJ'], ['lieu', 'Lieux'], ['quete', 'Quêtes']];
+	let kind = $state<RevealKind | ''>('');
+	let text = $state('');
+	let shown = $state<{ path: string; name: string } | null>(null);
+	const fold = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+	const found = $derived(j.reveals.filter((r) => fold(`${r.title} ${r.subtitle} ${r.body}`).includes(fold(text.trim()))));
+	const count = (k: RevealKind) => j.reveals.filter((r) => r.kind === k).length;
+</script>
+
+<div class="row">
+	<button type="button" class={['btn', { on: !kind, quiet: kind }]} aria-pressed={!kind} onclick={() => (kind = '')}>Tous</button>
+	{#each GROUPS as [k, label] (k)}{#if count(k)}<button type="button" class={['btn', { on: kind === k, quiet: kind !== k }]} aria-pressed={kind === k} onclick={() => (kind = k)}>{label} · {count(k)}</button>{/if}{/each}
+	<input class="plain" type="search" bind:value={text} placeholder="Rechercher…" aria-label="Rechercher parmi les révélations" />
+</div>
+{#each GROUPS as [k, label] (k)}
+	{const list = $derived(kind && kind !== k ? [] : found.filter((r) => r.kind === k))}
+	{#if list.length}
+		<section>
+			<h2>{label}</h2>
+			<div class="cards">
+				{#each list as r (r.id)}
+					<article class="card">
+						<div class="top">
+							{#if r.image}<button type="button" class="see" aria-label="{r.title}, voir l’image en grand" onclick={() => (shown = { path: r.image!, name: r.title })}><Picture path={r.image} name={r.title} size={76} /></button>{/if}
+							<div class="stack"><h3>{r.title}</h3>{#if r.subtitle}<p class="sub">{r.subtitle}</p>{/if}</div>
+						</div>
+						{#if r.body}<ArticleText text={r.body} />{/if}
+						<p class="sub">Révélé le {longDate(r.revealed_at)}</p>
+					</article>
+				{/each}
+			</div>
+		</section>
+	{/if}
+{/each}
+{#if !found.length}<p class="info">Rien ne correspond.</p>{/if}
+{#if shown}<Lightbox path={shown.path} name={shown.name} onclose={() => (shown = null)} />{/if}
+
+<style>
+	input {
+		width: min(280px, 100%);
+		margin-left: auto;
+	}
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+		align-items: start;
+		gap: 16px;
+	}
+	.card {
+		gap: 12px;
+		padding: 18px;
+		line-height: 1.55;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+	.top h3 {
+		font: 400 22px/1.25 var(--disp);
+		color: var(--text);
+	}
+	.see {
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+	}
+</style>

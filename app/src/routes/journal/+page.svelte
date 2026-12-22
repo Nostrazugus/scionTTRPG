@@ -1,0 +1,242 @@
+<script lang="ts">
+	import '#lib/styles/fiche.css';
+	import '#lib/styles/registre.css';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import ArticleList from '#lib/journal/ArticleList.svelte';
+	import ArticleView from '#lib/journal/ArticleView.svelte';
+	import Editor from '#lib/journal/Editor.svelte';
+	import Export from '#lib/journal/Export.svelte';
+	import { Journal } from '#lib/journal/live.svelte.ts';
+	import Preparation from '#lib/journal/Preparation.svelte';
+	import Reveals from '#lib/journal/Reveals.svelte';
+	import { Writing } from '#lib/journal/writing.svelte.ts';
+	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { MissingScript } from '#lib/supabase/journal.ts';
+	import { getTableByCode } from '#lib/supabase/tables.ts';
+	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
+	import ThemePicker from '#lib/ui/ThemePicker.svelte';
+
+	const code = $derived(page.url.searchParams.get('table') ?? '');
+	const me = $derived(auth.user?.id ?? '');
+	const wanted = $derived(page.url.searchParams.get('vue') ?? '');
+	const asked = $derived(page.url.searchParams.get('article') ?? '');
+
+	let j = $state.raw<Journal | null>(null);
+	let status = $state<'loading' | 'ready' | 'missing' | 'refused' | 'script' | 'error'>('loading');
+	let error = $state('');
+	$effect(() => {
+		const [from, user] = [code, me];
+		if (!user) return;
+		status = 'loading';
+		let left = false;
+		(async () => {
+			const table = from ? await getTableByCode(from) : null;
+			if (left) return;
+			if (!table) return void (status = 'missing');
+			const opened = await Journal.open(table, user);
+			if (left) return;
+			j = opened;
+			status = opened ? 'ready' : 'refused';
+		})().catch((e: Error) => {
+			if (left) return;
+			error = e.message;
+			status = e instanceof MissingScript ? 'script' : 'error';
+		});
+		return () => {
+			left = true;
+			j = null;
+		};
+	});
+	$effect(() => j?.start());
+
+	const toPrepare = $derived(j ? j.hidden.length + j.toReview.length + j.myDrafts.length : 0);
+	const count = (label: string, n: number) => (n ? `${label} · ${n}` : label);
+	const tabs = $derived(
+		j
+			? [
+					{ id: 'articles', label: 'Articles' },
+					...(j.reveals.length ? [{ id: 'reveles', label: count('Révélés', j.reveals.length) }] : []),
+					{ id: 'preparation', label: count(j.isMj ? 'En préparation' : 'Mes brouillons', toPrepare) }
+				]
+			: []
+	);
+	const view = $derived(tabs.some((t) => t.id === wanted) ? wanted : 'articles');
+	/** Sans choix, l'écran large montre l'article épinglé ou le plus récent. */
+	const article = $derived(j?.articles.find((a) => a.id === asked));
+	const first = $derived(j?.shown.find((a) => a.id === j!.pinned) ?? j?.shown[0]);
+	const read = $derived(article ?? (asked ? undefined : first));
+
+	let body: HTMLElement | undefined = $state();
+	/** L'onglet et l'article sont dans l'adresse : « Précédent » y revient. */
+	function go(to: string, id = '') {
+		const url = new URL(page.url.href);
+		if (to === 'articles') url.searchParams.delete('vue');
+		else url.searchParams.set('vue', to);
+		if (id) url.searchParams.set('article', id);
+		else url.searchParams.delete('article');
+		void goto(`${url.pathname}${url.search}`, { reset: false }).then(() => {
+			const top = body?.getBoundingClientRect().top ?? 0;
+			if (top < 0) scrollBy({ top: top - 16 });
+		});
+	}
+
+	let writing = $state.raw<Writing | null>(null);
+	let exporting = $state(false);
+	let notice = $state('');
+	function write(from: ConstructorParameters<typeof Writing>[1] = {}) {
+		notice = '';
+		writing = new Writing(j!, from);
+		scrollTo({ top: 0 });
+	}
+	function written(id?: string) {
+		const made = writing;
+		writing = null;
+		scrollTo({ top: 0 });
+		if (id) go(made?.content.visibility === 'cache' ? 'preparation' : 'articles', made?.content.visibility === 'cache' ? '' : id);
+	}
+	beforeNavigate((nav) => {
+		if (!writing || nav.willUnload) return;
+		if (writing.unsaved) {
+			nav.cancel();
+			if (writing.entry) notice = 'Enregistre ou annule tes modifications avant de quitter cette page.';
+			else void writing.save().then(() => (notice = 'Ton brouillon est enregistré : tu peux quitter cette page.'), () => {});
+		} else writing = null;
+	});
+
+	const back = $derived(code ? `${resolve('/table')}?code=${encodeURIComponent(code)}` : resolve('/'));
+	const codex = $derived(`${resolve('/codex')}?table=${j?.table.id ?? ''}`);
+	const sheetHref = (id: string) => `${resolve('/fiche')}?table=${encodeURIComponent(code)}&char=${encodeURIComponent(id)}`;
+	const MESSAGES = {
+		missing: 'Cette table est introuvable.',
+		refused: 'Le Journal est réservé aux membres de cette table.',
+		script: 'Le nouveau Journal attend encore son script Supabase. En attendant, l’ancien Journal reste disponible.'
+	};
+</script>
+
+<svelte:window onbeforeunload={(e) => writing?.unsaved && e.preventDefault()} />
+<svelte:head>
+	<title>Journal · {j?.table.name ?? 'Scion'}</title>
+</svelte:head>
+
+<div class="page reg sheet">
+	{#if status === 'loading'}
+		<p class="info" aria-busy="true">Ouverture du Journal…</p>
+	{:else if status !== 'ready' || !j}
+		<a class="back" href={back}>← Retour</a>
+		<p class="info">{status in MESSAGES ? MESSAGES[status as keyof typeof MESSAGES] : `Impossible d’ouvrir le Journal : ${error}`}</p>
+		{#if status === 'script'}<a class="btn" href="{new URL('../', new URL(resolve('/'), page.url.href)).href}journal.html?table={encodeURIComponent(code)}">Ouvrir l’ancien Journal</a>{/if}
+	{:else}
+		{#if notice}<p class="info screen" role="status">{notice}</p>{/if}
+		{#if writing}
+			{#key writing}<Editor w={writing} {codex} onclose={written} />{/key}
+		{:else if exporting}
+			<Export {j} onclose={() => (exporting = false)} />
+		{:else}
+			<header>
+				<div class="ident">
+					<p class="eyebrow">Journal de campagne</p>
+					<h1>{j.table.name}</h1>
+				</div>
+				<ThemePicker />
+				<button type="button" class="btn quiet" onclick={() => (exporting = true)}>Exporter</button>
+				<a class="btn quiet" href={back}>Retour à la table</a>
+				<button type="button" class="btn primary" onclick={() => write()}>Nouvel article</button>
+			</header>
+			<AnimatedTabs items={tabs} value={view} label="Parties du Journal" variant="underline" idPrefix="journal" onchange={(t) => go(t)} />
+			{#if j.stale}<p class="info" role="alert">Mise à jour impossible : {j.stale} <button type="button" class="go" onclick={() => j?.reload()}>Réessayer</button></p>{/if}
+			<div class="body" role="tabpanel" id="journal-panel" aria-labelledby="journal-{view}" bind:this={body}>
+				{#if view === 'articles'}
+					<div class={['split', { open: asked }]}>
+						<div class="left"><ArticleList {j} selected={read?.id ?? ''} onopen={(id) => go('articles', id)} /></div>
+						<div class="right">
+							<button type="button" class="btn quiet return" onclick={() => go('articles')}>← Les articles</button>
+							{#if read}
+								{#key read.id}<div class="enter"><ArticleView {j} a={read} {codex} {sheetHref} onedit={() => write({ entry: read })} onremoved={() => go(read.visibility === 'cache' ? 'preparation' : 'articles')} /></div>{/key}
+							{:else if asked}<p class="info">Cet article n’existe plus, ou il ne t’est pas destiné.</p>{/if}
+						</div>
+					</div>
+				{:else if view === 'reveles'}<Reveals {j} />
+				{:else}<Preparation {j} {codex} onopen={(id) => go('articles', id)} onedit={(entry) => write({ entry })} onresume={(draft) => write({ draft })} onprepare={() => write({ visibility: 'cache' })} />{/if}
+			</div>
+		{/if}
+	{/if}
+</div>
+
+<style>
+	.page {
+		margin: 0 auto;
+		padding: clamp(20px, 3vw, 40px) clamp(16px, 4vw, 48px) 96px;
+		gap: 20px;
+	}
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+	}
+	.ident {
+		flex: 1 1 260px;
+		min-width: 0;
+	}
+	h1 {
+		font-size: clamp(28px, 4vw, 40px);
+		line-height: 1.15;
+		overflow-wrap: anywhere;
+	}
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+		min-width: 0;
+	}
+	.split {
+		display: grid;
+		grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+		align-items: start;
+		gap: 28px;
+	}
+	.right {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+	}
+	.return {
+		display: none;
+	}
+	@media (max-width: 1080px) {
+		.split {
+			grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+			gap: 20px;
+		}
+	}
+	@media (max-width: 860px) {
+		.split {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.split.open .left,
+		.split:not(.open) .right {
+			display: none;
+		}
+		.return {
+			display: inline-flex;
+			align-self: flex-start;
+		}
+	}
+	@media print {
+		:global(html),
+		:global(body) {
+			background: #fff !important;
+			color-scheme: light !important;
+		}
+		.page {
+			padding: 0;
+			max-width: none;
+		}
+		.screen {
+			display: none;
+		}
+	}
+</style>

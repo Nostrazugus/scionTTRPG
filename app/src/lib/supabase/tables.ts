@@ -1,5 +1,6 @@
 import { supabase } from './client.ts';
 import { keepOnly } from './images.ts';
+import { lastVisit } from './journal.ts';
 import type { CharacterRow } from '#lib/fiche/types.ts';
 
 export interface TableRow {
@@ -296,22 +297,17 @@ export interface JournalPreview {
 export async function latestJournal(tableId: string, userId: string): Promise<JournalPreview[]> {
 	const { data, error } = await supabase
 		.from('journal_entries')
-		.select('id, title, author_id, signed_as, session_number, created_at, journal_comments(author_id, created_at)')
+		.select('*, journal_comments(author_id, created_at)')
 		.eq('table_id', tableId)
 		.order('created_at', { ascending: false })
-		.limit(3);
+		.limit(12);
 	if (error) throw new Error(error.message);
-	let since: number | null = null;
-	try {
-		const prev = localStorage.getItem('scionJournal:lastVisit:' + tableId);
-		const ms = prev ? new Date(prev).getTime() : NaN;
-		since = isNaN(ms) ? null : ms;
-	} catch {
-		since = null;
-	}
+	const since = lastVisit(tableId);
 	const after = (iso: string) => since !== null && new Date(iso).getTime() > since;
-	type Raw = Omit<JournalPreview, 'isNew' | 'newComments'> & { journal_comments: { author_id: string; created_at: string }[] | null };
-	return ((data ?? []) as Raw[]).map(({ journal_comments, ...e }) => ({
+	type Raw = Omit<JournalPreview, 'isNew' | 'newComments'> & { visibility?: string; journal_comments: { author_id: string; created_at: string }[] | null };
+	// Les textes que le MJ prépare ne sont pas encore des articles.
+	const shown = ((data ?? []) as Raw[]).filter((e) => e.visibility !== 'cache').slice(0, 3);
+	return shown.map(({ journal_comments, ...e }) => ({
 		...e,
 		isNew: e.author_id !== userId && after(e.created_at),
 		newComments: (journal_comments ?? []).filter((c) => c.author_id !== userId && after(c.created_at)).length

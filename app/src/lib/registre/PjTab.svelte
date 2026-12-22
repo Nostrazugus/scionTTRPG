@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import ArticleText from '#lib/journal/ArticleText.svelte';
 	import Lightbox from '#lib/ui/Lightbox.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
 	import Links from './Links.svelte';
@@ -12,6 +14,7 @@
 	import { relativeTime } from '#lib/time.ts';
 
 	let { c, id, sheetHref, journalHref }: { c: Campaign; id: string; sheetHref: (id: string) => string; journalHref: string } = $props();
+	const codexHref = $derived(`${resolve('/codex')}?table=${c.table.id}`);
 	const p = $derived(c.pjs.find((x) => x.id === id));
 	const active = $derived(new Set(c.active.map((x) => x.id)));
 	/** Ses articles : signés de son nom, écrits par son joueur, ou qui parlent de lui. */
@@ -54,7 +57,7 @@
 							<li>
 								<details>
 									<summary>{a.title || 'Sans titre'}<span class="sub">{[a.signed_as || c.nameOf(a.author_id), a.session_number && `séance ${a.session_number}`].filter(Boolean).join(' · ')}</span></summary>
-									<p class="sub prose">{a.body}</p>
+									<ArticleText text={a.body ?? ''} codex={codexHref} />
 								</details>
 							</li>
 						{/each}

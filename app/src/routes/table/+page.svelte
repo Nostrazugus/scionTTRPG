@@ -26,6 +26,7 @@
 		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
+	import { countNews } from '#lib/supabase/journal.ts';
 	import type { Die, Setup } from '#lib/fiche/dice.ts';
 	import InitiativeMj from '#lib/initiative/InitiativeMj.svelte';
 	import InitiativePlayer from '#lib/initiative/InitiativePlayer.svelte';
@@ -57,6 +58,8 @@
 	let questSteps: QuestStep[] = $state([]);
 	let online: OnlineUser[] = $state([]);
 	let journal: JournalPreview[] = $state([]);
+	/** Articles et commentaires depuis la dernière visite du Journal. */
+	let news = $state(0);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
 	let notice = $state('');
@@ -67,7 +70,7 @@
 	const archived = $derived(!!table?.archived);
 	// Pages pas encore migrées : celles du site actuel, un niveau au-dessus de /v2/.
 	const oldSite = $derived(new URL('../', new URL(resolve('/'), page.url.href)).href);
-	const journalHref = $derived(table ? `${oldSite}journal.html?table=${encodeURIComponent(table.code)}` : '');
+	const journalHref = $derived(table ? `${resolve('/journal')}?table=${encodeURIComponent(table.code)}` : '');
 
 	async function load(c: string) {
 		const t = await getTableByCode(c);
@@ -76,16 +79,15 @@
 			return;
 		}
 		table = t;
-		const [m, ch, j, q, mt] = await Promise.all([
+		const [m, ch, , q, mt] = await Promise.all([
 			listMembers(t.id),
 			listTableCharacters(t.id),
-			latestJournal(t.id, me).catch(() => [] as JournalPreview[]),
+			readJournal(t.id),
 			getQuest(t.id).catch(() => ({ body: '', updated_at: null, steps: [] as QuestStep[] })),
 			listMyTables(me).catch(() => [] as TableRow[])
 		]);
 		members = m;
 		characters = ch;
-		journal = j;
 		questBody = q.body;
 		questUpdated = q.updated_at;
 		questSteps = q.steps;
@@ -110,6 +112,9 @@
 		});
 	});
 
+	async function readJournal(id: string) {
+		[journal, news] = await Promise.all([latestJournal(id, me).catch(() => journal), countNews(id, me).catch(() => news)]);
+	}
 	/* En direct : Momentum, Dés Collatéraux, message épinglé, quête, et qui est là. */
 	let live: LiveTable | null = null;
 	const tableId = $derived(table?.id ?? '');
@@ -307,6 +312,7 @@
 	}
 </script>
 
+<svelte:document onvisibilitychange={() => document.visibilityState === 'visible' && tableId && readJournal(tableId)} />
 <svelte:head>
 	<title>{table?.name ?? 'Table'} · Scion</title>
 </svelte:head>
@@ -341,7 +347,7 @@
 		</header>
 
 		<nav class="links" aria-label="Pages et actions de la table" bind:this={nav}>
-			<a class="btn" href={journalHref}>Journal</a>
+			<a class="btn" href={journalHref}>Journal{#if news}<span class="news">{news} {news > 1 ? 'nouveaux' : 'nouveau'}</span>{/if}</a>
 			{#if isMj}<a class="btn" href="{resolve('/registre')}?table={encodeURIComponent(table.code)}">Registre du MJ</a>{/if}
 			<a class="btn" href="{resolve('/codex')}?table={table.id}" target="_blank" rel="noopener">Codex</a>
 			<a class="btn" href="{oldSite}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
@@ -608,6 +614,14 @@
 	.mj-members .who {
 		flex: 1;
 		min-width: 120px;
+	}
+	.news {
+		padding: 2px 9px;
+		border-radius: 999px;
+		background: var(--acc);
+		color: var(--bg);
+		font-size: 12px;
+		font-weight: 700;
 	}
 	.btn.small {
 		min-height: 40px;

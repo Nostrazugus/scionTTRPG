@@ -17,7 +17,7 @@
 </script>
 
 <dialog aria-label={name} {@attach open} {onclose} onclick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
-	{#if url}<img src={url} alt={name} />{:else}<p aria-busy={url === undefined}>{url === undefined ? 'Chargement…' : 'Cette image n’existe plus.'}</p>{/if}
+	{#if url}<img src={url} alt={name} referrerpolicy="no-referrer" />{:else}<p aria-busy={url === undefined}>{url === undefined ? 'Chargement…' : 'Cette image n’existe plus.'}</p>{/if}
 	<div class="row">
 		{@render actions?.()}
 		<button type="button" class="btn" onclick={(e) => e.currentTarget.closest('dialog')?.close()}>Fermer</button>

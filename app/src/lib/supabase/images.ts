@@ -1,15 +1,21 @@
 import { supabase } from './client.ts';
 
-/** Images privées, en JPEG : `registre/<table>/…` pour le MJ, `personnages/<personnage>/…` pour qui peut lire la fiche. */
+/**
+ * Images privées, en JPEG : `registre/<table>/…` pour le MJ, `personnages/<personnage>/…` pour qui peut lire la fiche,
+ * `journal/<table>/<auteur>/…` pour qui peut lire l'article.
+ */
 const files = () => supabase.storage.from('scion-images');
 /** Côté le plus long, comme les images du Journal. */
 const LARGE = 1600;
 /** La vignette est carrée. */
 const SMALL = 256;
 
+/** Une image du Journal peut aussi être l'adresse d'un autre site : elle n'a pas de vignette. */
+export const isAddress = (path: string) => /^https?:/.test(path);
 /** Vignette rangée à côté de l'image. */
-export const thumb = (path: string) => path.replace(/\.jpg$/, '-p.jpg');
+export const thumb = (path: string) => (isAddress(path) ? path : path.replace(/\.jpg$/, '-p.jpg'));
 export const registreFolder = (tableId: string) => `registre/${tableId}`;
+export const journalFolder = (tableId: string, userId: string) => `journal/${tableId}/${userId}`;
 export const portraitFolder = (characterId: string) => `personnages/${characterId}`;
 
 /** « Bucket not found » : l'espace des images n'existe pas encore. */

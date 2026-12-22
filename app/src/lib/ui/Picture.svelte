@@ -10,7 +10,7 @@
 </script>
 
 <span class="picture" style:--size="{size}px" aria-hidden="true">
-	{#if url}<img src={url} alt="" draggable="false" />{:else}{name.trim()[0]?.toUpperCase() ?? ''}{/if}
+	{#if url}<img src={url} alt="" referrerpolicy="no-referrer" draggable="false" />{:else}{name.trim()[0]?.toUpperCase() ?? ''}{/if}
 </span>
 
 <style>

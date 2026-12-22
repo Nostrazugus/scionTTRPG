@@ -15,6 +15,7 @@ et le ranger dans `docs/sql/`.
 | `characters` | `id`, `table_id`, `owner_id`, `name`, `visible`, `data` (jsonb, toute la fiche), `created_at`, `updated_at` | le propriétaire | index, fiche, mj |
 | `journal_entries` | `id`, `table_id`, `author_id`, `title`, `body`, `session_number`, `signed_as`, `images` (jsonb), `created_at`, `updated_at` | l'auteur | journal, mj |
 | `journal_comments` | `id`, `entry_id`, `author_id`, `body`, `created_at` | l'auteur | journal |
+| `journal_entries` (v2), `journal_reactions`, `journal_drafts`, `journal_reveals`, `journal_reveal_targets` | genres, textes cachés, réactions, brouillons, révélations | selon les règles du script | v2 ; voir [`sql/2026-12-22-journal.sql`](sql/2026-12-22-journal.sql) |
 | `registres_mj` | `table_id` (clé), `data` (jsonb), `rev`, `updated_at` | le créateur de la table | mj |
 | `registre_versions` | `table_id`, `kind`, `label`, `data` (copie du registre), `created_at` | le créateur de la table | v2 ; voir [`sql/2026-12-22-versions-images.sql`](sql/2026-12-22-versions-images.sql) |
 | espace privé `scion-images` | `registre/<table>/…`, `personnages/<personnage>/…` | le MJ ; qui peut lire la fiche | v2, même script |
