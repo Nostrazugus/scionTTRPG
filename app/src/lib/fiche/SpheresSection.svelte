@@ -6,7 +6,7 @@
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
 	import NameList from './NameList.svelte';
-	import { byText, countDons, realmDons, sphereItems, spherePowers, str } from './powers.ts';
+	import { countDons, freeSpheres, realmDons, sphereItems, spherePowers, str } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
 
 	interface Props {
@@ -22,8 +22,7 @@
 	const advised = $derived(Math.max(2, d.legendTotal));
 	const royaumes = $derived(realmDons(d));
 
-	const free = $derived((lists.spheres ?? []).filter((s) => !s.pantheon).map((s) => String(s.nom)).sort(byText));
-	const options = $derived([...free.filter((n) => !n.startsWith('Denizen')), ...free.filter((n) => n.startsWith('Denizen'))].map((value) => ({ value })));
+	const options = $derived(freeSpheres(lists));
 
 	const FACTS: [string, string][] = [
 		['Coût', 'cout'],

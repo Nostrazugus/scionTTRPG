@@ -1,5 +1,5 @@
 import type { RangTier } from './sections.ts';
-import { APPROCHES, CHEMINS, COMPETENCES, newId, type Condition, type Dot, type HealthMark, type Sheet, type Vocation } from './sheet.ts';
+import { APPROCHES, CHEMINS, COMPETENCES, newId, type Condition, type Dot, type GuideSkill, type HealthMark, type Sheet, type Vocation } from './sheet.ts';
 
 /** Règles de calcul de fiche.html : elles modifient la fiche reçue, et rien d'autre. */
 
@@ -107,5 +107,16 @@ export function tickHealth(d: Sheet, mark: HealthMark, type: string): Condition 
 	else if (WOUNDS.includes(type)) {
 		mark.blessure = newId('bls');
 		d.conditions.push({ name: mark.description, effet: '', resolution: '', check: true, blessure: { id: mark.blessure, sante: type } });
+	}
+}
+
+/** La Cascade d'un Guide vit dans l'onglet Cascades : on la crée au premier nom écrit, puis on la renomme. */
+export function nameGuideCascade(d: Sheet, slot: GuideSkill, nom: string) {
+	slot.cascadeNom = nom;
+	const linked = d.cascades.find((c) => c.id === slot.cascadeRef);
+	if (linked) linked.nom = nom;
+	else if (nom) {
+		slot.cascadeRef = newId('casc');
+		d.cascades.push({ id: slot.cascadeRef, nom, type: '', cout: '', effet: '' });
 	}
 }

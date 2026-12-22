@@ -3,8 +3,9 @@
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
-	import { applyChemins, competenceTaken, levelAfterClick, openTalentSlots, type CompField } from './rules.ts';
+	import { applyChemins, competenceTaken, openTalentSlots, type CompField } from './rules.ts';
 	import { CHEMINS, COMPETENCES } from './sheet.ts';
+	import VocationField, { talentsOf } from './VocationField.svelte';
 
 	interface Props {
 		editor: SheetEditor;
@@ -12,24 +13,6 @@
 	}
 	let { editor, lists }: Props = $props();
 	const d = $derived(editor.data);
-
-	/** Vocation → ses Talents. */
-	const talents = $derived.by(() => {
-		const out = new Map<string, { nom: string; immortal: boolean }[]>();
-		for (const t of lists.talents ?? []) {
-			const v = String(t.vocation ?? '');
-			if (v) out.set(v, [...(out.get(v) ?? []), { nom: String(t.nom), immortal: t.niveau === 'Immortel' }]);
-		}
-		return out;
-	});
-	const vocations = $derived([...talents.keys()].sort((a, b) => a.localeCompare(b, 'fr')).map((value) => ({ value })));
-
-	function pickVocation(i: number, name: string) {
-		const v = d.vocations[i];
-		const list = talents.get(name) ?? [];
-		v.name = name;
-		v.talents = v.talents.map((t) => (list.some((x) => x.nom === t) ? t : ''));
-	}
 
 	const FIELDS: CompField[] = ['comp1', 'comp2', 'comp3'];
 	const list = (names: string[]): Fact[] => (names.some(Boolean) ? [{ value: names.filter(Boolean).join(', ') }] : []);
@@ -42,32 +25,12 @@
 
 <Bloc id="vocations" title="Vocations" empty="Aucune Vocation choisie"
 	help="Ta première Vocation doit être l’une de celles de ton parent. Chaque niveau donne un Talent ; un Talent Immortel compte pour deux niveaux."
-	resume={d.vocations.slice(0, 3).map((v) => (v.name ? [{ label: v.name, value: v.level, strong: true, color: 'var(--acc2)' }, ...list(openTalentSlots(v, (t) => !!talents.get(v.name)?.some((x) => x.nom === t && x.immortal)).map((i) => v.talents[i]))] : []))}
+	resume={d.vocations.slice(0, 3).map((v) => (v.name ? [{ label: v.name, value: v.level, strong: true, color: 'var(--acc2)' }, ...list(openTalentSlots(v, (t) => talentsOf(lists, v.name).some((x) => x.nom === t && x.immortal)).map((i) => v.talents[i]))] : []))}
 >
 	<div class="blocks">
 		{#each { length: 3 }, i (i)}
-			{const v = $derived(d.vocations[i])}
-			{const list = $derived(talents.get(v.name) ?? [])}
 			<div class="block">
-				<Choice label="Vocation {i + 1}" value={v.name} options={vocations} placeholder="— Vocation —" onpick={(name) => pickVocation(i, name)} />
-				<div class="levels" role="group" aria-label="Niveau de la Vocation {i + 1}">
-					{#each [1, 2, 3, 4, 5] as pos (pos)}
-						<button type="button" class={{ on: pos <= v.level }} aria-label="Niveau {pos}" aria-pressed={pos <= v.level} onclick={() => (v.level = levelAfterClick(v.level, pos))}></button>
-					{/each}
-				</div>
-				{#if v.name}
-					{#each openTalentSlots(v, (t) => list.some((x) => x.nom === t && x.immortal)) as slot (slot)}
-						<div class="field">
-							Talent, niveau {slot + 1}
-							<Choice
-								label="Talent {slot + 1} de {v.name}"
-								value={v.talents[slot]}
-								options={list.map((t) => ({ value: t.nom, label: t.immortal ? `${t.nom} (Immortel)` : t.nom }))}
-								onpick={(name) => (v.talents[slot] = name)}
-							/>
-						</div>
-					{/each}
-				{/if}
+				<VocationField vocation={d.vocations[i]} label="Vocation {i + 1}" {lists} />
 			</div>
 		{/each}
 	</div>
@@ -134,40 +97,6 @@
 	h3 {
 		font-size: 20px;
 		color: var(--text);
-	}
-	.levels {
-		display: flex;
-		margin-left: -8px;
-	}
-	.levels button {
-		width: 40px;
-		height: 44px;
-		padding: 0;
-		border: 0;
-		background: none;
-		display: grid;
-		place-items: center;
-		cursor: pointer;
-	}
-	.levels button::before {
-		content: '';
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
-		border: 1.5px solid var(--line2);
-		transition:
-			background-color 0.25s,
-			transform 0.35s var(--ease-spring);
-	}
-	.levels button:active::before {
-		transform: scale(1.3);
-	}
-	.levels .on::before {
-		background: var(--acc);
-		border-color: var(--acc);
-	}
-	.levels button:disabled {
-		cursor: default;
 	}
 	@media (max-width: 960px) {
 		.blocks {

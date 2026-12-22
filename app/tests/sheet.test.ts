@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyChemins, competenceTaken, deedState, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
+import { applyChemins, competenceTaken, deedState, nameGuideCascade, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
 import { COMPETENCES, prepareSheet, readExport, sameContent } from '../src/lib/fiche/sheet.ts';
 
 test('ouvrir une fiche ne perd aucun champ, même inconnu ou pas encore repris', () => {
@@ -11,7 +11,8 @@ test('ouvrir une fiche ne perd aucun champ, même inconnu ou pas encore repris',
 		conditions: [{ name: 'Blessé', effet: '', resolution: '', check: true, mj: true }]
 	};
 	const d = prepareSheet(raw) as Record<string, any>;
-	for (const k of ['champInconnu', 'reliques', 'notes', 'conditions'] as const) assert.deepEqual(d[k], raw[k]);
+	for (const k of ['champInconnu', 'notes', 'conditions'] as const) assert.deepEqual(d[k], raw[k]);
+	assert.deepEqual({ nom: d.reliques[0].nom, x: d.reliques[0].x }, raw.reliques[0]);
 	assert.deepEqual(d.comp.culture, raw.comp.culture);
 	assert.equal(d.comp.vieille, 3);
 	assert.deepEqual(d.vocations[0], raw.vocations[0]);
@@ -66,7 +67,7 @@ test('Approche, Rang et Talents Immortels', () => {
 test('supprimer une Échelle défait son lien avec un Royaume', () => {
 	const d = prepareSheet({ echelles: [{ id: 'e1', type: 'Taille', niveau: 2 }], royaumes: [{ nom: 'R', echelleId: 'e1' }] });
 	removeEchelle(d, 'e1');
-	assert.deepEqual([d.echelles, d.royaumes], [[], [{ nom: 'R', echelleId: null }]]);
+	assert.deepEqual([d.echelles, d.royaumes.map((r) => [r.nom, r.echelleId])], [[], [['R', null]]]);
 });
 
 test('comparaison sans tenir compte de l’ordre, et lecture d’un export', () => {
@@ -96,4 +97,29 @@ test('Case de santé : crée une Blessure liée, sans doublon, et ne retire rien
 	tickHealth(d, { checked: false, description: '' }, 'Sain');
 	assert.equal(d.conditions.length, 1);
 	assert.deepEqual(prepareSheet(d), d);
+});
+
+test('Privilèges : anciennes formes converties, champs inconnus gardés, ouverture sans effet la seconde fois', () => {
+	const d = prepareSheet({
+		guides: [{ nom: 'Mímir', spheres: ['Magie'], titreLegendaire: 'La tête coupée', autre: 1 }],
+		sanctuaires: [{ nom: 'Le phare', spheres: [{ name: 'Feu', theme: 'Veiller' }] }],
+		sectes: [{ nom: 'Les Forgerons', condNom: 'Dette', competences: ['Science'] }],
+		mutations: [{ nom: 'Écailles', avantages: ['Dur'] }]
+	} as never) as Record<string, any>;
+	assert.deepEqual(d.guides[0].spheres, [{ name: 'Magie', theme: '' }]);
+	assert.deepEqual(d.guides[0].titresLegendaires, ['La tête coupée']);
+	assert.equal(d.guides[0].autre, 1);
+	assert.equal(d.guides[0].competences.length, 2);
+	assert.deepEqual(d.sanctuaires[0].spheres, [{ name: 'Feu', theme: 'Veiller' }]);
+	assert.deepEqual(d.sectes[0].competences, ['Science', '', '']);
+	assert.deepEqual(d.mutations[0].avantages, ['Dur', '', '', '', '']);
+	assert.deepEqual(prepareSheet(d as never), d);
+});
+
+test('Cascade d’un Guide : créée une fois, puis renommée', () => {
+	const d = prepareSheet({ guides: [{ nom: 'Mímir' }] } as never);
+	const slot = d.guides[0].competences[0];
+	nameGuideCascade(d, slot, 'C');
+	nameGuideCascade(d, slot, 'Conseil');
+	assert.deepEqual(d.cascades.map((c) => [c.id, c.nom]), [[slot.cascadeRef, 'Conseil']]);
 });
