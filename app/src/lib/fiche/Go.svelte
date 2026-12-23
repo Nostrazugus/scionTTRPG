@@ -17,7 +17,7 @@
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--acc2);
 	}
 </style>

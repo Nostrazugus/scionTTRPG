@@ -6,15 +6,18 @@
 	import AttributsSection from '#lib/fiche/AttributsSection.svelte';
 	import CheminsSection from '#lib/fiche/CheminsSection.svelte';
 	import ConditionsSection from '#lib/fiche/ConditionsSection.svelte';
-	import FileActions from '#lib/fiche/FileActions.svelte';
 	import IdentitySection from '#lib/fiche/IdentitySection.svelte';
 	import LegendeSection from '#lib/fiche/LegendeSection.svelte';
 	import TableReserves from '#lib/fiche/TableReserves.svelte';
 	import Checks from '#lib/fiche/Checks.svelte';
 	import { checks } from '#lib/fiche/checks.ts';
 	import CodexFloat from '#lib/codex/CodexFloat.svelte';
-	import { codexFloat, toFloat } from '#lib/codex/float.svelte.ts';
+	import { codexFloat } from '#lib/codex/float.svelte.ts';
 	import { codexLinks } from '#lib/fiche/codexLinks.svelte.ts';
+	import CombatOffer from '#lib/fiche/CombatOffer.svelte';
+	import SectionBar from '#lib/fiche/SectionBar.svelte';
+	import SheetMenu from '#lib/fiche/SheetMenu.svelte';
+	import { setStars } from '#lib/fiche/Star.svelte';
 	import Portrait from '#lib/fiche/Portrait.svelte';
 	import SaveDock from '#lib/fiche/SaveDock.svelte';
 	import CascadesSection from '#lib/fiche/CascadesSection.svelte';
@@ -44,16 +47,22 @@
 	import { keepCopy, readCopy } from '#lib/fiche/offline.ts';
 	import { relativeTime } from '#lib/time.ts';
 	import { blocs, folds } from '#lib/fiche/folds.svelte.ts';
-	import { visibleFamilies } from '#lib/fiche/sections.ts';
+	import { FAMILIES, visibleFamilies } from '#lib/fiche/sections.ts';
 	import { levels, parentage, RANG_LABELS, type CharacterRow, type FicheData } from '#lib/fiche/types.ts';
 	import { getCharacter, getOwnerName } from '#lib/supabase/characters.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import { getCharacterTable, type TableRow } from '#lib/supabase/tables.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { setRemover } from '#lib/undoing.svelte.ts';
+	import DiceIcon from '#lib/ui/DiceIcon.svelte';
+	import { toasts } from '#lib/ui/toasts.svelte.ts';
+	import { goto as navigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 
 	let editor = $state.raw<SheetEditor | null>(null);
+	setStars(() => editor);
+	setRemover(() => editor);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
 	let ownerName = $state('');
@@ -109,6 +118,7 @@
 			});
 		return () => {
 			left = true;
+			toasts.settle();
 			opened?.close();
 		};
 	});
@@ -202,21 +212,47 @@
 	);
 
 	const families = $derived(visibleFamilies(data ?? { legendTotal: 0, heritierDraconique: false, rangTier: '' }));
-	let familyId = $state('personnage');
-	let sectionId = $state('legende');
-
-	const family = $derived(families.find((f) => f.id === familyId) ?? families[0]);
-	const section = $derived(family.sections.find((s) => s.id === sectionId) ?? family.sections[0]);
-
-	function onFamily(id: string) {
-		familyId = id;
-		sectionId = families.find((f) => f.id === id)!.sections[0].id;
+	/* L'onglet est dans l'adresse : « Précédent » y revient. Sans lui, la fiche rouvre le dernier utilisé. */
+	const LAST = 'scion-fiche-onglets';
+	function readLast(): Record<string, string> {
+		try {
+			return JSON.parse(localStorage.getItem(LAST) ?? '{}') ?? {};
+		} catch {
+			return {};
+		}
 	}
+	const start = $derived(readLast()[charId ?? ''] ?? '');
+	const wanted = $derived(page.url.searchParams.get('onglet') || start);
+	// Un onglet qui n'existe plus (la Légende a baissé) ramène au premier de sa famille.
+	const family = $derived(families.find((f) => f.id === FAMILIES.find((x) => x.sections.some((s) => s.id === wanted))?.id) ?? families[0]);
+	const section = $derived(family.sections.find((s) => s.id === wanted) ?? family.sections[0]);
+
+	let tabs: HTMLElement | undefined = $state();
+	let panel: HTMLElement | undefined = $state();
+	$effect(() => {
+		if (!charId || page.url.searchParams.get('onglet') !== section.id) return;
+		try {
+			localStorage.setItem(LAST, JSON.stringify({ ...readLast(), [charId]: section.id }));
+		} catch {
+			// Navigation privée : l'adresse suffit.
+		}
+	});
+	const onFamily = (id: string) => goto(families.find((f) => f.id === id)!.sections[0].id);
 	function goto(id: string) {
 		// Les onglets n'existent pas en Mode séance.
 		if (tray.prefs.session) tray.setPref('session', false);
-		familyId = families.find((f) => f.sections.some((s) => s.id === id))?.id ?? familyId;
-		sectionId = id;
+		if (id === section.id) return;
+		const url = new URL(page.url.href);
+		url.searchParams.set('onglet', id);
+		url.hash = '';
+		void navigate(`${url.pathname}${url.search}`, { reset: false }).then(() => {
+			// Depuis le milieu d'une longue page, le nouvel onglet se lit depuis son début.
+			if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView();
+		});
+	}
+	function toggleSession() {
+		tray.setPref('session', !tray.prefs.session);
+		scrollTo({ top: 0 });
 	}
 
 	/** Pastille sur l'onglet Conditions, et sur sa famille. */
@@ -224,11 +260,6 @@
 
 	/** Onglets dont les lignes se déplient. */
 	const FOLDABLE = new Set(['talents', 'cascades', 'sphere-dons', 'dominion', 'miracles', 'magie-draconique', 'transformations-draconiques', 'domaines', 'techniques', 'royaumes', 'combat']);
-
-	$effect(() => {
-		// Si la section affichée disparaît (ex. Légende qui baisse), on revient à la première de la famille.
-		if (section && section.id !== sectionId) sectionId = section.id;
-	});
 </script>
 
 <svelte:head>
@@ -249,28 +280,31 @@
 	<div class="page">
 		{#if copied}<p class="info offline" role="status"><b>Pas de réseau.</b> Voici la copie de ta fiche gardée sur cet appareil ({relativeTime(copied)}), en lecture seule. Elle redeviendra modifiable au retour de la connexion.</p>{/if}
 		{#if session}
-			<div class="brief">
-				<h1>{data.personnage || 'Sans nom'}</h1>
-				<p class="sub">{subtitle}</p>
-			</div>
-			{#if inbox}<InboxAlerts {inbox} ongoto={goto} />{/if}
-			<fieldset class="sheet" disabled={locked}><SessionView {editor} {table} /></fieldset>
-		{:else}
-		<div class="top">
-			<header class="hero">
-				{#key editor}<Portrait {editor} />{/key}
+			<header class="brief">
 				<div class="ident">
-					<p class="eyebrow">{locked ? `Lecture seule${ownerName ? ` · ${ownerName}` : ''}` : 'Ma fiche'}</p>
 					<h1>{data.personnage || 'Sans nom'}</h1>
 					<p class="sub">{subtitle}</p>
 				</div>
-				{#if table}<TableReserves {table} />{/if}
+				<button type="button" class="btn" onclick={toggleSession}>Fiche complète</button>
 			</header>
-			<div class="tools">
-				<a class="btn" href={codexHref} onclick={toFloat}>Codex</a>
-				<FileActions {editor} />
+			{#if inbox}<InboxAlerts {inbox} ongoto={goto} />{/if}
+			<fieldset class="sheet" disabled={locked}><SessionView {editor} {table} {lists} /></fieldset>
+		{:else}
+		<header class="hero">
+			{#key editor}<Portrait {editor} />{/key}
+			<div class="ident">
+				{#if locked}<p class="eyebrow">Lecture seule{ownerName ? ` · ${ownerName}` : ''}</p>{/if}
+				<h1>{data.personnage || 'Sans nom'}</h1>
+				<p class="sub">{subtitle}</p>
 			</div>
-		</div>
+			<div class="quick">
+				{#if table}<TableReserves {table} />{/if}
+				<button type="button" class="btn" onclick={toggleSession}>Mode séance</button>
+				{#if !locked}<button type="button" class="btn primary wide" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
+			</div>
+			<SheetMenu {editor} codex={codexHref} />
+		</header>
+		{#if initiative?.track && !locked}<CombatOffer track={initiative.track} char={editor.id} onaccept={toggleSession} />{/if}
 
 		{#if listsMissing}
 			<p class="info" role="alert">Les listes du Codex n’ont pas pu être chargées : les menus (Panthéons, Talents…) sont vides, mais tes choix sont conservés. Recharge la page pour réessayer.</p>
@@ -282,10 +316,14 @@
 			{#key editor}<IdentitySection {editor} {lists} />{/key}
 		</fieldset>
 
-		<nav class="nav" aria-label="Sections de la fiche">
+		<nav class="nav" aria-label="Sections de la fiche" bind:this={tabs}>
 			<AnimatedTabs items={withBadge(families, 'personnage')} value={family.id} label="Familles de sections" idPrefix="famille" onchange={onFamily} />
-			<AnimatedTabs items={withBadge(family.sections, 'conditions')} bind:value={sectionId} label="Sections de {family.label}" variant="underline" idPrefix="section" />
+			<AnimatedTabs items={withBadge(family.sections, 'conditions')} value={section.id} onchange={goto} label="Sections de {family.label}" variant="underline" idPrefix="section" />
 		</nav>
+
+		<SectionBar families={withBadge(families, 'personnage')} family={family.id} sections={withBadge(family.sections, 'conditions')} section={section.id} {tabs} onfamily={onFamily} onsection={goto}>
+			{#if !locked}<button type="button" class="btn primary wide" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
+		</SectionBar>
 
 		<Checks charId={editor.id} checks={checks(data, lists)} ongoto={goto} />
 
@@ -296,7 +334,7 @@
 			<button type="button" onclick={() => blocs.setAll(blocs.allClosed)}>{blocs.allClosed ? 'Tout déplier' : 'Tout replier'}</button>
 		</div>
 
-		<div id="section-panel" role="tabpanel" aria-labelledby="section-{section.id}">
+		<div id="section-panel" class="body" bind:this={panel} role="tabpanel" aria-labelledby="section-{section.id}">
 			{#key section.id}
 				<fieldset class="sheet panel" disabled={locked}>
 					{#if section.id === 'legende'}
@@ -340,10 +378,9 @@
 		{/if}
 	</div>
 	<div class="bar">
-		{#if !locked}<button type="button" class="btn primary" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
-		<button type="button" class="btn" onclick={() => { tray.setPref('session', !session); scrollTo({ top: 0 }); }}>{session ? 'Fiche complète' : 'Mode séance'}</button>
 		{#if initiative?.track}<InitiativeTab track={initiative.track} mine={[editor.id]} open={fighting} onclick={openInitiative} />{/if}
 	</div>
+	{#if !locked}<button type="button" class={['roller', { session }]} aria-label="Lancer les dés" title="Lancer les dés" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}><DiceIcon /></button>{/if}
 	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} />{/key}{/if}
 	{#if fighting && initiative?.track}<InitiativePlayer track={initiative.track} mine={[editor.id]} right={beside} onclose={() => (fighting = false)} />{/if}
 	{#if codexFloat.open}<CodexFloat codex={codexLinks.codex} {data} table={tableCode ?? ''} href={codexHref} right={beside + (fighting && initiative?.track ? 436 : 0)} />{/if}
@@ -359,31 +396,46 @@
 
 <style>
 	.page {
-		gap: 28px;
+		gap: 20px;
 		/* La pastille d'enregistrement ne recouvre jamais le dernier champ. */
 		padding-bottom: 110px;
-	}
-	.top {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 8px 32px;
 	}
 	.offline {
 		padding: 14px 18px;
 		border: 1px solid var(--acc);
 		border-radius: 14px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.5;
 		color: var(--text2);
 	}
 	.brief {
 		display: flex;
-		flex-direction: column;
-		gap: 4px;
+		align-items: center;
+		gap: 16px;
 	}
-	.brief h1 {
-		font-size: clamp(30px, 5vw, 40px);
+	/* Bouton rond, sous le pouce ; sur grand écran, seulement en Mode séance. */
+	.roller {
+		position: fixed;
+		z-index: 21;
+		right: max(16px, env(safe-area-inset-right));
+		bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--nav-h));
+		display: none;
+		place-items: center;
+		width: 60px;
+		height: 60px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: var(--acc);
+		color: var(--onacc);
+		box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+		cursor: pointer;
+	}
+	.roller.session {
+		display: grid;
+	}
+	.body {
+		scroll-margin-top: 72px;
 	}
 	.bar {
 		position: fixed;
@@ -406,35 +458,40 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 24px 32px;
+		gap: 12px 16px;
+	}
+	.quick {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
 	}
 	.ident {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 4px;
 		flex: 1 1 260px;
 		min-width: 0;
 	}
 	h1 {
-		font-size: clamp(36px, 6vw, 58px);
-		line-height: 1.05;
+		font-size: clamp(1.5rem, 4vw, 2.25rem);
+		line-height: 1.15;
 		color: var(--text);
 		overflow-wrap: anywhere;
 	}
 	.sub {
 		margin: 0;
-		font-size: 17px;
+		font-size: 0.9375rem;
+		line-height: 1.4;
 		color: var(--sub);
 	}
-	.tools {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
+	/* Sur une ligne si les deux rangées y tiennent. */
 	.nav {
 		display: flex;
-		flex-direction: column;
-		gap: 16px;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 24px;
 		min-width: 0;
 	}
 	.folds {
@@ -442,14 +499,14 @@
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 0 24px;
-		margin-block: -16px;
+		margin-block: -10px;
 	}
 	.folds button {
 		min-height: 44px;
 		padding: 0;
 		border: 0;
 		background: none;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 		cursor: pointer;
 	}
@@ -460,15 +517,26 @@
 		animation: focus 0.6s var(--ease-out) both;
 	}
 	@media (max-width: 760px) {
-		.top {
-			grid-template-columns: minmax(0, 1fr);
+		.page {
+			gap: 14px;
+			padding-top: 16px;
 		}
-		.tools {
-			flex-direction: row;
+		.wide {
+			display: none;
 		}
-		.tools > :global(.btn) {
-			flex: 1;
-			padding-inline: 8px;
+		.roller {
+			display: grid;
+		}
+		.hero .ident {
+			flex: 1 1 0;
+		}
+		.quick {
+			order: 1;
+			flex: 1 0 100%;
+			justify-content: space-between;
+		}
+		.sub {
+			font-size: 0.8125rem;
 		}
 	}
 </style>

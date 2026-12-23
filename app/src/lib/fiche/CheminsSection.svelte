@@ -95,7 +95,7 @@
 		min-width: 0;
 	}
 	h3 {
-		font-size: 20px;
+		font-size: 1.25rem;
 		color: var(--text);
 	}
 	@media (max-width: 960px) {

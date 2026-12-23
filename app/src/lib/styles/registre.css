@@ -1,16 +1,16 @@
 /* Éléments partagés par les onglets du registre du MJ ; s'ajoute à fiche.css (.sheet). */
 .reg h2 {
-	font-size: 24px;
+	font-size: 1.5rem;
 	color: var(--acc2);
 }
 .reg .title {
-	font-size: 30px;
+	font-size: 1.875rem;
 	line-height: 1.2;
 	color: var(--text);
 	overflow-wrap: anywhere;
 }
 .reg h3 {
-	font: 600 15px/1.4 var(--body);
+	font: 600 0.9375rem/1.4 var(--body);
 	color: var(--text2);
 }
 .reg p {
@@ -19,7 +19,7 @@
 	overflow-wrap: anywhere;
 }
 .reg .sub {
-	font-size: 14px;
+	font-size: 0.875rem;
 	color: var(--sub);
 }
 .reg .head {
@@ -40,7 +40,7 @@
 }
 .reg .btn {
 	padding: 0 16px;
-	font-size: 15px;
+	font-size: 0.9375rem;
 }
 .reg .btn.quiet {
 	background: none;
@@ -81,11 +81,11 @@
 	padding: 10px 14px;
 	border-radius: 12px;
 	background: var(--bg);
-	font-size: 13px;
+	font-size: 0.8125rem;
 	color: var(--sub);
 }
 .reg .stat b {
-	font: 400 26px/1.2 var(--disp);
+	font: 400 1.625rem/1.2 var(--disp);
 	font-variant-numeric: lining-nums;
 	color: var(--acc2);
 }
@@ -96,7 +96,7 @@
 	border-radius: 999px;
 	background: var(--chip);
 	font: inherit;
-	font-size: 13px;
+	font-size: 0.8125rem;
 	line-height: 1.5;
 	color: var(--sub);
 }
@@ -160,7 +160,7 @@
 	align-items: center;
 	gap: 12px;
 	min-height: 44px;
-	font-size: 15px;
+	font-size: 0.9375rem;
 	line-height: 1.45;
 	cursor: pointer;
 }
@@ -182,7 +182,7 @@
 }
 .reg input[type='checkbox']:checked::before {
 	content: '✓';
-	font: 700 14px/1 var(--body);
+	font: 700 0.875rem/1 var(--body);
 	color: var(--onacc);
 }
 .reg .boxes {
@@ -249,7 +249,7 @@
 }
 .reg details > summary::before {
 	content: '›';
-	font-size: 18px;
+	font-size: 1.125rem;
 	color: var(--sub);
 	transition: transform 0.2s;
 }

@@ -83,23 +83,23 @@
 		cursor: pointer;
 	}
 	.score {
-		font: 400 28px/1 var(--disp);
+		font: 400 1.75rem/1 var(--disp);
 		font-variant-numeric: lining-nums;
 		text-align: center;
 		color: var(--c);
 	}
 	.name {
 		display: block;
-		font-size: 16px;
+		font-size: 1rem;
 		overflow-wrap: anywhere;
 		color: var(--text);
 	}
 	small {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	.state {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.now .state {

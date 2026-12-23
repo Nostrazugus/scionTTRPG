@@ -5,7 +5,7 @@
 	import { pictures } from '#lib/ui/pictures.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 
-	/** Le cercle de l'en-tête : la Légende, ou le portrait avec la Légende en médaillon. */
+	/** Le petit portrait de l'en-tête ; sans image, de quoi en choisir une, ou l'initiale. */
 	let { editor }: { editor: SheetEditor } = $props();
 	const d = $derived(editor.data);
 	const path = $derived(d.portrait);
@@ -33,13 +33,13 @@
 	}
 </script>
 
-<div class={['ring', { photo: url }]}>
+<div class={['frame', { photo: url }]}>
 	{#if url}
 		<button type="button" aria-label="Portrait de {d.personnage || 'ce personnage'}, voir en grand" onclick={() => (open = true)}><img src={url} alt="" /></button>
-	{/if}
-	<span class="legend" aria-hidden="true">{d.legendTotal}</span>
-	{#if editor.editable && !url}
-		<div class="add"><ImageInput label="Portrait" quiet {busy} onpick={add} /></div>
+	{:else if editor.editable}
+		<ImageInput label="Portrait" quiet {busy} onpick={add} />
+	{:else}
+		<span aria-hidden="true">{(d.personnage.trim()[0] ?? '?').toUpperCase()}</span>
 	{/if}
 </div>
 {#if open && path}
@@ -54,74 +54,52 @@
 {/if}
 
 <style>
-	.ring {
-		position: relative;
-		width: 120px;
-		height: 120px;
+	.frame {
 		flex-shrink: 0;
-		border-radius: 50%;
-		border: 1px solid var(--dotoff);
+		width: 64px;
+		height: 64px;
 		display: grid;
-		place-items: center;
-	}
-	.ring:not(.photo)::after {
-		content: '';
-		position: absolute;
-		inset: 14px;
-		border-radius: 50%;
+		place-items: stretch;
 		border: 1px dashed var(--line2);
-		pointer-events: none;
+		border-radius: 14px;
+		background: var(--chip);
+		overflow: hidden;
 	}
-	.legend {
-		font: 400 48px var(--disp);
-		font-variant-numeric: lining-nums;
-		color: var(--acc);
+	.photo {
+		border: 1px solid var(--acc);
 	}
 	button:not(.btn) {
-		position: absolute;
-		inset: 4px;
 		padding: 0;
 		border: 0;
-		border-radius: 50%;
 		background: none;
-		overflow: hidden;
 		cursor: zoom-in;
 	}
 	img {
+		display: block;
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
 	}
-	.photo {
-		border-color: var(--acc);
+	span {
+		align-self: center;
+		text-align: center;
+		font: 400 1.75rem var(--disp);
+		color: var(--acc);
 	}
-	.photo .legend {
-		position: absolute;
-		right: -4px;
-		bottom: -4px;
-		width: 42px;
-		height: 42px;
-		border-radius: 50%;
-		border: 1px solid var(--acc);
-		background: var(--bg);
-		display: grid;
-		place-items: center;
-		font-size: 21px;
+	.frame > :global(.btn) {
+		min-height: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		font-size: 0.75rem;
+		font-weight: 400;
+		color: var(--sub);
 	}
-	.add {
-		position: absolute;
-		bottom: -14px;
-		z-index: 1;
-	}
-	.add :global(.btn) {
-		min-height: 32px;
-		padding: 0 14px;
-		border-radius: 999px;
-		background: var(--panel);
-		font-size: 13px;
-	}
-	/* Petit à l'œil, facile à toucher. */
-	.add :global(input) {
-		inset: -6px;
+	@media (max-width: 760px) {
+		.frame {
+			width: 52px;
+			height: 52px;
+		}
 	}
 </style>

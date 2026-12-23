@@ -80,7 +80,7 @@
 		background: var(--bg);
 		color: var(--text);
 		font: inherit;
-		font-size: 16px;
+		font-size: 1rem;
 		text-align: left;
 		cursor: pointer;
 	}
@@ -146,7 +146,7 @@
 		border-bottom: 1px solid var(--line);
 	}
 	h2 {
-		font: 400 22px var(--disp);
+		font: 400 1.375rem var(--disp);
 	}
 	.close {
 		width: 44px;
@@ -154,7 +154,7 @@
 		border: 0;
 		background: none;
 		color: var(--sub);
-		font-size: 18px;
+		font-size: 1.125rem;
 		cursor: pointer;
 	}
 	input {
@@ -167,7 +167,7 @@
 		background: var(--bg);
 		color: var(--text);
 		font: inherit;
-		font-size: 16px;
+		font-size: 1rem;
 	}
 	ul {
 		flex: 1;
@@ -208,20 +208,20 @@
 		opacity: 0.55;
 	}
 	.name {
-		font: 400 18px var(--disp);
+		font: 400 1.125rem var(--disp);
 		color: var(--acc2);
 	}
 	i {
 		margin-left: 10px;
-		font: 400 14px var(--body);
+		font: 400 0.875rem var(--body);
 		color: var(--sub);
 	}
 	.facts {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.text {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.5;
 		color: var(--text2);
 		white-space: pre-line;

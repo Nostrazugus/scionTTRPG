@@ -20,9 +20,12 @@
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { countNews } from '#lib/supabase/journal.ts';
 	import { countPlayers, getCharacterTable, listMembers, listMyTables, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+	import { listSends, watchSends, type Send } from '#lib/supabase/sends.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import Counters from '#lib/table/Counters.svelte';
+	import TextSizes from './TextSizes.svelte';
 	import ThemeList from './ThemeList.svelte';
+	import TurnNotice from './TurnNotice.svelte';
 
 	/** Barre commune : table et personnage en cours, pages, thème et compte. En bas de l'écran sur téléphone. */
 	const me = $derived(auth.user?.id ?? '');
@@ -100,6 +103,18 @@
 	const listed = $derived(of && of === tableId ? people : []);
 	const mine = $derived(listed.filter((c) => c.owner_id === me));
 	const others = $derived(listed.filter((c) => c.owner_id !== me));
+	/* Ce que le MJ a envoyé à mes personnages et que leur fiche n'a pas encore pris en compte. */
+	let sends: Send[] = $state.raw([]);
+	const myIds = $derived(mine.map((c) => c.id));
+	const plays = $derived(myIds.length > 0);
+	$effect(() => {
+		if (!plays) return void (sends = []);
+		const id = tableId;
+		return watchSends({ table: id }, () => listSends({ table: id }).then((l) => id === tableId && (sends = l), quiet));
+	});
+	const waiting = (c: string) => sends.filter((s) => s.character === c && (s.content.kind === 'xp' ? s.status !== 'fini' : s.status === 'envoye')).length;
+	const sent = $derived(myIds.reduce((n, c) => n + waiting(c), 0));
+	const badge = (id: string) => (id === route ? 0 : id === '/journal' ? news : id === '/fiche' ? sent : 0);
 	let last = $state.raw(readLast());
 	$effect(() => {
 		if (!mine.some((c) => c.id === char) || last[tableId] === char) return;
@@ -216,7 +231,7 @@
 	{#if table}
 		{#if mine.length}
 			<h2>Tes personnages</h2>
-			<ul>{#each mine as c (c.id)}{@render item(sheetHref(table.code, c.id), characterName(c), rank(c), c.id === current?.id, initial(characterName(c)))}{/each}</ul>
+			<ul>{#each mine as c (c.id)}{@render item(sheetHref(table.code, c.id), characterName(c), [rank(c), waiting(c.id) && `${waiting(c.id)} envoi${waiting(c.id) > 1 ? 's' : ''} du MJ`].filter(Boolean).join(' · '), c.id === current?.id, initial(characterName(c)))}{/each}</ul>
 		{:else if !isMj}<p class="none">Tu n’as pas encore de personnage à cette table. <a href={tableHref(table.code)}>Crée-le depuis la Table.</a></p>{/if}
 		{#if others.length}
 			<h2>{isMj ? 'Les personnages des joueurs' : 'Le reste du groupe'}</h2>
@@ -234,7 +249,9 @@
 	<span class="collat" title="Dés Collatéraux"><small>Coll<i>atéraux</i></small><b>{t.collateraux ?? 0}</b></span>
 {/snippet}
 
-<header class="bar" bind:this={bar}>
+{#if table && !table.archived && plays && !isMj}{#key tableId}<TurnNotice table={tableId} mine={myIds} spoken={route === '/journal' || route === '/codex'} sheet={(c) => sheetHref(table.code, c)} />{/key}{/if}
+
+<header class={['bar', { stay: route === '/fiche' }]} bind:this={bar}>
 	<div class="side">
 		<a class={['home', { alone: !table }]} href={resolve('/')}>Scion</a>
 		{#if table}
@@ -251,7 +268,8 @@
 			{#snippet inside()}
 				<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={l.icon} /></svg>
 				{l.label}
-				{#if l.id === '/journal' && news && route !== '/journal'}<span class="news" aria-label="{news} {news > 1 ? 'nouveautés' : 'nouveauté'}">{news}</span>{/if}
+				{const n = $derived(badge(l.id))}
+				{#if n}<span class="news" aria-label="{n} {n > 1 ? 'nouveautés' : 'nouveauté'}">{n}</span>{/if}
 			{/snippet}
 			{#if l.href}<a href={l.href} class={{ on: l.id === route }} aria-current={l.id === route ? 'page' : undefined}>{@render inside()}</a>
 			{:else}<button type="button" class={{ on: l.id === route }} aria-haspopup="true" onclick={choose}>{@render inside()}</button>{/if}
@@ -264,12 +282,12 @@
 			{:else}<div class="pools" role="group" aria-label={spoken}>{@render pools(table)}</div>{/if}
 		{/if}
 		{#if auth.ready && !me}<a class="btn" href={resolve('/')}>Se connecter</a>{/if}
-		<button type="button" class={['round', { wide: me }]} popovertarget="menu-theme" aria-label="Changer de thème" title="Thème">
+		<button type="button" class={['round', { wide: me }]} popovertarget="menu-theme" aria-label="Thème et taille du texte" title="Thème et taille du texte">
 			<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor" /></svg>
 		</button>
 		{#if me}
 			<button type="button" class="account wide" popovertarget="menu-compte" aria-label="Mon compte" title="Mon compte"><span class="letter">{initial(auth.displayName)}</span></button>
-			<button type="button" class="more" popovertarget="menu-plus" aria-label="Thème et compte">⋯</button>
+			<button type="button" class="more" popovertarget="menu-plus" aria-label="Thème, taille du texte et compte">⋯</button>
 		{/if}
 	</div>
 
@@ -278,9 +296,9 @@
 	<div popover class="menu" id="menu-reserves" {onbeforetoggle}>
 		{#if table && isMj}{#key table.id}<Counters {table} editable onsaved={(key, value) => patch(tableId, { [key]: value })} />{/key}{/if}
 	</div>
-	<div popover class="menu" id="menu-theme" {onbeforetoggle}><h2>Thème</h2><ThemeList /></div>
+	<div popover class="menu" id="menu-theme" {onbeforetoggle}><h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /></div>
 	<div popover class="menu small" id="menu-compte" {onbeforetoggle}>{@render user()}</div>
-	<div popover class="menu" id="menu-plus" {onbeforetoggle}><h2>Thème</h2><ThemeList /><hr />{@render user()}</div>
+	<div popover class="menu" id="menu-plus" {onbeforetoggle}><h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /><hr />{@render user()}</div>
 
 	<!-- Un clic sur le fond, hors du volet, le ferme. -->
 	<dialog bind:this={sheet} aria-labelledby="changer" onclick={(e) => e.target === sheet && sheet?.close()}>
@@ -320,12 +338,12 @@
 	}
 	.home {
 		flex-shrink: 0;
-		font: 400 24px var(--disp);
+		font: 400 1.5rem var(--disp);
 		color: var(--acc2);
 		text-decoration: none;
 	}
 	small {
-		font-size: 12px;
+		font-size: 0.75rem;
 		line-height: 1.3;
 		color: var(--muted);
 	}
@@ -363,11 +381,11 @@
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.3;
 	}
 	.now small {
-		font-size: 12px;
+		font-size: 0.75rem;
 		color: var(--sub);
 	}
 	.now,
@@ -388,7 +406,7 @@
 		border-bottom: 2px solid transparent;
 		background: none;
 		color: var(--sub);
-		font: 400 15px var(--body);
+		font: 400 0.9375rem var(--body);
 		text-decoration: none;
 		cursor: pointer;
 		transition: color 0.2s;
@@ -408,7 +426,7 @@
 		border-radius: 999px;
 		background: var(--acc);
 		color: var(--onacc);
-		font-size: 12px;
+		font-size: 0.75rem;
 		font-weight: 600;
 		line-height: 1.5;
 	}
@@ -442,7 +460,7 @@
 		color: inherit;
 	}
 	.pools b {
-		font-size: 16px;
+		font-size: 1rem;
 		font-weight: 600;
 		line-height: 1.25;
 		font-variant-numeric: tabular-nums;
@@ -476,7 +494,7 @@
 	}
 	.more {
 		color: var(--sub);
-		font-size: 20px;
+		font-size: 1.25rem;
 	}
 	.letter {
 		flex-shrink: 0;
@@ -487,7 +505,7 @@
 		border-radius: 12px;
 		background: var(--line);
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.account .letter {
 		border-radius: 50%;
@@ -520,7 +538,7 @@
 	}
 	h2 {
 		padding: 8px 12px 4px;
-		font: 600 13px/1.4 var(--body);
+		font: 600 0.8125rem/1.4 var(--body);
 		color: var(--acc2);
 	}
 	ul {
@@ -550,12 +568,12 @@
 		overflow-wrap: anywhere;
 	}
 	b {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		font-weight: 500;
 		line-height: 1.4;
 	}
 	.what small {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	.check {
@@ -571,13 +589,13 @@
 	}
 	.foot .btn {
 		padding-inline: 14px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.none,
 	.user {
 		margin: 0;
 		padding: 8px 12px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.5;
 		color: var(--sub);
 	}
@@ -626,10 +644,10 @@
 		justify-content: space-between;
 		margin: 0;
 		padding: 0 4px 4px 12px;
-		font: 400 24px var(--disp);
+		font: 400 1.5rem var(--disp);
 	}
 	.close {
-		font: 500 15px var(--body);
+		font: 500 0.9375rem var(--body);
 	}
 
 	@media (max-width: 1200px) {
@@ -651,6 +669,10 @@
 		.bar {
 			position: static;
 			view-transition-name: none;
+		}
+		/* Sur la fiche, le nom et les réserves restent au-dessus des onglets. */
+		.stay {
+			position: sticky;
 		}
 		.wide,
 		.home:not(.alone) {
@@ -685,7 +707,7 @@
 			height: 60px;
 			padding: 0;
 			border: 0;
-			font-size: 12px;
+			font-size: 0.75rem;
 		}
 		nav .on {
 			font-weight: 600;
@@ -697,7 +719,7 @@
 			position: absolute;
 			top: 3px;
 			left: calc(50% + 6px);
-			font-size: 11px;
+			font-size: 0.6875rem;
 		}
 	}
 	@media print {

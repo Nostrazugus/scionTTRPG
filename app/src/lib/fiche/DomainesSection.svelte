@@ -4,7 +4,7 @@
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
-	import { codexOption } from './powers.ts';
+	import { codexOption, powerKey } from './powers.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -23,6 +23,7 @@
 			closed
 			codex={['domaines']}
 			name={c.name}
+			power={powerKey('Domaine', '', c.name)}
 			what={c.name || 'ce Domaine'}
 			facts={[['Technique Inhérente', row?.techInherenteNom]]}
 			texts={[['', row?.techInherenteEffet], ['Charmes', row?.charmes], ['À propos du Domaine', row?.description]]}

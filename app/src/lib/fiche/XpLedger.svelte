@@ -73,7 +73,7 @@
 					<span class="date">{day(x.date)}</span>
 					<span class="what"><b>{x.label || 'Gain'}</b></span>
 					<span class="cost">+{x.montant} XP</span>
-					<RemoveButton what="ce gain de {x.montant} XP, et le retirer du total" onremove={() => removeGain(d, x)} />
+					<RemoveButton said="{x.montant} XP gagnés" what="ce gain de {x.montant} XP, et le retirer du total" onremove={() => removeGain(d, x)} />
 				</li>
 			{/each}
 			{#if restGained}
@@ -98,7 +98,7 @@
 					<span class="date">{day(x.date)}</span>
 					<span class="what"><b>{x.nature}</b>{#if x.detail}<span>{x.detail}</span>{/if}</span>
 					<span class="cost">{x.cout} XP</span>
-					<RemoveButton what="{x.nature} et reprendre {x.cout} XP" onremove={() => refund(d, x)} />
+					<RemoveButton said={x.nature} what="{x.nature} et reprendre {x.cout} XP" onremove={() => refund(d, x)} />
 				</li>
 			{/each}
 			{#if rest}
@@ -152,7 +152,7 @@
 		content: '›';
 		width: 12px;
 		text-align: center;
-		font: 400 20px/24px var(--disp);
+		font: 400 1.25rem/1.5rem var(--disp);
 		color: var(--acc2);
 		transition: transform 0.25s;
 	}
@@ -168,7 +168,7 @@
 		gap: 10px;
 	}
 	h3 {
-		font: 500 16px var(--body);
+		font: 500 1rem var(--body);
 		color: var(--text2);
 	}
 	ul {
@@ -183,11 +183,11 @@
 		gap: 4px 12px;
 		min-height: 48px;
 		border-top: 1px solid var(--line);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 	}
 	.date {
-		font-size: 14px;
+		font-size: 0.875rem;
 		font-variant-numeric: tabular-nums;
 		color: var(--sub);
 	}

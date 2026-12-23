@@ -1,16 +1,21 @@
 <script lang="ts">
+	import { getRemover } from '#lib/undoing.svelte.ts';
+
 	/** Suppression en deux temps, sans fenêtre : le bouton demande confirmation sur place. */
 	interface Props {
 		what: string;
+		/** Pour le message « Supprimé : … », si « what » dit plus que le nom. */
+		said?: string;
 		onremove: () => void;
 	}
-	let { what, onremove }: Props = $props();
+	let { what, said = what, onremove }: Props = $props();
+	const remove = getRemover();
 	let asking = $state(false);
 </script>
 
 {#if asking}
 	<span class="ask">
-		<button type="button" class="yes" onclick={onremove}>Supprimer</button>
+		<button type="button" class="yes" onclick={() => remove(said, onremove)}>Supprimer</button>
 		<button type="button" onclick={() => (asking = false)}>Garder</button>
 	</span>
 {:else}
@@ -28,7 +33,7 @@
 		border-radius: 12px;
 		border: 1px solid var(--line2);
 		background: none;
-		font-size: 14px;
+		font-size: 0.875rem;
 		cursor: pointer;
 	}
 	.yes {

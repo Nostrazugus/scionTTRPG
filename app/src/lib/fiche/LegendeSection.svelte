@@ -215,11 +215,11 @@
 
 <style>
 	h3 {
-		font: 500 16px var(--body);
+		font: 500 1rem var(--body);
 		color: var(--text2);
 	}
 	.count {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		font-variant-numeric: tabular-nums;
 		color: var(--sub);
 	}
@@ -249,7 +249,7 @@
 	}
 	output {
 		min-height: 44px;
-		font: 400 32px/44px var(--disp);
+		font: 400 2rem/2.75rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc);
 	}
@@ -268,7 +268,7 @@
 		gap: 4px 8px;
 	}
 	.name {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 	}
 	.scale {

@@ -1,13 +1,13 @@
 <script lang="ts">
 	import DiceFaces from './DiceFaces.svelte';
-	import { outcome, plural, signed, SPECIALS, thresholds, VERDICTS } from './dice.ts';
+	import { momentumDelta, outcome, plural, signed, SPECIALS, thresholds, VERDICTS } from './dice.ts';
 	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { RollFeed } from './rolls.svelte.ts';
 
 	/** Jets de la séance, le plus récent en haut ; chacun se déplie pour montrer ses dés. */
 	interface Props {
 		feed: RollFeed;
-		/** Le MJ peut supprimer un jet du fil. */
+		/** Pour le MJ : appliquer le Momentum d'un jet, et supprimer un jet du fil. */
 		removable?: boolean;
 		/** Pseudo d'un joueur, pour dire au MJ à qui il a montré un jet. */
 		nameOf?: (id: string) => string;
@@ -22,12 +22,22 @@
 		confirming = error = '';
 		feed.remove(id).catch((e: Error) => (error = `Jet non supprimé : ${e.message}`));
 	}
+	let applying = $state('');
+	async function apply(r: Roll, delta: number) {
+		applying = r.id;
+		error = '';
+		await feed.apply(r, delta).catch((e: Error) => (error = `Momentum non appliqué : ${e.message}`));
+		applying = '';
+	}
+	const plus = (n: number) => (n > 0 ? `+${n}` : signed(n));
 	const hour = (at: string) => new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 </script>
 
 {#if error}<p class="why" role="alert">{error}</p>{/if}
 {#each feed.list as r (r.id)}
 	{const o = $derived(outcome(r.dice, r.setup))}
+	{const delta = $derived(removable ? momentumDelta(r) : 0)}
+	<div class="one">
 	<details class="roll">
 		<summary>
 			<span class="who">{r.character}{#if r.title}<em>{r.title}</em>{/if}<small>{r.label ? `${r.label}${r.setup.momentum ? ` + ${r.setup.momentum} Momentum` : ''} = ${r.setup.pool}` : plural(r.setup.pool, 'dé')} · {hour(r.at)}{audience(r)}</small></span>
@@ -42,6 +52,10 @@
 			</div>
 		{/if}
 	</details>
+	{#if delta && r.applied === false}
+		<button type="button" class="btn apply" disabled={!!applying} title={o.gain && r.setup.momentum ? `${o.gain} gagnés, ${r.setup.momentum} dépensés` : undefined} onclick={() => apply(r, delta)}>Appliquer : {plus(delta)} Momentum</button>
+	{:else if delta && r.applied}<p class="applied">{plus(delta)} Momentum ✓</p>{/if}
+	</div>
 {:else}
 	<p class="why">{feed.unread ? 'Les jets de la table ne peuvent pas être lus pour l’instant.' : 'Aucun jet pour l’instant.'}</p>
 {/each}
@@ -51,7 +65,7 @@
 		margin: 0;
 	}
 	small {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 400;
 	}
 	summary {
@@ -60,7 +74,7 @@
 	}
 	.why {
 		margin-top: 4px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		line-height: 1.45;
 		color: var(--sub);
 	}
@@ -88,7 +102,17 @@
 	.roll > summary::-webkit-details-marker {
 		display: none;
 	}
-	.roll + .roll {
+	.apply {
+		margin-bottom: 12px;
+		border-color: var(--acc);
+		color: var(--acc2);
+	}
+	.applied {
+		margin-bottom: 10px;
+		font-size: 0.8125rem;
+		color: var(--sub);
+	}
+	.one + .one {
 		border-top: 1px solid var(--line);
 	}
 	.roll[open] {
@@ -96,13 +120,13 @@
 	}
 	.who {
 		min-width: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 	}
 	.who em {
 		display: block;
 		margin-top: 2px;
-		font: 400 17px var(--disp);
+		font: 400 1.0625rem var(--disp);
 		color: var(--acc2);
 		overflow-wrap: anywhere;
 	}
@@ -115,7 +139,7 @@
 		display: grid;
 		justify-items: end;
 		flex-shrink: 0;
-		font: 400 24px/1.1 var(--disp);
+		font: 400 1.5rem/1.1 var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--c);
 	}

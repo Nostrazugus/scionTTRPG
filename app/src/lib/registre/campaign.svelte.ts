@@ -7,6 +7,7 @@ import { listReveals, listSuggestions, refuseSuggestion, takeSuggestion, watchSu
 import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supabase/images.ts';
 import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
+import { removing } from '#lib/undoing.svelte.ts';
 import { RANG_LABELS } from '#lib/fiche/types.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
@@ -262,8 +263,8 @@ export class Campaign {
 		this.go(kind);
 		const e = this.get(kind, id);
 		const images = e && 'images' in e ? (e.images ?? []) : [];
-		removeEntity(this.data, kind, id);
-		this.#forget(images);
+		// Les images ne partent qu'une fois la suppression définitive.
+		removing(this.editor, e ? titleOf(kind, e as never) : KINDS[kind].one, () => removeEntity(this.data, kind, id), () => this.#forget(images));
 	}
 
 	/* ---------- Images ---------- */

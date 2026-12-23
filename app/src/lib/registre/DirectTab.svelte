@@ -191,7 +191,7 @@
 	}
 	.score {
 		min-width: 26px;
-		font: 400 24px/1 var(--disp);
+		font: 400 1.5rem/1 var(--disp);
 		font-variant-numeric: lining-nums;
 		text-align: center;
 		color: var(--acc2);
@@ -200,7 +200,7 @@
 		color: color-mix(in srgb, #cf5b58 70%, var(--text));
 	}
 	.name {
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.start {
 		align-self: flex-start;

@@ -50,7 +50,7 @@
 		color: var(--sub);
 	}
 	b {
-		font: 400 22px var(--disp);
+		font: 400 1.375rem var(--disp);
 		font-variant-numeric: lining-nums;
 	}
 	.hit {
@@ -85,7 +85,7 @@
 		border-radius: 50%;
 		background: var(--chip);
 		border: 1px solid var(--line2);
-		font: 600 11px/1 var(--body);
+		font: 600 0.6875rem/1 var(--body);
 		color: var(--acc2);
 	}
 	.small {
@@ -97,7 +97,7 @@
 		border-radius: 9px;
 	}
 	.small b {
-		font-size: 16px;
+		font-size: 1rem;
 	}
 	.rolling li {
 		animation: tumble 0.5s linear infinite;

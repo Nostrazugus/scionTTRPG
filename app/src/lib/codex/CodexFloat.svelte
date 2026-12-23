@@ -132,7 +132,7 @@
 		background: var(--bg);
 		color: var(--text);
 		font: inherit;
-		font-size: 16px;
+		font-size: 1rem;
 	}
 	.big {
 		display: inline-flex;
@@ -140,19 +140,19 @@
 		min-height: 44px;
 		padding: 0 10px;
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
 		text-underline-offset: 3px;
 	}
 	.back {
 		align-self: flex-start;
 	}
 	h3 {
-		font: 600 13px/1.4 var(--body);
+		font: 600 0.8125rem/1.4 var(--body);
 		color: var(--acc2);
 	}
 	.note {
 		margin: 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 		line-height: 1.5;
 		color: var(--sub);
 	}
@@ -183,11 +183,11 @@
 	}
 	b {
 		font-weight: 500;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.4;
 	}
 	small {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	.mine {
@@ -196,6 +196,6 @@
 		border-radius: 999px;
 		background: color-mix(in srgb, var(--acc) 18%, transparent);
 		color: var(--acc2);
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 </style>

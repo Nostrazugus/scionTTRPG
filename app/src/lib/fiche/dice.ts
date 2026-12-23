@@ -89,6 +89,12 @@ export function outcome(dice: Die[], s: Setup): Outcome {
 	};
 }
 
+/**
+ * Ce que le jet d'un personnage change à la réserve commune : la Consolation, moins le Momentum dépensé.
+ * Les jets du MJ, sans Compétence ni Attribut, n'y touchent pas.
+ */
+export const momentumDelta = (r: { label: string; dice: Die[]; setup: Setup }) => (r.label ? outcome(r.dice, r.setup).gain - r.setup.momentum : 0);
+
 /* Textes communs au lanceur et au fil des jets. */
 export const VERDICTS: Record<Outcome['state'], string> = { success: 'Réussi', failure: 'Échoué', critical: 'Échec critique' };
 export const SPECIALS = { catastrophique: ['Succès Catastrophique', 'Le résultat dépasse ce que tu espérais, à la façon de tes Sphères.'], mortel: ['Échec Mortel', 'En plus de l’échec, quelque chose lié à tes Sphères part en vrille.'] };

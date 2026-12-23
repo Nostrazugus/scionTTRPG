@@ -75,6 +75,6 @@
 		align-self: flex-end;
 	}
 	.drawn {
-		font: 400 18px/1.5 var(--disp);
+		font: 400 1.125rem/1.5 var(--disp);
 	}
 </style>

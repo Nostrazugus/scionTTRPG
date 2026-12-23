@@ -70,7 +70,7 @@
 		padding: 0;
 		border: 0;
 		background: none;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 		text-decoration: underline dotted;
 		text-underline-offset: 4px;
@@ -78,7 +78,7 @@
 	}
 	output {
 		min-width: 1.4ch;
-		font: 400 26px/1 var(--disp);
+		font: 400 1.625rem/1 var(--disp);
 		font-variant-numeric: lining-nums;
 		text-align: center;
 		color: var(--acc2);
@@ -87,7 +87,7 @@
 		color: var(--acc);
 	}
 	small {
-		font: 400 14px/1 var(--body);
+		font: 400 0.875rem/1 var(--body);
 		color: var(--muted);
 	}
 	.step {
@@ -97,7 +97,7 @@
 		border: 1px solid var(--line);
 		border-radius: 50%;
 		background: none;
-		font-size: 18px;
+		font-size: 1.125rem;
 		cursor: pointer;
 	}
 	.step:hover:not(:disabled) {
@@ -111,7 +111,7 @@
 	.alert {
 		flex-basis: 100%;
 		margin: 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 		line-height: 1.55;
 		color: var(--sub);
 	}
@@ -154,7 +154,7 @@
 		.row > :global(.btn) {
 			flex: 1 0 auto;
 			padding: 0 8px;
-			font-size: 14px;
+			font-size: 0.875rem;
 		}
 	}
 </style>

@@ -205,7 +205,7 @@
 	}
 	legend {
 		padding: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		font-weight: 600;
 		color: var(--text2);
 	}
@@ -231,7 +231,7 @@
 		width: 100%;
 		min-width: 520px;
 		border-collapse: collapse;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	th,
 	td {
@@ -240,7 +240,7 @@
 		font-weight: 400;
 	}
 	thead th {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	tbody tr {
@@ -248,13 +248,13 @@
 	}
 	th .sub {
 		display: block;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	td .plain {
 		width: 80px;
 	}
 	.total {
-		font: 400 24px/1 var(--disp);
+		font: 400 1.5rem/1 var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc2);
 	}

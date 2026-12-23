@@ -144,11 +144,11 @@
 	}
 	.body .title {
 		padding-top: 8px;
-		font: 400 20px/1.35 var(--disp);
+		font: 400 1.25rem/1.35 var(--disp);
 		color: var(--text);
 	}
 	.title span {
-		font: 400 14px var(--body);
+		font: 400 0.875rem var(--body);
 		color: var(--muted);
 	}
 	.title .new {
@@ -162,7 +162,7 @@
 		font-weight: 500;
 	}
 	.sante {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: #e07a77;
 	}
 	.top {

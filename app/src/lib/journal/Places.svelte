@@ -94,7 +94,7 @@
 		gap: 14px;
 	}
 	.top h2 {
-		font: 400 26px/1.2 var(--disp);
+		font: 400 1.625rem/1.2 var(--disp);
 		color: var(--text);
 		overflow-wrap: anywhere;
 	}
@@ -122,7 +122,7 @@
 		border-color: var(--line2);
 	}
 	.article .sub {
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.btn {
 		max-width: 100%;

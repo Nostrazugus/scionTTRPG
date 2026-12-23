@@ -82,7 +82,7 @@
 		align-items: baseline;
 		gap: 10px;
 		padding: 0 4px;
-		font: 600 15px/1.4 var(--body);
+		font: 600 0.9375rem/1.4 var(--body);
 	}
 	h2 .sub {
 		font-weight: 400;
@@ -94,7 +94,7 @@
 	}
 	.filters select {
 		padding: 0 8px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.more:not(.filters) {
 		display: none;
@@ -135,15 +135,15 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 4px 8px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	.name {
-		font: 400 20px/1.2 var(--disp);
+		font: 400 1.25rem/1.2 var(--disp);
 		color: var(--text);
 	}
 	.news {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--acc2);
 	}
 	@media (max-width: 860px) {

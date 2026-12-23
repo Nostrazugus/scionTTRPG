@@ -4,6 +4,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import '#lib/styles/global.css';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { textSize } from '#lib/theme/text.svelte.ts';
 	import { theme } from '#lib/theme/theme.svelte.ts';
 	import AuthGate from '#lib/ui/AuthGate.svelte';
 	import Bar from '#lib/ui/Bar.svelte';
@@ -28,6 +29,7 @@
 
 	$effect(() => {
 		theme.init();
+		textSize.init();
 	});
 	const me = $derived(auth.user?.id ?? '');
 	$effect(() => {

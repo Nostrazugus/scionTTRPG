@@ -63,7 +63,7 @@
 		border: 0;
 		background: none;
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		cursor: pointer;
@@ -72,6 +72,6 @@
 		flex: 1 1 100%;
 		margin: 0;
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 </style>

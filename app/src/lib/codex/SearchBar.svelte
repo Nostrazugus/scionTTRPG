@@ -1,3 +1,12 @@
+<script module lang="ts">
+	export const TOGGLES: { key: keyof SearchOptions; icon: string; label: string }[] = [
+		{ key: 'wholeWord', icon: '|ab|', label: 'Mot entier' },
+		{ key: 'matchCase', icon: 'Aa', label: 'Respecter les majuscules' },
+		{ key: 'matchAccents', icon: 'é', label: 'Respecter les accents' },
+		{ key: 'nameOnly', icon: 'Nom', label: 'Chercher seulement dans le nom' }
+	];
+</script>
+
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Entry } from './catalog.ts';
@@ -19,12 +28,8 @@
 
 	let field: HTMLInputElement | undefined = $state();
 
-	const toggles: { key: keyof SearchOptions; icon: string; label: string }[] = [
-		{ key: 'wholeWord', icon: '|ab|', label: 'Mot entier' },
-		{ key: 'matchCase', icon: 'Aa', label: 'Respecter les majuscules' },
-		{ key: 'matchAccents', icon: 'é', label: 'Respecter les accents' },
-		{ key: 'nameOnly', icon: 'Nom', label: 'Chercher seulement dans le nom' }
-	];
+	/** Téléphone : le mode d'emploi attend derrière « ? », et les réglages dans « Options ». */
+	let helping = $state(false);
 
 	/* ---------- Dernières recherches ---------- */
 	const KEY = 'scion-codex-recherches';
@@ -113,6 +118,7 @@
 
 <svelte:window onkeydown={shortcut} />
 
+<div class="zone">
 <form
 	class="search surface"
 	role="search"
@@ -156,8 +162,8 @@
 		/>
 	</div>
 	<div class="opts">
-		{#each toggles as t (t.key)}
-			<button type="button" class={['opt', { on: options[t.key] }]} aria-pressed={options[t.key]} aria-label={t.label} title={t.label} onclick={() => (options = { ...options, [t.key]: !options[t.key] })}>
+		{#each TOGGLES as t (t.key)}
+			<button type="button" class={['opt', 'toggle', { on: options[t.key] }]} aria-pressed={options[t.key]} aria-label={t.label} title={t.label} onclick={() => (options = { ...options, [t.key]: !options[t.key] })}>
 				{t.icon}
 			</button>
 		{/each}
@@ -185,9 +191,14 @@
 		</div>
 	{/if}
 </form>
-<p class="help">Entrée valide un mot et permet d’en ajouter un autre. ET, OU et SAUF en majuscules marchent aussi : « Eau SAUF Ténèbres ».</p>
+<button type="button" class="ask" aria-expanded={helping} aria-label="Comment chercher" onclick={() => (helping = !helping)}>?</button>
+</div>
+<p class={['help', { helping }]}>Entrée valide un mot et permet d’en ajouter un autre. ET, OU et SAUF en majuscules marchent aussi : « Eau SAUF Ténèbres ».</p>
 
 <style>
+	.ask {
+		display: none;
+	}
 	.choices {
 		position: absolute;
 		z-index: 20;
@@ -205,7 +216,7 @@
 	}
 	.choices p {
 		margin: 4px 12px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.choices ul {
@@ -225,7 +236,7 @@
 		cursor: pointer;
 	}
 	.choices li span {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.choices li:hover,
@@ -260,7 +271,7 @@
 		background: none;
 		color: var(--text);
 		font: inherit;
-		font-size: 17px;
+		font-size: 1.0625rem;
 		outline: none;
 	}
 	input::placeholder {
@@ -285,7 +296,7 @@
 		border: 0;
 		background: none;
 		cursor: pointer;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.flip {
 		padding: 0 2px 0 14px;
@@ -307,7 +318,7 @@
 		border: 1px solid var(--line);
 		background: none;
 		color: var(--muted);
-		font-size: 13px;
+		font-size: 0.8125rem;
 		cursor: pointer;
 		transition:
 			color 0.2s,
@@ -322,7 +333,46 @@
 	}
 	.help {
 		margin: -20px 0 0;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
+	}
+	@media (max-width: 860px) {
+		.zone {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		.search {
+			flex: 1;
+			min-width: 0;
+			padding: 0 8px;
+			border-radius: 14px;
+		}
+		.line {
+			flex-basis: 160px;
+		}
+		.toggle,
+		.help:not(.helping) {
+			display: none;
+		}
+		.help {
+			margin: 0;
+		}
+		.ask {
+			display: block;
+			flex-shrink: 0;
+			width: 44px;
+			height: 44px;
+			padding: 0;
+			border: 1px solid var(--line);
+			border-radius: 50%;
+			background: none;
+			color: var(--sub);
+			cursor: pointer;
+		}
+		.ask[aria-expanded='true'] {
+			border-color: var(--acc);
+			color: var(--acc2);
+		}
 	}
 </style>

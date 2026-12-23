@@ -30,7 +30,7 @@
 		<Entry name="Présentation" texts={[['', magie(signature)?.description]]} />
 		<NameList bind:items={d.magieSignatureSorts} rows={spells(signature)} what="Sort" codex={['sorts', 'magie']} facts={SPELL} />
 	{:else}
-		<p class="hint">Elle apparaît dès que ton Ancêtre Draconique est choisi dans « Identité et lignées ».</p>
+		<p class="hint">Elle apparaît dès que ton Ancêtre Draconique est choisi dans « Identité ».</p>
 	{/if}
 </Bloc>
 

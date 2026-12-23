@@ -118,6 +118,6 @@
 	}
 	.line .sub {
 		display: block;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 </style>

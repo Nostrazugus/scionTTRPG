@@ -28,7 +28,7 @@
 .sheet .hint {
 	margin: 0;
 	max-width: 75ch;
-	font-size: 14px;
+	font-size: 0.875rem;
 	line-height: 1.5;
 	color: var(--sub);
 }
@@ -47,7 +47,7 @@
 	background: var(--bg);
 	color: var(--text);
 	font: inherit;
-	font-size: 16px;
+	font-size: 1rem;
 	transition: border-color 0.2s;
 }
 .sheet textarea {
@@ -112,7 +112,7 @@
 }
 .sheet .tick:is(.won, .lost)::before {
 	content: '✓';
-	font: 700 14px/1 var(--body);
+	font: 700 0.875rem/1 var(--body);
 	display: grid;
 	place-items: center;
 	color: #0f0e14;
@@ -132,7 +132,7 @@
 	border-top: 1px solid var(--line);
 }
 .sheet h3 {
-	font-size: 20px;
+	font-size: 1.25rem;
 	line-height: 1.35;
 	color: var(--text);
 	overflow-wrap: anywhere;

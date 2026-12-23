@@ -37,7 +37,7 @@
 		min-height: 44px;
 		width: fit-content;
 		cursor: pointer;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 		list-style: none;
 	}
@@ -46,7 +46,7 @@
 	}
 	summary::before {
 		content: '›';
-		font-size: 18px;
+		font-size: 1.125rem;
 		transition: transform 0.25s;
 	}
 	details[open] > summary::before {
@@ -57,7 +57,7 @@
 	}
 	h4 {
 		margin: 8px 0;
-		font: 400 18px var(--disp);
+		font: 400 1.125rem var(--disp);
 		color: var(--acc2);
 	}
 	dl {
@@ -65,7 +65,7 @@
 		max-width: 75ch;
 	}
 	dt {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		font-weight: 500;
 		color: var(--text);
 	}
@@ -75,7 +75,7 @@
 	}
 	dd {
 		margin: 2px 0 12px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.5;
 		color: var(--text2);
 	}

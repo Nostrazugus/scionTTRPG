@@ -75,7 +75,7 @@
 	}
 	.row .btn {
 		padding: 0 12px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	ul {
 		list-style: none;
@@ -113,7 +113,7 @@
 		background: var(--chip);
 	}
 	.item .sub {
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.secret {
 		color: color-mix(in srgb, #cf5b58 60%, var(--text));

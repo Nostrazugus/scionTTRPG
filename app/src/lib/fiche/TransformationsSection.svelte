@@ -4,7 +4,7 @@
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
-	import { codexOption } from './powers.ts';
+	import { codexOption, powerKey } from './powers.ts';
 	import { COMPETENCES } from './sheet.ts';
 
 	interface Props {
@@ -24,6 +24,7 @@
 		<Entry
 			codex={['transformations']}
 			name={t.nom}
+			power={powerKey('Transformation', '', t.nom)}
 			what={t.nom || 'cette Transformation'}
 			facts={[['Coût', row?.cout]]}
 			texts={[['', row?.description], ['Transformation', row?.transformation]]}

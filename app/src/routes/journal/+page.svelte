@@ -186,7 +186,7 @@
 		min-width: 0;
 	}
 	h1 {
-		font-size: clamp(28px, 4vw, 40px);
+		font-size: clamp(1.75rem, 4vw, 2.5rem);
 		line-height: 1.15;
 		overflow-wrap: anywhere;
 	}

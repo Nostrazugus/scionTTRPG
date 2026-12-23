@@ -126,9 +126,6 @@
 	summary::-webkit-details-marker {
 		display: none;
 	}
-	.bare summary {
-		min-height: 56px;
-	}
 	.fold {
 		min-width: 0;
 		margin-left: -6px;
@@ -138,7 +135,7 @@
 		flex-shrink: 0;
 		width: 16px;
 		text-align: center;
-		font: 400 20px/24px var(--disp);
+		font: 400 1.25rem/1.5rem var(--disp);
 		color: var(--acc2);
 		transition: transform 0.25s;
 	}
@@ -150,13 +147,14 @@
 	}
 	h2 {
 		min-width: 0;
-		font-size: 26px;
+		font-size: 1.625rem;
 		color: var(--acc2);
 		overflow-wrap: anywhere;
 	}
 	.closed h2,
 	.bare h2 {
-		font-size: 20px;
+		font-size: 1.25rem;
+		white-space: nowrap;
 	}
 	.head-field {
 		flex: 1 1 200px;
@@ -177,7 +175,7 @@
 		border: 1px solid var(--line2);
 		display: grid;
 		place-items: center;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.help[open] span,
@@ -196,16 +194,31 @@
 	.resume {
 		padding-block: 9px;
 	}
+	/* Sur une seule ligne, quel que soit l'écran. */
+	.bare.closed > .bar {
+		display: flex;
+		flex-wrap: nowrap;
+	}
 	.bare .resume {
-		padding-block: 15px;
+		min-width: 0;
+		padding-block: 9px;
+	}
+	.bare .resume p {
+		display: block;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.bare .fact + .fact::before {
+		content: '\00a0· ';
 	}
 	.resume p {
 		margin: 0;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0 20px;
-		font-size: 15px;
-		line-height: 26px;
+		font-size: 0.9375rem;
+		line-height: 1.625rem;
 		color: var(--muted);
 	}
 	.fact {
@@ -238,7 +251,7 @@
 			padding: 0 0 12px 22px;
 		}
 		.bare .resume {
-			padding: 0 0 14px 22px;
+			padding: 9px 0;
 		}
 	}
 </style>

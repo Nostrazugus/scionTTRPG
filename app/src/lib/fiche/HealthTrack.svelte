@@ -51,7 +51,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.kind b {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { outcome, rollDice, signed, threshold, thresholds, traitValue } from '../src/lib/fiche/dice.ts';
+import { outcome, rollDice, signed, threshold, thresholds, traitValue, momentumDelta } from '../src/lib/fiche/dice.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
 
 const setup = (more = {}) => ({ pool: 4, threshold: 8, again: 10, divine: 0, difficulty: 2, enhancements: 0, complications: 0, momentum: 0, specialty: false, ...more });
@@ -58,4 +58,12 @@ test('textes des seuils', () => {
 	assert.equal(thresholds(8, 10), 'succès sur 8+, relance sur 10');
 	assert.equal(thresholds(10, 11), 'succès sur 10, sans relance');
 	assert.equal(signed(-3), '−3');
+});
+
+test('le Momentum d’un jet : la Consolation moins ce qui a été dépensé, jamais pour un jet du MJ', () => {
+	const setup = { pool: 2, threshold: 8, again: 10, divine: 0, difficulty: 1, enhancements: 0, complications: 0, momentum: 1, specialty: false };
+	const dice = (...v: number[]) => v.map((value) => ({ value, again: false, divine: false }));
+	assert.equal(momentumDelta({ label: 'Culture', dice: dice(1, 3), setup }), 2);
+	assert.equal(momentumDelta({ label: 'Culture', dice: dice(9, 3), setup }), -1);
+	assert.equal(momentumDelta({ label: '', dice: dice(1, 3), setup }), 0);
 });

@@ -28,20 +28,13 @@
 	} from '#lib/supabase/tables.ts';
 	import { complain, say } from '#lib/ui/toasts.svelte.ts';
 	import { countNews } from '#lib/supabase/journal.ts';
-	import type { Die, Setup } from '#lib/fiche/dice.ts';
-	import InitiativeMj from '#lib/initiative/InitiativeMj.svelte';
 	import InitiativePlayer from '#lib/initiative/InitiativePlayer.svelte';
 	import InitiativeTab from '#lib/initiative/InitiativeTab.svelte';
 	import { LiveTrack } from '#lib/initiative/live.svelte.ts';
-	import MjDice from '#lib/table/MjDice.svelte';
 	import RollLog from '#lib/fiche/RollLog.svelte';
 	import { rollFeed } from '#lib/fiche/rolls.svelte.ts';
 	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
-	import MjSends from '#lib/table/MjSends.svelte';
-	import FloatPanel from '#lib/ui/FloatPanel.svelte';
 	import { Windows } from '#lib/ui/windows.svelte.ts';
-	import { tray } from '#lib/fiche/dice.svelte.ts';
-	import { characterName } from '#lib/fiche/types.ts';
 	import QuestBlock from '#lib/table/QuestBlock.svelte';
 	import LinksBlock from '#lib/table/LinksBlock.svelte';
 	import CharacterCard from '#lib/table/CharacterCard.svelte';
@@ -137,12 +130,10 @@
 			online = [];
 		};
 	});
-	/* Fenêtres flottantes */
+	/* Piste d'initiative d'un joueur, en direct et dans sa fenêtre. Le MJ a la sienne dans le Registre. */
 	let nav: HTMLElement | undefined = $state();
-	const wins = new Windows({ des: 420, envois: 480, initiative: 420 }, () => nav);
-
-	/* Piste d'initiative, en direct. */
-	const initiative = $derived(tableId && me ? new LiveTrack(tableId, isMj) : null);
+	const wins = new Windows({ initiative: 420 }, () => nav);
+	const initiative = $derived(tableId && me && !isMj ? new LiveTrack(tableId, false) : null);
 	$effect(() => initiative?.start());
 
 	/* Jets de dés lancés depuis les fiches, en direct. */
@@ -161,12 +152,6 @@
 		characters = next ? characters.map((c) => (c.id === id ? next : c)) : characters.filter((c) => c.id !== id);
 	}
 	const nameOf = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
-
-	const named = (c: TableCharacter) => ({ id: c.id, name: characterName(c), player: nameOf(c.owner_id) });
-	/** L'initiative d'un PNJ rejoint les jets de la séance, pour le MJ seul. */
-	function rollNpc(character: string, dice: Die[], setup: Setup) {
-		void feed?.send({ id: crypto.randomUUID(), character, title: 'Initiative', label: '', audience: 'mj', viewers: [], at: new Date().toISOString(), dice, setup }).catch(() => {});
-	}
 
 	function ficheHref(c: { id: string }) {
 		return `${resolve('/fiche')}?table=${encodeURIComponent(table!.code)}&char=${encodeURIComponent(c.id)}`;
@@ -192,6 +177,8 @@
 	/* Nouveau personnage */
 	let newCharName = $state('');
 	let creating = $state(false);
+	/** MJ sans personnage : le nom ne se demande qu'après un premier clic. */
+	let naming = $state(false);
 	async function onCreate(e: SubmitEvent) {
 		e.preventDefault();
 		creating = true;
@@ -331,29 +318,21 @@
 					{/each}
 				</ul>
 			</div>
+			<nav class="links" aria-label="Actions de la table" bind:this={nav}>
+				{#if isMj}<a class="btn primary" href="{resolve('/registre')}?table={encodeURIComponent(table.code)}">Ouvrir le Registre</a>
+				{:else if initiative?.track && !archived}
+					<InitiativeTab track={initiative.track} mine={myIds} open={wins.has('initiative')} onclick={() => wins.toggle('initiative')} />
+				{/if}
+				<button type="button" class={['btn', { on: settings }]} aria-expanded={settings} aria-controls="reglages" onclick={() => (settings = !settings)}>Réglages</button>
+			</nav>
 		</header>
 
-		<nav class="links" aria-label="Pages et actions de la table" bind:this={nav}>
-			<a class="btn" href="{resolve('/')}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
-			{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
-			<button type="button" class={['btn', { on: settings }]} aria-expanded={settings} aria-controls="reglages" onclick={() => (settings = !settings)}>Réglages</button>
-			{#if isMj && !archived}
-				{#if feed}<button type="button" class={['btn', { on: wins.has('des') }]} aria-expanded={wins.has('des')} onclick={() => wins.toggle('des')}>Lancer des dés</button>{/if}
-				<button type="button" class={['btn', { on: wins.has('envois') }]} aria-expanded={wins.has('envois')} onclick={() => wins.toggle('envois')}>Envoyer aux joueurs</button>
-				<button type="button" class={['btn', { on: wins.has('initiative') }]} aria-expanded={wins.has('initiative')} onclick={() => wins.toggle('initiative')}>{initiative?.track ? 'Initiative' : 'Lancer un combat'}</button>
-			{:else if initiative?.track && !archived}
-				<InitiativeTab track={initiative.track} mine={myIds} open={wins.has('initiative')} onclick={() => wins.toggle('initiative')} />
-			{/if}
-			{#if !isMj}
-				{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
-				<button type="button" class={['btn', { primary: leaving }]} onclick={leave}>
-					{leaving ? 'Confirmer : quitter la table' : 'Quitter la table'}
-				</button>
-			{/if}
-		</nav>
-		{#if leaving}<p class="info">Tes personnages resteront à la table, masqués aux autres joueurs.</p>{/if}
 		{#if settings}
 			<section class="settings surface" id="reglages" aria-label="Réglages" transition:slide={{ duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 }}>
+			<div class="shared">
+				{#if !archived}<button type="button" class="btn" onclick={copyInvite}>Copier l’invitation</button>{/if}
+				<a class="btn" href="{resolve('/')}fiche-impression.html" target="_blank" rel="noopener">Fiche papier</a>
+			</div>
 			<div class="forms">
 				<form onsubmit={savePseudo}>
 					<label class="field">Mon pseudo à cette table <input bind:value={pseudo} autocomplete="nickname" /></label>
@@ -400,6 +379,13 @@
 					</div>
 				{/if}
 			</div>
+			{#if !isMj}
+				<div class="shared leave">
+					{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
+					<button type="button" class={['btn', { primary: leaving }]} onclick={leave}>{leaving ? 'Confirmer : quitter la table' : 'Quitter la table'}</button>
+					{#if leaving}<p class="faint">Tes personnages resteront à la table, masqués aux autres joueurs.</p>{/if}
+				</div>
+			{/if}
 			</section>
 		{/if}
 		{#if online.length > 1}<p class="online">En ligne : {online.map((u) => u.name).join(', ')}</p>{/if}
@@ -411,17 +397,21 @@
 			</aside>
 		{/if}
 
+		{#snippet create()}
+			<form class="create" onsubmit={onCreate}>
+				<label class="field">
+					<span class="sr">Nom du nouveau personnage</span>
+					<input bind:value={newCharName} placeholder="Nom du nouveau personnage" autocomplete="off" />
+				</label>
+				<button class="btn primary" disabled={creating}>Créer un personnage</button>
+			</form>
+		{/snippet}
+		{#snippet ours()}
 		<section class="block">
 			<div class="block-head">
 				<h2>Mes personnages</h2>
 				{#if !archived && myIds.length > 1}<button type="button" class="btn small" onclick={foldAll}>{allFolded ? 'Tout déplier' : 'Tout replier'}</button>{/if}
-				{#if !archived}<form class="create" onsubmit={onCreate}>
-					<label class="field">
-						<span class="sr">Nom du nouveau personnage</span>
-						<input bind:value={newCharName} placeholder="Nom du nouveau personnage" autocomplete="off" />
-					</label>
-					<button class="btn primary" disabled={creating}>Créer un personnage</button>
-				</form>{/if}
+				{#if !archived}{@render create()}{/if}
 			</div>
 			{#if mine.active.length + mine.inactive.length === 0}
 				<p class="info">Tu n'as pas encore de personnage à cette table.</p>
@@ -457,11 +447,12 @@
 				{/if}
 			{/if}
 		</section>
-
+		{/snippet}
+		{#snippet theirs()}
 		<section class="block">
-			<h2>Les autres personnages</h2>
+			<h2>{isMj ? 'Les personnages des joueurs' : 'Les autres personnages'}</h2>
 			{#if others.active.length + others.inactive.length === 0}
-				<p class="info">Aucun autre personnage n'est visible pour l'instant.</p>
+				<p class="info">{isMj ? 'Aucun joueur n’a encore de personnage ici. Le lien d’invitation est dans les Réglages.' : 'Aucun autre personnage n’est visible pour l’instant.'}</p>
 			{:else}
 				{#snippet otherCard(c: TableCharacter, i: number)}
 					<li class="enter" style="animation-delay: {i * 60}ms">
@@ -483,7 +474,22 @@
 				{/if}
 			{/if}
 		</section>
+		{/snippet}
+		{#if !isMj}
+			{@render ours()}
+			{@render theirs()}
+		{:else}
+			{@render theirs()}
+			{#if myIds.length}{@render ours()}
+			{:else if !archived}
+				<div class="none">
+					<p>Tu n’as pas de personnage à cette table.</p>
+					{#if naming}{@render create()}{:else}<button type="button" class="btn" onclick={() => (naming = true)}>Créer un personnage</button>{/if}
+				</div>
+			{/if}
+		{/if}
 
+		<div class="recent">
 		{#if feed}
 			<details class="rolls surface" open>
 				<summary><h2>Jets de la séance</h2></summary>
@@ -492,29 +498,14 @@
 		{/if}
 
 		<JournalBlock entries={journal} {members} href={journalHref} />
+		</div>
 
 		<QuestBlock tableId={table.id} {me} {isMj} readonly={archived} bind:body={questBody} updatedAt={questUpdated} bind:steps={questSteps} onchanged={() => live?.pingQuest()} />
 
 		<!-- Liens et Liens du Destin : pour le MJ seulement. -->
 		{#if isMj}<LinksBlock {characters} />{/if}
 
-		{#if isMj && !archived}
-			{#if wins.has('envois')}
-				<FloatPanel title="Envoyer aux joueurs" what="les envois" width={wins.widths.envois} top={wins.top} bottom={16} right={wins.right('envois')} place={tray.prefs.placeEnvois} onplace={(at) => tray.setPref('placeEnvois', at)} onclose={() => wins.close('envois')}>
-					<MjSends tableId={table.id} characters={others.active.map(named)} />
-				</FloatPanel>
-			{/if}
-			{#if wins.has('des') && feed}
-				<FloatPanel title="Lanceur de dés" what="le lanceur" top={wins.top} bottom={16} right={wins.right('des')} place={tray.prefs.placeMj} onplace={(at) => tray.setPref('placeMj', at)} onclose={() => wins.close('des')}>
-					<MjDice {feed} players={members.filter((m) => m.user_id !== me)} {nameOf} />
-				</FloatPanel>
-			{/if}
-			{#if wins.has('initiative') && initiative}
-				<FloatPanel title="Initiative" what="l’initiative" top={wins.top} bottom={16} right={wins.right('initiative')} place={tray.prefs.placeInitiative} onplace={(at) => tray.setPref('placeInitiative', at)} onclose={() => wins.close('initiative')}>
-					<InitiativeMj track={initiative.track} error={initiative.error} characters={[...mine.active, ...others.active].map(named)} onchange={(t) => initiative.set(t)} onroll={rollNpc} />
-				</FloatPanel>
-			{/if}
-		{:else if wins.has('initiative') && initiative?.track && !archived}
+		{#if wins.has('initiative') && initiative?.track && !archived}
 			<InitiativePlayer track={initiative.track} mine={myIds} top={wins.top} bottom={16} onclose={() => wins.close('initiative')} />
 		{/if}
 	{/if}
@@ -534,7 +525,7 @@
 		border-radius: 999px;
 		background: var(--chip);
 		color: var(--text2);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.dot {
 		display: inline-block;
@@ -547,7 +538,7 @@
 	}
 	.online {
 		margin: -16px 0 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--muted);
 	}
 	.pinned {
@@ -576,7 +567,7 @@
 	.faint {
 		margin: 0;
 		color: var(--muted);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.mj-members ul {
 		list-style: none;
@@ -599,7 +590,7 @@
 	.btn.small {
 		min-height: 40px;
 		padding: 0 14px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.archive {
 		display: flex;
@@ -637,7 +628,7 @@
 		transform: rotate(180deg);
 	}
 	.rolls h2 {
-		font-size: 28px;
+		font-size: 1.75rem;
 		color: var(--acc2);
 	}
 	/* Une longue séance défile dans son bloc, sans repousser le reste de la table. */
@@ -654,7 +645,40 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
+		align-self: flex-end;
+		margin-left: auto;
 	}
+	.shared {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		padding-top: 24px;
+	}
+	.leave {
+		padding-block: 20px;
+		border-top: 1px solid var(--line);
+	}
+	.none {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 16px;
+		padding-top: 12px;
+		border-top: 1px solid var(--line);
+	}
+	.none p {
+		margin: 0;
+		color: var(--sub);
+	}
+	.recent {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+		align-items: start;
+		gap: 20px;
+	}
+
 	.settings {
 		padding: 0 24px;
 	}
@@ -685,7 +709,7 @@
 		gap: 16px;
 	}
 	.block h2 {
-		font-size: 28px;
+		font-size: 1.75rem;
 		color: var(--acc2);
 	}
 	.block-head h2 {
@@ -719,4 +743,22 @@
 		grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
 		gap: 20px;
 	}
-</style>
+	@media (max-width: 760px) {
+		.page {
+			gap: 20px;
+			padding-top: 18px;
+		}
+		.page-head {
+			gap: 14px;
+		}
+		.page-title {
+			font-size: 1.875rem;
+		}
+		.links {
+			width: 100%;
+			margin: 0;
+		}
+		.block h2 {
+			font-size: 1.5rem;
+		}
+	}</style>

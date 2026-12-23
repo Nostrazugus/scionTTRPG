@@ -276,7 +276,7 @@
 		min-width: 0;
 	}
 	h1 {
-		font-size: clamp(26px, 4vw, 34px);
+		font-size: clamp(1.625rem, 4vw, 2.125rem);
 		line-height: 1.2;
 		overflow-wrap: anywhere;
 	}
@@ -303,7 +303,7 @@
 	legend {
 		padding: 0;
 		margin-bottom: 8px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	/* Le titre reste dans la carte, pas à cheval sur son bord. */
@@ -321,7 +321,7 @@
 	}
 	.field .body {
 		min-height: 320px;
-		font-size: 17px;
+		font-size: 1.0625rem;
 		line-height: 1.6;
 	}
 	.mention {

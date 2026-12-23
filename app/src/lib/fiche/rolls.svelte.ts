@@ -1,5 +1,5 @@
 import { SvelteMap } from 'svelte/reactivity';
-import { deleteRoll, listRolls, sendRoll, watchRolls, type Roll } from '#lib/supabase/rolls.ts';
+import { applyMomentum, deleteRoll, listRolls, sendRoll, watchRolls, type Roll } from '#lib/supabase/rolls.ts';
 
 /** Jets de la séance d'une table, ou d'une fiche sans table : ceux-là restent sur cet appareil, le temps de la visite. */
 export class RollFeed {
@@ -49,6 +49,11 @@ export class RollFeed {
 		this.#pending.add(r.id);
 		this.#rolls.set(r.id, r);
 		if (this.tableId) await sendRoll(this.tableId, r);
+	}
+	/** Pour le MJ : le Momentum du jet va dans la réserve. */
+	async apply(r: Roll, delta: number) {
+		await applyMomentum(r.id, delta);
+		this.#rolls.set(r.id, { ...r, applied: true });
 	}
 	/** Pour le MJ. */
 	async remove(id: string) {

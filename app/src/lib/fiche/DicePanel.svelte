@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { TableRow } from '#lib/supabase/tables.ts';
@@ -7,8 +8,10 @@
 	import { AGAIN, againText, outcome, plural, rollDice, SPECIALS, threshold, thresholds, TRAITS, traitName, traitValue, type Trait } from './dice.ts';
 	import { tray, type Audience } from './dice.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
+	import RemoveButton from './RemoveButton.svelte';
 	import RollLog from './RollLog.svelte';
 	import { rollFeed } from './rolls.svelte.ts';
+	import { newId, type Favorite } from './sheet.ts';
 	import { divineDiceOpen } from './rules.ts';
 	import Stepper from './Stepper.svelte';
 
@@ -69,6 +72,27 @@
 		rolling = false;
 	});
 
+	/* Jets favoris, gardés sur la fiche. */
+	const sameSlots = (f: Favorite) => f.slots.every((t, i) => (t ? same(tray.slots[i], t) : !tray.slots[i]));
+	const kept = $derived(d.jetsFavoris.find((f) => f.title === title.trim() && sameSlots(f)));
+	const sum = (f: Favorite) => f.slots.reduce((n, t) => n + (t ? traitValue(d, t) : 0), 0);
+	const traitsOf = (f: Favorite) => f.slots.filter((t) => t !== null).map(traitName).join(' + ');
+	function keep() {
+		if (kept) d.jetsFavoris = d.jetsFavoris.filter((f) => f.id !== kept.id);
+		else d.jetsFavoris.push({ id: newId('jet'), title: title.trim(), slots: $state.snapshot(tray.slots), difficulty, enhancements, goal: ownGoal, again, specialty });
+	}
+	/** Un favori part tout de suite, avec les réglages gardés avec lui. */
+	async function replay(f: Favorite) {
+		reset();
+		({ title, difficulty, enhancements, again, specialty } = f);
+		ownGoal = f.goal;
+		f.slots.forEach((t, i) => t && tray.put(i as 0 | 1, { ...t }));
+		tray.active = null;
+		// Le changement de réserve efface d'abord le résultat précédent.
+		await tick();
+		await launch();
+	}
+
 	async function launch() {
 		if (!pool || rolling) return;
 		const setup = { pool, threshold: goal, again, divine, difficulty, enhancements, complications, momentum: spent, specialty: specialty && !!specialties.length };
@@ -95,6 +119,20 @@
 
 <FloatPanel title="Lanceur de dés" what="le lanceur" place={tray.prefs.place} onplace={(at) => tray.setPref('place', at)} onclose={() => (tray.open = false)} bind:panel>
 	<input class="title" type="text" maxlength="60" bind:value={title} placeholder="Titre du jet, facultatif" aria-label="Titre du jet" />
+
+	{#if d.jetsFavoris.length && !last}
+		<section class="favorites" aria-label="Jets favoris">
+			<p class="why">Jets favoris : un toucher les lance</p>
+			{#each d.jetsFavoris as f (f.id)}
+				<div>
+					<button type="button" class="again" disabled={rolling || !sum(f)} onclick={() => replay(f)}>
+						<span>{f.title || traitsOf(f)}<small>{f.title ? `${traitsOf(f)} · ` : ''}Difficulté {f.difficulty}{f.enhancements ? ` · ${plural(f.enhancements, 'Amélioration')}` : ''}</small></span><b>{sum(f)}</b>
+					</button>
+					<RemoveButton what="le jet favori {f.title || traitsOf(f)}" onremove={() => (d.jetsFavoris = d.jetsFavoris.filter((x) => x.id !== f.id))} />
+				</div>
+			{/each}
+		</section>
+	{/if}
 
 	<div class="slots">
 		{#each tray.slots as t, i (i)}
@@ -168,6 +206,7 @@
 				<button type="button" role="radio" aria-checked={tray.prefs.audience === id} onclick={() => tray.setPref('audience', id)}>{text}</button>
 			{/each}
 		</div>
+		{#if base}<button type="button" class={['btn', 'keep', { on: kept }]} aria-pressed={!!kept} onclick={keep}>{kept ? '★ Dans tes jets favoris' : '☆ Garder ce jet en favori'}</button>{/if}
 		<button type="button" class="btn primary launch" disabled={!pool} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
 	{/if}
 
@@ -184,7 +223,7 @@
 		margin: 0;
 	}
 	small {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 400;
 	}
 	.title {
@@ -194,16 +233,63 @@
 		border: 1px solid var(--line);
 		border-radius: 12px;
 		background: var(--bg);
-		font: 400 18px var(--disp);
+		font: 400 1.125rem var(--disp);
 		color: var(--acc2);
 	}
 	.title::placeholder {
-		font: 400 15px var(--body);
+		font: 400 0.9375rem var(--body);
 		color: var(--muted);
 	}
 	.title:focus {
 		border-color: var(--acc);
 		outline: none;
+	}
+	.favorites {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.favorites > div {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.again {
+		flex: 1;
+		min-width: 0;
+		min-height: 52px;
+		padding: 6px 14px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		border: 1px solid var(--line2);
+		border-radius: 12px;
+		background: var(--chip);
+		font-size: 0.9375rem;
+		text-align: left;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+	.again:hover {
+		border-color: var(--acc);
+	}
+	.again:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.again small {
+		display: block;
+		margin-top: 2px;
+		color: var(--sub);
+	}
+	.again b {
+		font: 400 1.375rem var(--disp);
+		font-variant-numeric: lining-nums;
+		color: var(--acc2);
+	}
+	.keep.on {
+		color: var(--acc2);
 	}
 	.slots {
 		display: grid;
@@ -222,7 +308,7 @@
 		border: 1px dashed var(--line2);
 		border-radius: 14px;
 		background: none;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		text-align: left;
 		color: var(--sub);
 		cursor: pointer;
@@ -235,7 +321,7 @@
 		border-color: var(--acc);
 	}
 	.slot b {
-		font: 400 26px var(--disp);
+		font: 400 1.625rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc2);
 	}
@@ -264,7 +350,7 @@
 		border: 0;
 		border-radius: 10px;
 		background: none;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--sub);
 		cursor: pointer;
 	}
@@ -290,7 +376,7 @@
 		border: 1px solid var(--line);
 		border-radius: 12px;
 		background: none;
-		font-size: 14px;
+		font-size: 0.875rem;
 		text-align: left;
 		color: var(--text2);
 		cursor: pointer;
@@ -302,7 +388,7 @@
 		padding-inline: 2px;
 	}
 	.traits b {
-		font: 400 19px var(--disp);
+		font: 400 1.1875rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc2);
 	}
@@ -318,7 +404,7 @@
 		align-items: center;
 		gap: 12px;
 		min-height: 44px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 		cursor: pointer;
 	}
@@ -338,7 +424,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 		list-style: none;
 	}
@@ -346,7 +432,7 @@
 		display: none;
 	}
 	.limits summary span + span {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.limits summary span + span::after {
@@ -362,7 +448,7 @@
 	.launch {
 		min-height: 56px;
 		gap: 10px;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.btn:disabled {
 		opacity: 0.45;
@@ -370,12 +456,12 @@
 	}
 	.why {
 		margin-top: 4px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		line-height: 1.45;
 		color: var(--sub);
 	}
 	.line {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.45;
 		color: var(--text2);
 	}
@@ -390,7 +476,7 @@
 		background: color-mix(in srgb, var(--c) 12%, transparent);
 	}
 	.special p:first-child {
-		font: 400 20px var(--disp);
+		font: 400 1.25rem var(--disp);
 		color: var(--c);
 	}
 	.catastrophique {
@@ -400,7 +486,7 @@
 		--c: #e07a77;
 	}
 	.holy {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.45;
 		color: var(--text2);
 	}
@@ -423,7 +509,7 @@
 	}
 	.log > summary {
 		padding-block: 12px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 </style>

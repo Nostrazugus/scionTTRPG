@@ -52,7 +52,7 @@
 		background: var(--bg);
 		color: var(--text);
 		font: inherit;
-		font-size: 16px;
+		font-size: 1rem;
 		text-overflow: ellipsis;
 	}
 	.over {
@@ -62,8 +62,8 @@
 	.over span {
 		position: absolute;
 		inset: 1px 34px 1px 17px;
-		font-size: 16px;
-		line-height: 42px;
+		font-size: 1rem;
+		line-height: 2.625rem;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;

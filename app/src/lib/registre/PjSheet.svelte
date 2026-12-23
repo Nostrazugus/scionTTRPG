@@ -71,15 +71,15 @@
 
 <style>
 	.stat .text {
-		font-size: 19px;
-		line-height: 31px;
+		font-size: 1.1875rem;
+		line-height: 1.9375rem;
 	}
 	.traits {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
 		gap: 6px 28px;
 		padding-bottom: 14px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.traits > div {
 		display: flex;

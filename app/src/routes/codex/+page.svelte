@@ -227,6 +227,7 @@
 			<p class="eyebrow">Scion</p>
 			<h1 class="page-title">Codex</h1>
 		</div>
+		{#if tab}<p class="total" role="status">{list.length === tab.entries.length ? '' : `${list.length} sur `}{tab.entries.length} {tab.label}</p>{/if}
 	</header>
 
 	{#if error}
@@ -234,8 +235,10 @@
 	{:else if !codex || !tab || !group}
 		<p class="info" aria-busy="true">Ouverture du Codex…</p>
 	{:else}
-		<AccountBar {codex} {entry} bind:onlyFavorites bind:onlyMine />
-		<SearchBar bind:terms bind:mode bind:input bind:options {suggest} found={total > 0} onopen={(e) => goto(hrefOf(e))} />
+		<div class="head">
+		<div class="mine"><AccountBar {codex} {entry} bind:onlyFavorites bind:onlyMine bind:options /></div>
+		<div class="find"><SearchBar bind:terms bind:mode bind:input bind:options {suggest} found={total > 0} onopen={(e) => goto(hrefOf(e))} /></div>
+		</div>
 
 		{#if searching || personal}
 			<nav class="hits" aria-label="Résultats par onglet">
@@ -342,6 +345,21 @@
 {#if sheet.length}<PrintSheet entries={sheet} />{/if}
 
 <style>
+	.head,
+	.mine,
+	.find {
+		display: flex;
+		flex-direction: column;
+		gap: 32px;
+		min-width: 0;
+	}
+	/* Rien à y montrer sans compte. */
+	.mine:not(:has(> :global(:not(.bare)))) {
+		display: none;
+	}
+	.total {
+		display: none;
+	}
 	.hits {
 		display: flex;
 		flex-wrap: wrap;
@@ -357,7 +375,7 @@
 		background: var(--chip);
 		border: 1px solid transparent;
 		color: var(--text2);
-		font-size: 14px;
+		font-size: 0.875rem;
 		text-decoration: none;
 	}
 	.hit b {
@@ -390,7 +408,7 @@
 		align-items: flex-start;
 		justify-content: center;
 		color: var(--acc2);
-		font: 500 15px/1.2 var(--body);
+		font: 500 0.9375rem/1.2 var(--body);
 		letter-spacing: 0.02em;
 		cursor: pointer;
 	}
@@ -420,7 +438,7 @@
 		background: var(--panel);
 		color: var(--sub);
 		font: inherit;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	select.on {
 		border-color: var(--acc);
@@ -428,7 +446,7 @@
 	}
 	.count {
 		margin: 0 0 0 auto;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.filters button {
@@ -487,7 +505,7 @@
 		border: 1px solid var(--line2);
 		border-radius: 999px;
 		background: none;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		cursor: pointer;
 	}
 	.to-list {
@@ -499,7 +517,7 @@
 	}
 	.date {
 		margin: 0;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.sr {
@@ -543,6 +561,42 @@
 	}
 	/* Téléphone : la liste, ou l'entrée, jamais les deux. */
 	@media (max-width: 860px) {
+		.page {
+			gap: 14px;
+			padding-top: 14px;
+		}
+		.page-head {
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 12px;
+		}
+		.eyebrow,
+		.count {
+			display: none;
+		}
+		.page-title {
+			font-size: 1.625rem;
+		}
+		.total {
+			display: block;
+			margin: 0;
+			font-size: 0.8125rem;
+			color: var(--sub);
+		}
+		.head,
+		.mine,
+		.find {
+			gap: 10px;
+		}
+		.mine:not(:has(> :global(:not(.bare)))) {
+			display: flex;
+		}
+		.find {
+			order: -1;
+		}
+		.tabs {
+			gap: 8px;
+		}
 		.cols {
 			grid-template-columns: minmax(0, 1fr);
 		}

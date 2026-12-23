@@ -1,15 +1,17 @@
 <script lang="ts">
+	import type { ScionData } from '#lib/data/scion-data.ts';
 	import type { TableRow } from '#lib/supabase/tables.ts';
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import { TRAITS, traitName, traitValue, type Trait } from './dice.ts';
 	import { tray } from './dice.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import HealthTrack from './HealthTrack.svelte';
+	import { allPowers } from './powers.ts';
 	import { divineDiceOpen, segmentSize, segmentTypes } from './rules.ts';
 	import Stepper from './Stepper.svelte';
 
 	/** Ce qui sert en jeu, sur un seul écran, téléphone d'abord. Le reste de la fiche attend dans « Fiche complète ». */
-	let { editor, table }: { editor: SheetEditor; table: TableRow | null } = $props();
+	let { editor, table, lists }: { editor: SheetEditor; table: TableRow | null; lists: ScionData['lists'] } = $props();
 	const d = $derived(editor.data);
 
 	const STATS = [['initiative', 'Initiative'], ['mouvement', 'Mouvement'], ['defense', 'Défense']] as const;
@@ -22,6 +24,7 @@
 	const active = $derived(d.conditions.filter((c) => c.check));
 	const arms = $derived(d.armes.filter((a) => a.equipe));
 	const cascades = $derived(d.cascades.filter((c) => c.nom));
+	const powers = $derived(allPowers(d, lists).filter((p) => d.pouvoirsSeance.includes(p.key)));
 	const chosen = (t: Trait) => tray.open && tray.slots.some((s) => s?.kind === t.kind && s.key === t.key);
 
 	/* Résumés, une fois les blocs repliés. */
@@ -61,6 +64,17 @@
 					<b class={{ wound: c.blessure }}>{c.name || 'Condition sans nom'}</b>
 					{#if c.effet}<p>{c.effet}</p>{/if}
 				</div>
+			{/each}
+		</Bloc>
+		<Bloc id="seance-pouvoirs" resume={[powers.map((p) => ({ value: p.name }))]} title="Pouvoirs" empty="Aucun pouvoir choisi">
+			{#snippet aside()}{#if powers.length}<span class="count">★ {powers.length} choisi{powers.length > 1 ? 's' : ''}</span>{/if}{/snippet}
+			{#each powers as p (p.key)}
+				<details class="item power">
+					<summary><span class="what"><b>{p.name}</b><small>{p.note}</small></span><i aria-hidden="true">⌄</i></summary>
+					{#each p.texts as t, i (i)}<p>{t.replace(/\s*•\s*/g, '\n• ').trim()}</p>{:else}<p>Pas de description.</p>{/each}
+				</details>
+			{:else}
+				<p class="hint">Dans la fiche complète, touche l’étoile ☆ d’un Talent, d’un Don ou d’un autre pouvoir : il apparaîtra ici.</p>
 			{/each}
 		</Bloc>
 		<Bloc id="seance-ressources" resume={resources} title="Ressources">
@@ -117,11 +131,11 @@
 		min-width: 0;
 	}
 	h3 {
-		font-size: 16px;
+		font-size: 1rem;
 	}
 	p {
 		margin: 4px 0 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 		line-height: 1.5;
 		color: var(--sub);
 	}
@@ -155,12 +169,12 @@
 		border-radius: 14px;
 	}
 	dt {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	dd {
 		margin: 0;
-		font: 400 28px var(--disp);
+		font: 400 1.75rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--text);
 	}
@@ -181,7 +195,7 @@
 		border: 1px solid var(--line);
 		border-radius: 12px;
 		background: none;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		text-align: left;
 		color: var(--text);
 		cursor: pointer;
@@ -191,15 +205,15 @@
 		justify-content: center;
 		gap: 0;
 		padding-inline: 2px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.traits small {
 		display: block;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	.traits b {
-		font: 400 22px var(--disp);
+		font: 400 1.375rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc2);
 	}
@@ -226,8 +240,28 @@
 	summary span {
 		flex-shrink: 0;
 		max-width: 50%;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--acc2);
+	}
+	.count {
+		font-size: 0.8125rem;
+		color: var(--sub);
+	}
+	.power .what {
+		flex: 1;
+		max-width: none;
+		padding-block: 4px;
+		font-size: 0.9375rem;
+	}
+	.power small {
+		display: block;
+		font-size: 0.8125rem;
+		color: var(--sub);
+	}
+	.power p {
+		margin: 0 0 8px;
+		white-space: pre-line;
+		color: var(--text2);
 	}
 	i {
 		display: inline-block;
@@ -256,7 +290,7 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 		.traits.comp button {
-			font-size: 14px;
+			font-size: 0.875rem;
 			padding-inline: 10px;
 		}
 	}

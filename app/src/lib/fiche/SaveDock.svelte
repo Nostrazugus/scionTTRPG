@@ -15,6 +15,13 @@
 	}
 	let { editor, what = 'Cette fiche', pill = true, message = false }: Props = $props();
 
+	/** « Enregistré » s'efface après 2 secondes ; un problème, lui, reste. */
+	let shown = $state(false);
+	$effect(() => {
+		if (editor.status !== 'saved') return void (shown = true);
+		const t = setTimeout(() => (shown = false), 2000);
+		return () => clearTimeout(t);
+	});
 	$effect(() => {
 		if (!editor.notice) return;
 		const t = setTimeout(() => (editor.notice = ''), 7000);
@@ -41,7 +48,7 @@
 	{:else if editor.notice}
 		<div class="message" role="status"><p>{editor.notice}</p></div>
 	{/if}
-	{#if pill && editor.editable}
+	{#if pill && editor.editable && shown}
 		<SavePill status={editor.status} />
 	{/if}
 </div>
@@ -75,7 +82,7 @@
 	}
 	.message :global(p) {
 		margin: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.5;
 		color: var(--text);
 	}
@@ -87,10 +94,10 @@
 		flex-wrap: wrap;
 		gap: 8px;
 	}
-	/* Au-dessus des boutons « Lancer les dés » et « Mode séance ». */
-	@media (max-width: 640px) {
+	/* Au-dessus du bouton rond des dés. */
+	@media (max-width: 760px) {
 		.dock {
-			bottom: calc(max(16px, env(safe-area-inset-bottom)) + 54px + var(--nav-h));
+			bottom: calc(max(16px, env(safe-area-inset-bottom)) + 72px + var(--nav-h));
 		}
 	}
 	@keyframes rise {

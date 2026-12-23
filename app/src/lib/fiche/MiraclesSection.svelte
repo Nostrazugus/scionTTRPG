@@ -5,8 +5,9 @@
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
-	import { themes } from './powers.ts';
+	import { powerKey, themes } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
+	import Star from './Star.svelte';
 
 	interface Props {
 		editor: SheetEditor;
@@ -38,6 +39,7 @@
 		<div class="entry own">
 			<div class="top">
 				<input class="plain" type="text" bind:value={m.nom} placeholder="Nom du Miracle" aria-label="Nom du Miracle" />
+				<Star power={powerKey('Miracle', '', m.nom)} name={m.nom} />
 				<RemoveButton what={m.nom || 'ce Miracle'} onremove={() => d.miraclesPersonnels.splice(i, 1)} />
 			</div>
 			<div class="field type">

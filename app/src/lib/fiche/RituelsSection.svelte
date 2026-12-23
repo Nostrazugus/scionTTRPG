@@ -54,7 +54,7 @@
 		content: counter(step);
 		width: 24px;
 		padding-top: 10px;
-		font: 400 20px var(--disp);
+		font: 400 1.25rem var(--disp);
 		color: var(--acc2);
 	}
 	/* Une ligne : texte au milieu du champ, comme un champ simple. */

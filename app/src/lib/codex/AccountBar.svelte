@@ -4,6 +4,8 @@
 	import { relativeTime } from '#lib/time.ts';
 	import { account, KIND_LABELS } from './account.svelte.ts';
 	import type { Codex, Entry } from './catalog.ts';
+	import type { SearchOptions } from './search.ts';
+	import { TOGGLES } from './SearchBar.svelte';
 
 	interface Props {
 		codex: Codex;
@@ -11,9 +13,13 @@
 		entry?: Entry;
 		onlyFavorites: boolean;
 		onlyMine: boolean;
+		/** Réglages de la recherche, dépliés par « Options » sur téléphone. */
+		options: SearchOptions;
 	}
-	let { codex, entry, onlyFavorites = $bindable(), onlyMine = $bindable() }: Props = $props();
+	let { codex, entry, onlyFavorites = $bindable(), onlyMine = $bindable(), options = $bindable() }: Props = $props();
 
+	let tuning = $state(false);
+	const tuned = $derived(TOGGLES.some((t) => options[t.key]));
 	let panel = $state<'' | 'recent' | 'reports' | 'lost'>('');
 	let error = $state('');
 	let members: Member[] = $state.raw([]);
@@ -38,20 +44,21 @@
 	}
 </script>
 
-{#if account.userId || recent.length}
-	<div class="bar" role="group" aria-label="Mon Codex">
+{#snippet who()}
+	<select aria-label="Personnage" value={account.characterId} onchange={(e) => account.setCharacter(e.currentTarget.value)}>
+		{#each account.characters as c (c.id)}<option value={c.id}>{characterName(c)}</option>{/each}
+	</select>
+{/snippet}
+
+	<div class={['bar', { bare: !account.userId && !recent.length }]} role="group" aria-label="Mon Codex">
 		{#if account.characters.length}
-			<label>
-				<span class="sr">Personnage</span>
-				<select value={account.characterId} onchange={(e) => account.setCharacter(e.currentTarget.value)}>
-					{#each account.characters as c (c.id)}<option value={c.id}>{characterName(c)}</option>{/each}
-				</select>
-			</label>
+			<span class="wide">{@render who()}</span>
 			<button type="button" class={{ on: onlyMine }} aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>Mon personnage</button>
 		{/if}
 		{#if account.userId && account.installed}
-			<button type="button" class={{ on: onlyFavorites }} aria-pressed={onlyFavorites} onclick={() => (onlyFavorites = !onlyFavorites)}>★ Mes favoris{favorites ? ` (${favorites})` : ''}</button>
+			<button type="button" class={{ on: onlyFavorites }} aria-pressed={onlyFavorites} onclick={() => (onlyFavorites = !onlyFavorites)}>★ <span class="wide">Mes favoris</span><span class="phone">Favoris</span>{favorites ? ` (${favorites})` : ''}</button>
 		{/if}
+		<button type="button" class={['phone', { on: tuning || tuned }]} aria-expanded={tuning} onclick={() => (tuning = !tuning)}>Options</button>
 		{#if recent.length}
 			<button type="button" class={{ on: panel === 'recent' }} aria-expanded={panel === 'recent'} onclick={() => open('recent')}>Récents</button>
 		{/if}
@@ -71,6 +78,14 @@
 			</label>
 		{/if}
 	</div>
+	{#if tuning}
+		<section class="panel surface phone" aria-label="Options de recherche">
+			{#each TOGGLES as t (t.key)}
+				<label class="check"><input type="checkbox" checked={options[t.key]} onchange={(e) => (options = { ...options, [t.key]: e.currentTarget.checked })} /> {t.label}</label>
+			{/each}
+			{#if account.characters.length}<label class="check">Personnage {@render who()}</label>{/if}
+		</section>
+	{/if}
 	{#if account.error}<p class="error">{account.error}</p>{/if}
 
 	{#if panel}
@@ -106,7 +121,6 @@
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 		</section>
 	{/if}
-{/if}
 
 <style>
 	.bar {
@@ -127,7 +141,7 @@
 		background: var(--panel);
 		color: var(--sub);
 		font: inherit;
-		font-size: 14px;
+		font-size: 0.875rem;
 		cursor: pointer;
 	}
 	button:hover {
@@ -144,7 +158,7 @@
 		gap: 12px;
 	}
 	h2 {
-		font-size: 22px;
+		font-size: 1.375rem;
 		color: var(--acc2);
 	}
 	p {
@@ -164,7 +178,7 @@
 		border: 1px solid var(--line2);
 		border-radius: 999px;
 		color: var(--text);
-		font-size: 14px;
+		font-size: 0.875rem;
 		text-decoration: none;
 	}
 	ul {
@@ -196,7 +210,54 @@
 	}
 	.error {
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
+	}
+	.phone,
+	.bare {
+		display: none;
+	}
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 40px;
+		font-size: 0.9375rem;
+		color: var(--text2);
+	}
+	.check input {
+		width: 22px;
+		height: 22px;
+		flex-shrink: 0;
+		margin: 0;
+		accent-color: var(--acc);
+	}
+	/* Une seule ligne, qui glisse de côté. */
+	@media (max-width: 860px) {
+		.bar {
+			display: flex;
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.bar > * {
+			flex-shrink: 0;
+		}
+		.wide {
+			display: none;
+		}
+		button.phone {
+			display: block;
+		}
+		span.phone {
+			display: inline;
+		}
+		section.phone {
+			display: flex;
+			gap: 4px;
+		}
+		.bar button {
+			border-radius: 12px;
+		}
 	}
 	.sr {
 		position: absolute;

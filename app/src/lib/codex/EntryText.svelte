@@ -74,7 +74,7 @@
 	h3,
 	label {
 		margin: 0;
-		font: 600 13px/1.4 var(--body);
+		font: 600 0.8125rem/1.4 var(--body);
 		color: var(--acc);
 	}
 	p {
@@ -91,7 +91,7 @@
 		background: var(--panel);
 		color: var(--text);
 		font: inherit;
-		font-size: 16px;
+		font-size: 1rem;
 		line-height: 1.5;
 		resize: vertical;
 	}
@@ -107,7 +107,7 @@
 		border: 0;
 		background: none;
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		cursor: pointer;
@@ -115,6 +115,6 @@
 	.message {
 		flex: 1 1 100%;
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 </style>

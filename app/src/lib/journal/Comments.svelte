@@ -107,7 +107,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		font-size: 16px;
+		font-size: 1rem;
 		line-height: 1.55;
 	}
 	.meta {
@@ -120,7 +120,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0 20px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.acts .go {
 		min-height: 36px;

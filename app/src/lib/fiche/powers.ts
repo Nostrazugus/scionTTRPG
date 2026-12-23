@@ -184,3 +184,52 @@ export function knownVocations(d: Sheet): Set<string> {
 	const guides = rows(d.guides).map((g) => (g.vocation as { name?: string } | undefined)?.name ?? '');
 	return new Set([...d.vocations.map((v) => v.name), ...guides].filter(Boolean));
 }
+
+/** Ce qui désigne un pouvoir sur la fiche, d'une visite à l'autre. */
+export const powerKey = (kind: string, group: string, name: string) => `${kind}|${group}|${name}`;
+export interface Power {
+	key: string;
+	name: string;
+	/** « Don · Ciel · 1 Légende ». */
+	note: string;
+	texts: string[];
+}
+/** Tous les pouvoirs du personnage qui portent une étoile dans ses onglets. */
+export function allPowers(d: Sheet, lists: Lists): Power[] {
+	const out = new Map<string, Power>();
+	const add = (kind: string, group: string, name: string, row: Record<string, unknown> | undefined, texts: unknown[] = [row?.description]) => {
+		const key = powerKey(kind, group, name);
+		if (name && !out.has(key)) out.set(key, { key, name, note: [kind, group, str(row?.cout)].filter(Boolean).join(' · '), texts: texts.map(str).filter(Boolean) });
+	};
+	const find = (list: string, name: string, by?: string, group?: string) => lists[list]?.find((r) => r.nom === name && (!by || r[by] === group));
+	for (const t of [...linkedTalents(d), ...d.talentsSurnatAjoutes.map((t) => ({ nom: t.nom, group: t.voie, surnat: true }))])
+		add('Talent', t.group, t.nom, t.surnat ? find('talentsSurnat', t.nom, 'voie', t.group) : find('talents', t.nom, 'vocation', t.group));
+	const vocations = knownVocations(d);
+	for (const { nom } of d.heritierDraconique ? d.talentsEchelle : []) {
+		const row = lists.talentsDraconiques?.find((r) => r.nom === nom && vocations.has(str(r.vocation)));
+		add('Talent d’Échelle', str(row?.vocation), nom, row);
+	}
+	for (const { name } of sphereItems(d, lists)) {
+		if (!name) continue;
+		const view = spherePowers(d, lists, name);
+		const active = view.powers.find((p) => p.id === view.active);
+		if (active) add('Sphère', name, active.label, undefined, [active.text]);
+		for (const { nom } of d.sphereDons[name] ?? []) add('Don', name, nom, find('dons', nom, 'sphere', name));
+	}
+	for (const r of realmDons(d)) add('Don', r.sphere, r.nom, find('dons', r.nom, 'sphere', r.sphere));
+	for (const m of d.miraclesPersonnels) add('Miracle', '', m.nom, { cout: find('miracles', m.type)?.cout }, [m.effet]);
+	if (d.heritierDraconique) {
+		const signature = str(lists.envolees?.find((e) => e.nom === d.envolee)?.magieSignature);
+		for (const m of [{ nom: signature, sorts: d.magieSignatureSorts }, ...d.magiesDraconiques]) for (const { nom } of m.sorts) add('Sort', m.nom, nom, find('drakespells', nom, 'magie', m.nom));
+		for (const { nom } of d.transformationsDraconiques) {
+			const row = find('transformations', nom);
+			add('Transformation', '', nom, row, [row?.description, row?.transformation]);
+		}
+	}
+	for (const { name } of d.domainesChoisis) {
+		const row = find('domaines', name);
+		add('Domaine', '', name, row, [str(row?.techInherenteNom) && `Technique Inhérente : ${str(row?.techInherenteNom)}`, row?.techInherenteEffet, row?.charmes]);
+	}
+	for (const t of d.techniquesChoisies) add('Technique', t.domaine, t.nom, find('techniques', t.nom, 'domaine', t.domaine));
+	return [...out.values()];
+}

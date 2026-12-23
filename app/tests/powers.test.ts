@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDominion, dominionChoices, dominionOf, removeDominion, spherePowers, sphereItems, themes } from '../src/lib/fiche/powers.ts';
+import { addDominion, allPowers, dominionChoices, dominionOf, powerKey, removeDominion, spherePowers, sphereItems, themes } from '../src/lib/fiche/powers.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
 
 const lists = {
@@ -41,4 +41,14 @@ test('Dominion : ses Cascades arrivent et repartent avec lui, sans toucher aux a
 	assert.deepEqual([dominionChoices(d, lists), d.cascades.map((c) => c.nom), dominionOf(d, d.cascades[1].id)], [[], ['La mienne', 'Trace'], 'Art']);
 	removeDominion(d, 'Art');
 	assert.deepEqual(d.cascades.map((c) => c.nom), ['La mienne']);
+});
+
+test('un pouvoir étoilé se retrouve par sa clé, avec son texte', () => {
+	const d = prepareSheet({ talentsSurnatAjoutes: [{ voie: 'Ailé', nom: 'Pennes' }], spheres: [{ name: 'Ciel' }], sphereDons: { Ciel: [{ nom: 'Orage' }] } });
+	const lists = { talentsSurnat: [{ nom: 'Pennes', voie: 'Ailé', description: 'Des plumes.' }], dons: [{ nom: 'Orage', sphere: 'Ciel', cout: '1 Légende', description: 'Il tonne.' }] };
+	const found = allPowers(d, lists as never);
+	assert.deepEqual(found.map((p) => [p.key, p.note, p.texts[0]]), [
+		[powerKey('Talent', 'Ailé', 'Pennes'), 'Talent · Ailé', 'Des plumes.'],
+		[powerKey('Don', 'Ciel', 'Orage'), 'Don · Ciel · 1 Légende', 'Il tonne.']
+	]);
 });

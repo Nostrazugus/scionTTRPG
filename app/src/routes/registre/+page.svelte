@@ -31,7 +31,9 @@
 	import MjSends from '#lib/table/MjSends.svelte';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import FloatPanel from '#lib/ui/FloatPanel.svelte';
+	import { setRemover } from '#lib/undoing.svelte.ts';
 	import SavePill from '#lib/ui/SavePill.svelte';
+	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import { Windows } from '#lib/ui/windows.svelte.ts';
 
 	const TABS = [
@@ -52,7 +54,18 @@
 
 	const code = $derived(page.url.searchParams.get('table') ?? '');
 	const wanted = $derived(page.url.searchParams.get('vue') ?? '');
-	const view = $derived(TABS.some((t) => t.id === wanted) ? wanted : 'accueil');
+	const known = (v: string) => TABS.some((t) => t.id === v);
+	/** Sans onglet dans l'adresse : « En direct » pendant un combat, sinon le dernier utilisé. */
+	let start = $state('accueil');
+	const LAST = 'scion-registre-onglet';
+	function lastTab(): string {
+		try {
+			return localStorage.getItem(LAST) ?? '';
+		} catch {
+			return '';
+		}
+	}
+	const view = $derived(known(wanted) ? wanted : start);
 	const id = $derived(page.url.searchParams.get('id') ?? '');
 	const me = $derived(auth.user?.id ?? '');
 	/** L'élément en cours de modification. */
@@ -61,6 +74,11 @@
 	/** L'onglet et l'élément sont dans l'adresse : « Précédent » y revient. */
 	function go(to: string, item = '', edit = false) {
 		editing = edit ? item : '';
+		try {
+			localStorage.setItem(LAST, to);
+		} catch {
+			// Navigation privée : il s'ouvrira sur l'Accueil.
+		}
 		const url = new URL(page.url.href);
 		url.searchParams.set('vue', to);
 		if (item) url.searchParams.set('id', item);
@@ -72,6 +90,7 @@
 	}
 
 	let c = $state.raw<Campaign | null>(null);
+	setRemover(() => c?.editor);
 	let status = $state<'loading' | 'ready' | 'missing' | 'refused' | 'error'>('loading');
 	let error = $state('');
 	$effect(() => {
@@ -87,7 +106,10 @@
 			// La base refuse aussi : le registre n'est lisible que par le MJ.
 			if (table.created_by !== user) return void (status = 'refused');
 			const made = await Campaign.open(table, user, new LiveTrack(table.id, true), go, () => wins.show('initiative'));
+			await made.initiative.load();
 			if (left) return made.editor.close();
+			const last = lastTab();
+			start = made.initiative.track ? 'direct' : known(last) ? last : 'accueil';
 			c = opened = made;
 			status = 'ready';
 			loadScionData().then((d) => (made.lists = d.lists), () => {});
@@ -98,6 +120,7 @@
 		});
 		return () => {
 			left = true;
+			toasts.settle();
 			c = null;
 			opened?.editor.close();
 		};
@@ -223,7 +246,7 @@
 		min-width: 0;
 	}
 	h1 {
-		font-size: clamp(26px, 4vw, 34px);
+		font-size: clamp(1.625rem, 4vw, 2.125rem);
 		line-height: 1.2;
 		overflow-wrap: anywhere;
 	}

@@ -2,7 +2,7 @@
 	import type { Row } from '#lib/data/scion-data.ts';
 	import Choice from './Choice.svelte';
 	import Entry from './Entry.svelte';
-	import { codexOption } from './powers.ts';
+	import { codexOption, powerKey } from './powers.ts';
 	import type { Named } from './sheet.ts';
 
 	/** Liste de noms choisis dans le Codex (Dons, Sorts, Talents d'Échelle), chacun avec ses détails. */
@@ -29,6 +29,7 @@
 		facts={facts.map(([l, f]) => [l, row?.[f]])}
 		texts={texts.map(([t, f]) => [t, row?.[f]])}
 		codex={[codex[0], String(row?.[codex[1]] ?? '')]}
+		power={powerKey(what, String(row?.[codex[1]] ?? ''), item.nom)}
 		onremove={() => (items = items.filter((x) => x !== item))}
 	>
 		{#snippet head()}

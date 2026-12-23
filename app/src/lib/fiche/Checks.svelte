@@ -66,7 +66,7 @@
 		padding: 0;
 		border: 0;
 		background: none;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 		cursor: pointer;
 	}
@@ -106,7 +106,7 @@
 		gap: 0 28px;
 		padding: 2px 0;
 		border-top: 1px solid var(--line);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.45;
 		color: var(--text2);
 	}
