@@ -57,7 +57,7 @@
 		gap: 14px;
 	}
 	.value {
-		font: 400 44px/1 var(--disp);
+		font: 400 2.75rem/1 var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc);
 		min-width: 1.5ch;
@@ -71,7 +71,7 @@
 		border: 1px solid var(--line);
 		background: none;
 		color: var(--text);
-		font-size: 22px;
+		font-size: 1.375rem;
 		cursor: pointer;
 	}
 	.step:hover {
@@ -79,7 +79,7 @@
 	}
 	.hint {
 		margin: 0;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.error {

@@ -170,7 +170,7 @@
 <style>
 	.group {
 		margin: 12px 0 -4px;
-		font: 500 14px var(--body);
+		font: 500 0.875rem var(--body);
 		color: var(--sub);
 	}
 	.stats,
@@ -190,7 +190,7 @@
 		width: 120px;
 	}
 	.name {
-		font: 400 20px var(--disp);
+		font: 400 1.25rem var(--disp);
 		color: var(--acc2);
 	}
 	.top {
@@ -237,7 +237,7 @@
 		display: list-item;
 		padding-block: 11px;
 		cursor: pointer;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--sub);
 	}
 	.table {
@@ -245,14 +245,14 @@
 		grid-template-columns: minmax(96px, 160px) repeat(3, minmax(0, 110px));
 		align-items: center;
 		gap: 8px 12px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.table input {
 		width: 100%;
 		min-width: 0;
 	}
 	.col {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	.tags {

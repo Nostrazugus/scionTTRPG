@@ -6,7 +6,7 @@
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
 	import NameList from './NameList.svelte';
-	import { byText, codexOption, knownVocations, linkedTalents } from './powers.ts';
+	import { byText, codexOption, knownVocations, linkedTalents, powerKey } from './powers.ts';
 	import { COMPETENCES } from './sheet.ts';
 
 	interface Props {
@@ -40,6 +40,7 @@
 		codex={t.surnat ? ['surnat', t.group] : ['talents', t.group]}
 		name={t.nom}
 		tag={[t.group, row?.niveau === 'Immortel' && 'Immortel', t.from].filter(Boolean).join(' · ')}
+		power={powerKey('Talent', t.group, t.nom)}
 		facts={[['Coût', row?.cout], ['Choc de Volontés', row?.chocVolonte]]}
 		texts={[['', row?.description]]}
 	>
@@ -80,6 +81,7 @@
 		<Entry
 			codex={['surnat', t.voie]}
 			name={t.nom}
+			power={powerKey('Talent', t.voie, t.nom)}
 			what={t.nom || 'ce Talent'}
 			facts={[['Niveau', row?.niveau], ['Coût', row?.cout], ['Choc de Volontés', row?.chocVolonte]]}
 			texts={[['', row?.description]]}

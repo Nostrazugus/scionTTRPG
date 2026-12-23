@@ -24,13 +24,13 @@
 		min-width: 0;
 	}
 	.leaf h2 {
-		font: 400 clamp(28px, 4vw, 38px) / 1.15 var(--disp);
+		font: 400 clamp(1.75rem, 4vw, 2.375rem) / 1.15 var(--disp);
 		color: var(--text);
 		overflow-wrap: anywhere;
 	}
 	.words {
 		max-width: 72ch;
-		font-size: 17px;
+		font-size: 1.0625rem;
 		line-height: 1.7;
 		color: var(--text2);
 	}
@@ -42,7 +42,7 @@
 		background: color-mix(in srgb, #4a69c4 20%, var(--panel));
 	}
 	.intime .words {
-		font: italic 400 18.5px/1.7 var(--disp);
+		font: italic 400 1.1562rem/1.7 var(--disp);
 	}
 	/* Papier clair, quel que soit le thème du joueur. */
 	.lettre {
@@ -58,13 +58,13 @@
 		color: var(--text);
 	}
 	.lettre .words {
-		font: 400 18.5px/1.7 var(--disp);
+		font: 400 1.1562rem/1.7 var(--disp);
 	}
 	.note {
 		border: 1px dashed var(--line2);
 		background: var(--bg);
 	}
 	.note .words {
-		font-size: 16px;
+		font-size: 1rem;
 	}
 </style>

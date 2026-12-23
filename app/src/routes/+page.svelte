@@ -179,14 +179,14 @@
 		box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--acc) 27%, transparent);
 	}
 	.name {
-		font: 400 28px/1.1 var(--disp);
+		font: 400 1.75rem/1.1 var(--disp);
 		color: var(--text);
 	}
 	.meta {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.badge {
@@ -194,7 +194,7 @@
 		border-radius: 999px;
 		background: var(--acc);
 		color: var(--onacc);
-		font-size: 12px;
+		font-size: 0.75rem;
 		font-weight: 600;
 	}
 	.forms {
@@ -209,7 +209,7 @@
 		padding: 28px;
 	}
 	.box h2 {
-		font-size: 24px;
+		font-size: 1.5rem;
 		color: var(--acc2);
 	}
 	.box .btn {

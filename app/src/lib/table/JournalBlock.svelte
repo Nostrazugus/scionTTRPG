@@ -54,7 +54,7 @@
 		gap: 12px;
 	}
 	h2 {
-		font-size: 28px;
+		font-size: 1.75rem;
 		color: var(--acc2);
 	}
 	ul {
@@ -80,12 +80,12 @@
 		color: var(--acc);
 	}
 	.title {
-		font: 400 20px var(--disp);
+		font: 400 1.25rem var(--disp);
 		color: var(--text);
 		transition: color 0.2s;
 	}
 	.meta {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--muted);
 	}
 	.marks {
@@ -97,7 +97,7 @@
 		border-radius: 999px;
 		background: var(--acc);
 		color: var(--onacc);
-		font-size: 12px;
+		font-size: 0.75rem;
 		font-weight: 600;
 	}
 </style>

@@ -210,7 +210,7 @@
 		padding: 2px 8px;
 		border-radius: 999px;
 		background: var(--bg);
-		font-size: 13px;
+		font-size: 0.8125rem;
 		line-height: 1.4;
 		color: var(--text);
 		pointer-events: none;
@@ -243,7 +243,7 @@
 		border: 1.5px solid var(--c);
 		border-radius: 12px;
 		background: var(--panel);
-		font: 400 14px/1.3 var(--body);
+		font: 400 0.875rem/1.3 var(--body);
 		color: var(--text);
 		cursor: pointer;
 		touch-action: none;

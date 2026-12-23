@@ -7,7 +7,7 @@
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
 	import NameList from './NameList.svelte';
-	import { countDons, freeSpheres, realmDons, sphereItems, spherePowers, str } from './powers.ts';
+	import { countDons, freeSpheres, powerKey, realmDons, sphereItems, spherePowers, str } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
 
 	interface Props {
@@ -82,7 +82,7 @@
 					{/each}
 				</div>
 			{/if}
-			{#if active}<Entry closed name={active.label} texts={[['', active.text], ['À propos de la Sphère', info?.description]]} />{/if}
+			{#if active}<Entry closed name={active.label} power={powerKey('Sphère', item.name, active.label)} texts={[['', active.text], ['À propos de la Sphère', info?.description]]} />{/if}
 			<div class="dons">
 				<NameList
 					bind:items={() => d.sphereDons[item.name] ?? [], (v) => (d.sphereDons[item.name] = v)}
@@ -96,7 +96,7 @@
 		{/if}
 	</Bloc>
 {:else}
-	<section class="card"><p class="hint">Aucune Sphère pour l’instant. Celle de ton Panthéon apparaît dès qu’il est choisi dans « Identité et lignées ».</p></section>
+	<section class="card"><p class="hint">Aucune Sphère pour l’instant. Celle de ton Panthéon apparaît dès qu’il est choisi dans « Identité ».</p></section>
 {/each}
 <button type="button" class="btn edit-only" onclick={() => d.spheres.push({ name: '', theme: '', source: '' })}>Ajouter une Sphère</button>
 
@@ -104,7 +104,7 @@
 	<Bloc id="dons-royaume" title="Dons de Royaume" resume={[royaumes.map((r) => ({ value: r.nom }))]}>
 		{#each royaumes as r, i (i)}
 			{const row = $derived(donsOf(r.sphere).find((x) => x.nom === r.nom))}
-			<Entry codex={['dons', r.sphere]} name={r.nom} tag="{r.sphere} · {r.from}" facts={facts(row)} texts={[['', row?.description]]} />
+			<Entry codex={['dons', r.sphere]} name={r.nom} power={powerKey('Don', r.sphere, r.nom)} tag="{r.sphere} · {r.from}" facts={facts(row)} texts={[['', row?.description]]} />
 		{/each}
 	</Bloc>
 {/if}
@@ -120,7 +120,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0 18px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 	}
 	i {
@@ -139,7 +139,7 @@
 		border: 1px solid var(--line2);
 		background: none;
 		color: var(--text2);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		cursor: pointer;
 		transition: border-color 0.25s, color 0.25s;
 	}

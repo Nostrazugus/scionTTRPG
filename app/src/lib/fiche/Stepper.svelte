@@ -31,13 +31,13 @@
 		gap: 12px;
 	}
 	.label {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 	}
 	small {
 		display: block;
 		margin-top: 2px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	.set {
@@ -52,7 +52,7 @@
 		border: 1px solid var(--line2);
 		border-radius: 12px;
 		background: none;
-		font-size: 20px;
+		font-size: 1.25rem;
 		color: var(--text);
 		cursor: pointer;
 	}
@@ -67,7 +67,7 @@
 	output {
 		min-width: 44px;
 		text-align: center;
-		font: 400 22px var(--disp);
+		font: 400 1.375rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--text);
 	}

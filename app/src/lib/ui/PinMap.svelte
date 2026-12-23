@@ -140,7 +140,7 @@
 		isolation: isolate;
 		border-radius: 14px;
 		background: var(--chip);
-		font: 12px/1.5 var(--body);
+		font: 0.75rem/1.5 var(--body);
 	}
 	.map :global(.pin) {
 		border: 3px solid #fff;
@@ -166,7 +166,7 @@
 		padding: 2px 8px;
 		border-radius: 999px;
 		background: rgb(20 18 28 / 0.88);
-		font: 600 13px/1.4 var(--body);
+		font: 600 0.8125rem/1.4 var(--body);
 		white-space: nowrap;
 		color: #fff;
 	}

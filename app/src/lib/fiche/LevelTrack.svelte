@@ -57,13 +57,13 @@
 		align-items: center;
 	}
 	.num {
-		font-size: 13px;
-		line-height: 17px;
+		font-size: 0.8125rem;
+		line-height: 1.0625rem;
 		font-variant-numeric: tabular-nums;
 		color: var(--muted);
 	}
 	.lit {
-		font-size: 14px;
+		font-size: 0.875rem;
 		font-weight: 600;
 		color: var(--acc2);
 	}

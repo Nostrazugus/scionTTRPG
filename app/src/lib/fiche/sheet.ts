@@ -206,6 +206,19 @@ export interface XpGain {
 	label: string;
 	montant: number;
 }
+/** Un jet gardé pour être relancé d'un toucher. */
+export interface Favorite {
+	id: string;
+	title: string;
+	/** Compétence ou Attribut de chaque emplacement. */
+	slots: ({ kind: 'comp' | 'attr'; key: string } | null)[];
+	difficulty: number;
+	enhancements: number;
+	/** Seuils changés par un pouvoir ; vide, ceux du Rang et de la règle. */
+	goal: number | null;
+	again: number;
+	specialty: boolean;
+}
 export type Resource = 'momentum' | 'desCollateraux' | 'desDivins';
 export type AxisKey = 'vertuAxisDivin' | 'vertuAxisTitan' | 'vertuAxisMythos' | 'rememorationAxis';
 
@@ -223,6 +236,9 @@ export type Sheet = FicheData &
 		echelles: Echelle[];
 		xpDepenses: XpExpense[];
 		xpGains: XpGain[];
+		jetsFavoris: Favorite[];
+		/** Pouvoirs montrés en Mode séance (voir powerKey). */
+		pouvoirsSeance: string[];
 	};
 
 export const ORIGINES = ['Naissance', 'Création', 'Élu', 'Incarnation', 'Reflet', 'Mutant', 'Machine'];
@@ -348,6 +364,11 @@ export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: s
 	prepareCombatLore(out, d);
 	out.xpDepenses = complete<XpExpense>(d.xpDepenses, () => ({ id: newId('xp'), date: '', nature: '', detail: '', cout: 0 }));
 	out.xpGains = complete<XpGain>(d.xpGains, () => ({ id: newId('xp'), date: '', label: '', montant: 0 }));
+	const known = (t: unknown) => isObject(t) && (t.kind === 'attr' ? String(t.key) in ATTR_NAMES : t.kind === 'comp' && COMPETENCES.some(([k]) => k === t.key));
+	out.jetsFavoris = complete<Favorite>(d.jetsFavoris, () => ({ id: newId('jet'), title: '', slots: [], difficulty: 1, enhancements: 0, goal: null, again: 10, specialty: false }))
+		.map((f) => ({ ...f, slots: [0, 1].map((i) => (Array.isArray(f.slots) && known(f.slots[i]) ? f.slots[i] : null)) }))
+		.filter((f) => f.slots.some(Boolean));
+	out.pouvoirsSeance = (Array.isArray(d.pouvoirsSeance) ? d.pouvoirsSeance : []).filter((x) => typeof x === 'string');
 	out.echelles = complete<Echelle>(d.echelles, () => ({ id: newId('ech'), type: '', niveau: '' }));
 	return out;
 }

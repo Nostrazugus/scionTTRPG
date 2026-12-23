@@ -98,7 +98,7 @@
 		border-bottom: 1px solid var(--line);
 		background: var(--chip);
 		color: var(--acc2);
-		font: 600 15px/1.3 var(--body);
+		font: 600 0.9375rem/1.3 var(--body);
 		text-align: left;
 		cursor: pointer;
 	}
@@ -108,7 +108,7 @@
 		align-items: center;
 		gap: 8px;
 		color: var(--sub);
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 400;
 	}
 	i {
@@ -159,7 +159,7 @@
 	}
 	.mark {
 		color: var(--acc);
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	p {
 		margin: 0;

@@ -71,7 +71,7 @@
 		gap: 10px;
 	}
 	h2 {
-		font-size: 28px;
+		font-size: 1.75rem;
 		color: var(--acc2);
 	}
 	ul {
@@ -89,7 +89,7 @@
 	}
 	h3 {
 		margin: 0 0 8px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		font-weight: 600;
 		color: var(--sub);
 	}
@@ -110,7 +110,7 @@
 		border-radius: 999px;
 		background: var(--chip);
 		color: var(--text2);
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.type.fate {
 		background: none;
@@ -120,6 +120,6 @@
 	.faint {
 		margin: 0;
 		color: var(--muted);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 </style>

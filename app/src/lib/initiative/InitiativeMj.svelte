@@ -154,12 +154,12 @@
 		gap: 20px;
 	}
 	h3 {
-		font: 500 17px var(--body);
+		font: 500 1.0625rem var(--body);
 		color: var(--acc2);
 	}
 	p {
 		margin: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.45;
 		color: var(--sub);
 	}
@@ -168,7 +168,7 @@
 	}
 	.round,
 	.round b {
-		font: 400 20px var(--disp);
+		font: 400 1.25rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc2);
 	}
@@ -188,12 +188,12 @@
 		border: 1px solid var(--line);
 		border-radius: 12px;
 		background: var(--bg);
-		font: 400 16px var(--body);
+		font: 400 1rem var(--body);
 		text-align: center;
 		color: var(--text);
 	}
 	small {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	ul {
@@ -211,7 +211,7 @@
 		color: var(--text2);
 	}
 	li b {
-		font: 400 22px var(--disp);
+		font: 400 1.375rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: #e07a77;
 	}
@@ -238,7 +238,7 @@
 		border: 1px solid var(--line2);
 		border-radius: 12px;
 		background: var(--bg);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 		cursor: pointer;
 	}
@@ -249,7 +249,7 @@
 		align-items: center;
 	}
 	.pick span {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 	}
 	.check {
@@ -257,7 +257,7 @@
 		align-items: center;
 		gap: 12px;
 		min-height: 44px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 		cursor: pointer;
 	}
@@ -269,7 +269,7 @@
 	}
 	.acts .btn {
 		padding-inline: 14px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.steps {
 		display: grid;
@@ -281,7 +281,7 @@
 		min-height: 56px;
 	}
 	.big {
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	.btn:disabled {
 		opacity: 0.45;

@@ -87,7 +87,7 @@
 		padding: 0;
 		border: 0;
 		background: none;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--sub);
 		cursor: pointer;
 	}

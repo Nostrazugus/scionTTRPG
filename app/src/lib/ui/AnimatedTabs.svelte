@@ -144,7 +144,7 @@
 		box-sizing: border-box;
 		border-radius: 10px;
 		background: #cf5b58;
-		font-size: 12px;
+		font-size: 0.75rem;
 		font-weight: 600;
 		color: #fff;
 	}
@@ -168,7 +168,7 @@
 	.pill button {
 		padding: 0 22px;
 		border-radius: 12px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.pill button.active {
 		color: var(--onacc);
@@ -186,7 +186,7 @@
 	}
 	.underline button {
 		padding: 0 14px;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.underline button.active {
 		color: var(--text);

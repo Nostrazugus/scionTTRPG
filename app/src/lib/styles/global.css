@@ -29,6 +29,11 @@
 		--nav-h: calc(60px + env(safe-area-inset-bottom));
 	}
 }
+@media (max-width: 860px) {
+	:root:has(.bar.stay) {
+		--bar-h: 60px;
+	}
+}
 @media print {
 	:root {
 		--bar-h: 0px;
@@ -129,13 +134,13 @@ button {
 	gap: 8px;
 }
 .page-title {
-	font-size: clamp(36px, 6vw, 58px);
+	font-size: clamp(2.25rem, 6vw, 3.625rem);
 	line-height: 1.05;
 	color: var(--text);
 }
 .eyebrow {
 	margin: 0;
-	font-size: 13px;
+	font-size: 0.8125rem;
 	font-weight: 500;
 	letter-spacing: 0.18em;
 	text-transform: uppercase;
@@ -144,7 +149,7 @@ button {
 .lead,
 .info {
 	margin: 0;
-	font-size: 17px;
+	font-size: 1.0625rem;
 	color: var(--sub);
 }
 .back {
@@ -154,7 +159,7 @@ button {
 	min-height: 44px;
 	color: var(--sub);
 	text-decoration: none;
-	font-size: 14px;
+	font-size: 0.875rem;
 }
 .back:hover {
 	color: var(--text);
@@ -204,7 +209,7 @@ button {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
-	font-size: 14px;
+	font-size: 0.875rem;
 	color: var(--sub);
 }
 .field :is(input, textarea, select) {
@@ -215,7 +220,7 @@ button {
 	background: var(--bg);
 	color: var(--text);
 	font: inherit;
-	font-size: 16px;
+	font-size: 1rem;
 	transition: border-color 0.2s;
 }
 .field :is(input, textarea, select):focus {

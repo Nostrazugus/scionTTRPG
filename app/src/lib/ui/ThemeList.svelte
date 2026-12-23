@@ -28,7 +28,7 @@
 		border-radius: 12px;
 		background: none;
 		color: var(--text2);
-		font-size: 14px;
+		font-size: 0.875rem;
 		text-align: left;
 		cursor: pointer;
 	}

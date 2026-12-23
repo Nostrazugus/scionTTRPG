@@ -26,6 +26,7 @@
 	{#each toasts.list as t (t.id)}
 		<div class={['toast', { bad: t.bad }]} in:fly={slide()} out:fly={slide()}>
 			<p>{t.text}</p>
+			{#if t.run}<button type="button" class="act" onclick={() => toasts.use(t)}>{t.label}</button>{:else if t.href}<a class="act" href={t.href} onclick={() => toasts.drop(t.id)}>{t.label}</a>{/if}
 			<button type="button" aria-label="Fermer ce message" onclick={() => toasts.drop(t.id)}>✕</button>
 		</div>
 	{/each}
@@ -61,7 +62,7 @@
 	p {
 		margin: 0;
 		padding: 8px 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.45;
 		overflow-wrap: anywhere;
 	}
@@ -77,6 +78,17 @@
 	}
 	button:hover {
 		color: var(--text);
+	}
+	.act {
+		flex-shrink: 0;
+		display: inline-flex;
+		align-items: center;
+		width: auto;
+		min-height: 44px;
+		padding: 0 10px;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		color: var(--acc2);
 	}
 	@media (max-width: 640px) {
 		.high {

@@ -50,7 +50,7 @@
 		--acc: #a8321c;
 		--acc2: #7a2a18;
 		color: var(--text);
-		font: 400 15px/1.6 Georgia, 'Times New Roman', serif;
+		font: 400 0.9375rem/1.6 Georgia, 'Times New Roman', serif;
 	}
 	section {
 		padding: clamp(24px, 6vw, 64px);
@@ -68,7 +68,7 @@
 		text-align: center;
 	}
 	h1 {
-		font: 400 40px/1.15 var(--disp);
+		font: 400 2.5rem/1.15 var(--disp);
 	}
 	header {
 		margin-bottom: 36px;
@@ -77,23 +77,23 @@
 	.nth {
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--acc2);
 	}
 	h2 {
-		font: 400 32px/1.2 var(--disp);
+		font: 400 2rem/1.2 var(--disp);
 		color: var(--text);
 	}
 	h3 {
-		font: 400 22px/1.3 var(--disp);
+		font: 400 1.375rem/1.3 var(--disp);
 		color: var(--text);
 	}
 	h4 {
 		margin: 0;
-		font: 600 14px var(--body);
+		font: 600 0.875rem var(--body);
 	}
 	.by {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--sub);
 	}
 	article > .by {
@@ -120,7 +120,7 @@
 		margin-top: 18px;
 		padding-top: 12px;
 		border-top: 1px solid #cfc5b0;
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.comments > .by {
 		margin-top: 8px;

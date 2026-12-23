@@ -5,7 +5,7 @@
 	import type { SheetEditor } from './editor.svelte.ts';
 	import Entry from './Entry.svelte';
 	import Go from './Go.svelte';
-	import { codexOption } from './powers.ts';
+	import { codexOption, powerKey } from './powers.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -27,6 +27,7 @@
 		<Entry
 			codex={['techniques', t.domaine]}
 			name={t.nom}
+			power={powerKey('Technique', t.domaine, t.nom)}
 			what={t.nom || 'cette Technique'}
 			facts={[['Coût', row?.cout], ['Jet', row?.jetCompetence], ['Durée', row?.duree], ['Cible', row?.cible], ['Portée', row?.portee]]}
 			texts={[['', row?.description]]}

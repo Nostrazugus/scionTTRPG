@@ -159,7 +159,7 @@
 		gap: 16px;
 	}
 	h3 {
-		font: 500 16px var(--body);
+		font: 500 1rem var(--body);
 		color: var(--text2);
 	}
 	.kinds {
@@ -213,7 +213,7 @@
 	}
 	legend {
 		padding: 0 0 8px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.who {
@@ -238,7 +238,7 @@
 	}
 	.who span,
 	.name span {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.amounts {
@@ -285,7 +285,7 @@
 		gap: 2px 16px;
 		min-height: 48px;
 		border-top: 1px solid var(--line);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 	}
 	.what {
@@ -295,7 +295,7 @@
 	}
 	.what span,
 	.date {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	b {

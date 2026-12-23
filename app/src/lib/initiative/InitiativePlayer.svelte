@@ -24,7 +24,7 @@
 <style>
 	p {
 		margin: 0;
-		font: 400 20px var(--disp);
+		font: 400 1.25rem var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--acc2);
 	}

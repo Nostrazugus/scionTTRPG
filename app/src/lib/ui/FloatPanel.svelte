@@ -109,17 +109,17 @@
 		padding: 0;
 		border: 0;
 		background: none;
-		font-size: 18px;
+		font-size: 1.125rem;
 		color: var(--muted);
 		cursor: inherit;
 	}
 	.back {
 		margin-right: 0;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	h2 {
 		flex: 1;
-		font-size: 24px;
+		font-size: 1.5rem;
 		color: var(--text);
 	}
 	.close {

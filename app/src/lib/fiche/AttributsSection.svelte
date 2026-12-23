@@ -113,7 +113,7 @@
 		padding: 0 12px;
 	}
 	.cols {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--muted);
 	}
 	.row {
@@ -131,7 +131,7 @@
 		border: 1px solid var(--line2);
 		background: none;
 		color: var(--text2);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		cursor: pointer;
 	}
 	.approche[aria-pressed='true'] {
@@ -143,7 +143,7 @@
 		cursor: default;
 	}
 	.title {
-		font: 400 18px var(--disp);
+		font: 400 1.125rem var(--disp);
 		color: var(--text);
 	}
 	.attr :global(.dots) {
@@ -161,7 +161,7 @@
 		padding-bottom: 14px;
 	}
 	.name {
-		font-size: 16px;
+		font-size: 1rem;
 		color: var(--text);
 	}
 	.comp .plain {
@@ -181,7 +181,7 @@
 		display: flex;
 		align-items: center;
 		gap: 14px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--acc2);
 	}
 	.buy {
@@ -192,7 +192,7 @@
 		border: 1px solid #55ad74;
 		background: none;
 		color: #6fc48d;
-		font-size: 14px;
+		font-size: 0.875rem;
 		font-variant-numeric: tabular-nums;
 		cursor: pointer;
 	}
@@ -207,13 +207,13 @@
 	.full {
 		align-self: center;
 		margin-left: 8px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.attr .full {
 		display: block;
 		margin: 4px 0;
-		line-height: 36px;
+		line-height: 2.25rem;
 	}
 	@media (max-width: 1000px) {
 		.comps {
@@ -222,7 +222,7 @@
 	}
 	@media (max-width: 640px) {
 		.name {
-			font-size: 15px;
+			font-size: 0.9375rem;
 		}
 		.comp :global(.dot) {
 			width: 30px;

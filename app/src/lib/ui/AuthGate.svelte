@@ -106,21 +106,21 @@
 	}
 	.eyebrow {
 		margin: 0;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 500;
 		letter-spacing: 0.18em;
 		text-transform: uppercase;
 		color: var(--acc);
 	}
 	h1 {
-		font-size: 40px;
+		font-size: 2.5rem;
 		line-height: 1.1;
 	}
 	label {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	input {
@@ -131,7 +131,7 @@
 		background: var(--bg);
 		color: var(--text);
 		font: inherit;
-		font-size: 16px;
+		font-size: 1rem;
 		transition: border-color 0.2s;
 	}
 	input:focus {
@@ -170,7 +170,7 @@
 		align-items: center;
 		gap: 12px;
 		color: var(--muted);
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.sep::before,
 	.sep::after {
@@ -182,7 +182,7 @@
 	.message {
 		margin: 0;
 		min-height: 1.2em;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--acc2);
 	}
 	@keyframes focus {

@@ -84,7 +84,7 @@
 		gap: 14px;
 	}
 	.top h3 {
-		font: 400 22px/1.25 var(--disp);
+		font: 400 1.375rem/1.25 var(--disp);
 		color: var(--text);
 	}
 	.onmap {

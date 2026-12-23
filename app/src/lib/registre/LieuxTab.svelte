@@ -130,6 +130,6 @@
 		border-color: var(--acc);
 	}
 	.suggestion .sub {
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 </style>

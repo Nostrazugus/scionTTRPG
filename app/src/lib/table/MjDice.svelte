@@ -134,7 +134,7 @@
 	summary {
 		min-height: 44px;
 		padding-block: 12px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 		cursor: pointer;
 	}
@@ -149,7 +149,7 @@
 	}
 	p {
 		margin: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.45;
 		color: var(--text2);
 	}
@@ -172,7 +172,7 @@
 		border: 0;
 		border-radius: 10px;
 		background: none;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--sub);
 		cursor: pointer;
 	}
@@ -190,7 +190,7 @@
 	}
 	legend {
 		padding: 0;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	fieldset label {
@@ -198,7 +198,7 @@
 		align-items: center;
 		gap: 10px;
 		min-height: 44px;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--text2);
 		cursor: pointer;
 	}
@@ -212,10 +212,10 @@
 		flex-wrap: wrap;
 		min-height: 56px;
 		gap: 0 10px;
-		font-size: 18px;
+		font-size: 1.125rem;
 	}
 	small {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 400;
 	}
 	.btn:disabled {

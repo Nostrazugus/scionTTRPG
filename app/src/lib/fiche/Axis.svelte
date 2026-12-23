@@ -31,7 +31,7 @@
 		gap: 4px;
 	}
 	h3 {
-		font: 500 14px var(--body);
+		font: 500 0.875rem var(--body);
 		color: var(--sub);
 	}
 	.row {
@@ -41,7 +41,7 @@
 		gap: 12px;
 	}
 	span {
-		font: 400 18px var(--disp);
+		font: 400 1.125rem var(--disp);
 		color: var(--text2);
 		text-align: right;
 		overflow-wrap: anywhere;
@@ -92,7 +92,7 @@
 			width: 34px;
 		}
 		span {
-			font-size: 16px;
+			font-size: 1rem;
 		}
 	}
 </style>

@@ -205,17 +205,17 @@
 		gap: 18px;
 	}
 	.compact h2 {
-		font-size: 28px;
+		font-size: 1.75rem;
 	}
 	.crumbs {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.crumbs a {
 		color: var(--sub);
 	}
 	h2 {
-		font-size: clamp(30px, 4vw, 42px);
+		font-size: clamp(1.875rem, 4vw, 2.625rem);
 		line-height: 1.1;
 		color: var(--text);
 	}
@@ -226,7 +226,7 @@
 		border: 0;
 		background: none;
 		color: var(--sub);
-		font-size: 26px;
+		font-size: 1.625rem;
 		line-height: 1;
 		cursor: pointer;
 	}
@@ -244,7 +244,7 @@
 		border-radius: 999px;
 		background: var(--chip);
 		color: var(--acc2);
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.sub {
 		margin: 6px 0 0;
@@ -257,7 +257,7 @@
 	}
 	h3 {
 		margin: 0 0 8px;
-		font: 600 13px/1.4 var(--body);
+		font: 600 0.8125rem/1.4 var(--body);
 		letter-spacing: 0.06em;
 		color: var(--acc);
 	}
@@ -271,7 +271,7 @@
 		grid-column: 1 / -1;
 	}
 	dt {
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	dd {
@@ -307,7 +307,7 @@
 		border-radius: 999px;
 		border: 1px solid var(--line2);
 		color: var(--text);
-		font-size: 14px;
+		font-size: 0.875rem;
 		text-decoration: none;
 		transition: border-color 0.2s;
 	}
@@ -330,7 +330,7 @@
 	}
 	.items .note {
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.items .text {
 		display: block;
@@ -370,12 +370,12 @@
 	}
 	.ref {
 		color: var(--sub);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.btn.small {
 		min-height: 40px;
 		padding: 0 14px;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.actions {
 		display: flex;
@@ -400,11 +400,11 @@
 		display: none;
 	}
 	.bubble h3 {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		letter-spacing: 0;
 	}
 	.bubble .text {
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.55;
 	}
 	.bubble ul {
@@ -414,7 +414,7 @@
 	}
 	.bubble li {
 		padding: 6px 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 	}
 	.bubble li a {
 		color: var(--text);
@@ -422,7 +422,7 @@
 	.bubble .note {
 		margin-left: 8px;
 		font-weight: 400;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.more {
@@ -430,7 +430,7 @@
 		align-items: center;
 		min-height: 44px;
 		color: var(--acc2);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	.around {
 		display: flex;

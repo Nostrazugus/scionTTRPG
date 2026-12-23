@@ -18,7 +18,7 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	li {

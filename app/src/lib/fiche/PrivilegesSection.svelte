@@ -276,12 +276,12 @@
 <style>
 	.name {
 		flex: 1 1 200px;
-		font: 400 20px var(--disp);
+		font: 400 1.25rem var(--disp);
 		color: var(--acc2);
 	}
 	h4 {
 		margin: 6px 0 0;
-		font: 400 18px var(--disp);
+		font: 400 1.125rem var(--disp);
 		color: var(--acc2);
 	}
 	.numbers,

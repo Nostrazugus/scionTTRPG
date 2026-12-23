@@ -27,7 +27,6 @@
 	/** Rang pas encore choisi : l'identité s'ouvre d'elle-même. */
 	// svelte-ignore state_referenced_locally
 	const fresh = !editor.data.rangTier && editor.editable;
-	const fact = (label: string, value: string, color?: string): Fact[] => (value ? [{ label, value, color }] : []);
 
 	const byName = (a: { nom: string }, b: { nom: string }) => a.nom.localeCompare(b.nom, 'fr');
 	const parents = (list: string, key: 'pantheon' | 'envolee', group: string) =>
@@ -50,8 +49,12 @@
 		{ key: 'heritierDraconique', label: 'Héritier Draconique', color: '#5a96d6', text: '#85b4e6' }
 	] as const;
 
+	/** Le nom, le Rang et la lignée sont déjà dans l'en-tête. */
 	const resume = $derived([
-		[...fact('Joueur', d.joueur), ...fact('Personnage', d.personnage), ...fact('Origine', d.origine), ...fact('Rang', d.rangTier && RANG_LABELS[d.rangTier]), ...SWITCHES.filter((s) => d[s.key]).map((s) => ({ value: s.label, color: s.text }))]
+		[
+			...new Set([d.ichorDivin && d.divinitePantheon, d.titanide && d.titanPantheon].filter(Boolean).map(String)),
+			d.origine
+		].filter(Boolean).map((value): Fact => ({ value })).concat(SWITCHES.filter((s) => d[s.key]).map((s) => ({ value: s.label, color: s.text })))
 	]);
 
 	type Line = {
@@ -76,7 +79,7 @@
 	}
 </script>
 
-<Bloc id="identite" title="Identité et lignées" bare start={fresh} {resume}>
+<Bloc id="identite" title="Identité" bare start={fresh} {resume}>
 <div class="grid">
 	<label class="field">Joueur <input type="text" bind:value={d.joueur} placeholder="Ton nom ou ton pseudo" /></label>
 	<label class="field">Personnage <input type="text" bind:value={d.personnage} placeholder="Nom du Scion" /></label>
@@ -99,13 +102,12 @@
 		</button>
 	{/each}
 </div>
-</Bloc>
 
 {#each LINES.filter((l) => d[l.when]) as line (line.title)}
 	{const group = $derived(line.group ? d[line.group.key] : 'Mythos')}
 	{const choices = $derived(group ? parents(line.list, line.by, group) : [])}
 	{const chosen = $derived(choices.find((x) => x.nom === d[line.name]))}
-	<Bloc id="lignee-{line.when}" title={line.title} bare start={fresh} resume={[[...(line.group ? fact(line.group.label, group, 'var(--acc)') : []), ...fact(line.title, d[line.name], 'var(--acc)')]]}>
+	<h3>{line.title}</h3>
 		<div class="grid">
 			{#if line.group}
 				<div class="field">
@@ -137,10 +139,15 @@
 				{#if line.by === 'envolee'}Magies : {chosen.magies?.join(', ') || '—'}{:else}Sphères : {chosen.spheres?.join(', ') || '—'}{/if}
 			</p>
 		{/if}
-	</Bloc>
 {/each}
+</Bloc>
 
 <style>
+	h3 {
+		margin-top: 6px;
+		font-size: 1.125rem;
+		color: var(--acc2);
+	}
 	.switches {
 		display: flex;
 		flex-wrap: wrap;
@@ -156,7 +163,7 @@
 		border: 1px solid var(--line);
 		background: none;
 		color: var(--sub);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		cursor: pointer;
 		transition:
 			color 0.25s,

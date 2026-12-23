@@ -37,7 +37,7 @@
 		min-height: 84px;
 	}
 	.score strong {
-		font: 400 72px/1 var(--disp);
+		font: 400 4.5rem/1 var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--c);
 	}
@@ -49,12 +49,12 @@
 		--c: #e07a77;
 	}
 	.verdict {
-		font: 400 24px var(--disp);
+		font: 400 1.5rem var(--disp);
 		color: var(--c, var(--sub));
 	}
 	.why {
 		margin-top: 4px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		line-height: 1.45;
 		color: var(--sub);
 	}

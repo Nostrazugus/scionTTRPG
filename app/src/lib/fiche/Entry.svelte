@@ -4,6 +4,7 @@
 	import { folds } from './folds.svelte.ts';
 	import { str } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
+	import Star from './Star.svelte';
 
 	/** Une ligne de pouvoir : nom (ou liste de choix), coût et durée toujours visibles, description dépliable. */
 	interface Props {
@@ -19,13 +20,15 @@
 		children?: Snippet;
 		/** Son entrée du Codex : onglet, et groupe qui départage deux noms identiques. */
 		codex?: [tab: string, within?: string];
+		/** Avec une étoile, pour le montrer en Mode séance (voir powerKey). */
+		power?: string;
 		/** Ce que le bouton supprime ; sans lui, pas de bouton. */
 		what?: string;
 		onremove?: () => void;
 		/** Description repliée au départ (textes de référence). */
 		closed?: boolean;
 	}
-	let { name, tag, head, facts = [], texts = [], children, codex, what = name, onremove, closed = false }: Props = $props();
+	let { name, tag, head, facts = [], texts = [], children, codex, power, what = name, onremove, closed = false }: Props = $props();
 
 	const line = $derived(facts.filter(([, v]) => str(v)));
 	const body = $derived(texts.filter(([, v]) => str(v)));
@@ -39,6 +42,7 @@
 	<div class="row">
 		{#if head}<div class="choose">{@render head()}</div>{:else}<h3>{name}{#if tag}<span>{tag}</span>{/if}</h3>{/if}
 		{#if codex}<CodexLink tab={codex[0]} within={codex[1]} {name} />{/if}
+		{#if power}<Star {power} {name} />{/if}
 		{#if onremove}<RemoveButton {what} {onremove} />{/if}
 	</div>
 	{@render children?.()}
@@ -86,7 +90,7 @@
 	}
 	h3 span {
 		margin-left: 10px;
-		font: 400 14px var(--body);
+		font: 400 0.875rem var(--body);
 		color: var(--sub);
 	}
 	summary,
@@ -96,7 +100,7 @@
 		align-items: center;
 		gap: 4px 18px;
 		margin: 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.45;
 		color: var(--text2);
 	}
@@ -115,7 +119,7 @@
 		content: '›';
 		position: absolute;
 		left: 2px;
-		font-size: 18px;
+		font-size: 1.125rem;
 		color: var(--sub);
 		transition: transform 0.25s;
 	}
@@ -131,7 +135,7 @@
 	}
 	h4 {
 		margin: 12px 0 0;
-		font: 400 17px var(--disp);
+		font: 400 1.0625rem var(--disp);
 		color: var(--acc2);
 	}
 	details p {

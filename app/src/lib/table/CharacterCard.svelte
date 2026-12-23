@@ -261,12 +261,12 @@
 		gap: 1px;
 	}
 	.bubble b {
-		font: 400 17px/1 var(--disp);
+		font: 400 1.0625rem/1 var(--disp);
 		font-variant-numeric: lining-nums;
 		color: var(--c);
 	}
 	.bubble small {
-		font-size: 11px;
+		font-size: 0.6875rem;
 		line-height: 1;
 		color: var(--sub);
 	}
@@ -279,7 +279,7 @@
 	}
 	.edited {
 		margin-left: auto;
-		font-size: 13px;
+		font-size: 0.8125rem;
 		color: var(--muted);
 	}
 	.main > .edited {
@@ -346,7 +346,7 @@
 		min-width: 0;
 	}
 	.name {
-		font: 400 24px/1.15 var(--disp);
+		font: 400 1.5rem/1.15 var(--disp);
 		color: var(--text);
 		text-decoration: none;
 		overflow-wrap: anywhere;
@@ -362,7 +362,7 @@
 		color: var(--acc2);
 	}
 	.meta {
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.vocations {
@@ -389,7 +389,7 @@
 		border-radius: 999px;
 		background: var(--chip);
 		color: var(--text2);
-		font-size: 12px;
+		font-size: 0.75rem;
 	}
 	.select select {
 		min-height: 44px;
@@ -399,7 +399,7 @@
 		background: var(--panel);
 		color: var(--sub);
 		font: inherit;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.select.grow {
 		flex: 1;
@@ -421,7 +421,7 @@
 		min-height: 44px;
 		border-radius: 999px;
 		cursor: pointer;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	button:disabled {
 		opacity: 0.6;
@@ -482,7 +482,7 @@
 	.error {
 		margin: 0;
 		padding: 0 16px 14px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--acc2);
 	}
 </style>

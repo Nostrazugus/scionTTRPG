@@ -98,7 +98,7 @@
 
 <style>
 	.name {
-		font: 400 20px/1.3 var(--disp);
+		font: 400 1.25rem/1.3 var(--disp);
 		color: var(--text);
 	}
 	.review {

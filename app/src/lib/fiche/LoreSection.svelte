@@ -92,7 +92,7 @@
 <style>
 	.group {
 		margin: 12px 0 -4px;
-		font: 500 14px var(--body);
+		font: 500 0.875rem var(--body);
 		color: var(--sub);
 	}
 	.head {
@@ -103,7 +103,7 @@
 	}
 	.head .group {
 		margin: 0;
-		line-height: 44px;
+		line-height: 2.75rem;
 	}
 	.head p {
 		margin: 0 0 8px;
@@ -130,7 +130,7 @@
 		border: 1px solid var(--line2);
 		display: grid;
 		place-items: center;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.help[open] span,
@@ -142,7 +142,7 @@
 		flex: 1 1 200px;
 		width: auto;
 		min-width: 0;
-		font: 400 20px var(--disp);
+		font: 400 1.25rem var(--disp);
 		color: var(--acc2);
 	}
 	.links {
@@ -175,7 +175,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.legend input {

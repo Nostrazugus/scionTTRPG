@@ -71,7 +71,7 @@
 	}
 	h1 {
 		flex: 1 1 240px;
-		font-size: clamp(26px, 4vw, 34px);
+		font-size: clamp(1.625rem, 4vw, 2.125rem);
 	}
 	.cols {
 		display: grid;

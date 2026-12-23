@@ -79,7 +79,7 @@
 		gap: 12px;
 	}
 	.who p {
-		font-size: 16px;
+		font-size: 1rem;
 		line-height: 1.4;
 		color: var(--text);
 	}
@@ -89,7 +89,7 @@
 	}
 	.by {
 		display: block;
-		font-size: 14px;
+		font-size: 0.875rem;
 		color: var(--sub);
 	}
 	.mj {
@@ -98,7 +98,7 @@
 		border-radius: 999px;
 		background: var(--acc);
 		color: var(--onacc);
-		font-size: 12px;
+		font-size: 0.75rem;
 		font-weight: 600;
 	}
 	.react {

@@ -141,12 +141,12 @@
 		gap: 12px;
 	}
 	h2 {
-		font-size: 28px;
+		font-size: 1.75rem;
 		color: var(--acc2);
 	}
 	h3 {
 		margin: 8px 0 0;
-		font-size: 15px;
+		font-size: 0.9375rem;
 		color: var(--sub);
 		font-weight: 600;
 	}
@@ -158,7 +158,7 @@
 	.faint {
 		margin: 0;
 		color: var(--muted);
-		font-size: 14px;
+		font-size: 0.875rem;
 	}
 	textarea {
 		width: 100%;
@@ -206,7 +206,7 @@
 		background: none;
 		color: var(--sub);
 		cursor: pointer;
-		font-size: 13px;
+		font-size: 0.8125rem;
 	}
 	.error {
 		margin: 0;

@@ -16,7 +16,7 @@
 		border-radius: 999px;
 		background: var(--chip);
 		box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
-		font-size: 14px;
+		font-size: 0.875rem;
 		white-space: nowrap;
 		color: var(--sub);
 	}
