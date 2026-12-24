@@ -42,7 +42,8 @@
 		if (askedTable) untrack(() => void account.useTable(askedTable));
 	});
 	let onlyFavorites = $state(false);
-	let onlyMine = $state(false);
+	let mine = $state(false);
+	const onlyMine = $derived(mine && !!account.character);
 	const owned = $derived(codex && account.character ? ownedEntries(codex, account.character.data ?? {}) : new Set<string>());
 	const personal = $derived((onlyFavorites && account.installed) || onlyMine);
 	/** Masquée par le MJ de la table choisie ; lui la voit encore, grisée. */
@@ -236,7 +237,7 @@
 		<p class="info" aria-busy="true">Ouverture du Codex…</p>
 	{:else}
 		<div class="head">
-		<div class="mine"><AccountBar {codex} {entry} bind:onlyFavorites bind:onlyMine bind:options /></div>
+		<div class="mine"><AccountBar {codex} {entry} bind:onlyFavorites bind:onlyMine={mine} bind:options /></div>
 		<div class="find"><SearchBar bind:terms bind:mode bind:input bind:options {suggest} found={total > 0} onopen={(e) => goto(hrefOf(e))} /></div>
 		</div>
 
@@ -246,7 +247,7 @@
 					<a class={['hit', { on: t.id === tab.id }]} href="#{t.id}">{t.label} <b>{found.get(t.id)!.length}</b></a>
 				{:else}
 					<p class="info">
-						{#if searching}Aucun résultat{onlyFavorites ? ' dans tes favoris' : onlyMine ? ' sur ta fiche' : ' dans le Codex'}.
+						{#if searching}Aucun résultat{onlyFavorites ? ' dans tes favoris' : onlyMine ? ` sur ${account.whose ? `la fiche ${account.whose}` : 'ta fiche'}` : ' dans le Codex'}.
 						{:else if onlyFavorites && !onlyMine}Pas encore de favori : touche l’étoile d’une entrée pour l’ajouter.
 						{:else}Aucune entrée ne correspond.{/if}
 						{#each corrections() as c (c.from)}

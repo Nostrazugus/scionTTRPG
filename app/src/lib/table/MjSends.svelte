@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { keep } from '#lib/kept.svelte.ts';
 	import { cancelSend, listSends, sendTo, watchSends, type Send, type Sent } from '#lib/supabase/sends.ts';
 	import { say } from '#lib/ui/toasts.svelte.ts';
 	import { relativeTime } from '#lib/time.ts';
@@ -22,22 +23,20 @@
 	}
 	$effect(() => watchSends({ table: tableId }, () => void load()));
 
-	let kind = $state<Sent['kind']>('condition');
+	/** L'envoi en préparation. */
+	// svelte-ignore state_referenced_locally
+	const d = keep(`envoi ${tableId}`, {
+		kind: 'condition' as Sent['kind'], name: '', effet: '', resolution: '', chosen: [] as string[],
+		label: '', amounts: {} as Record<string, number | null>
+	});
 	let error = $state('');
 	let busy = $state(false);
 
-	let name = $state('');
-	let effet = $state('');
-	let resolution = $state('');
-	let chosen = $state<string[]>([]);
-	const targets = $derived(characters.filter((c) => chosen.includes(c.id)));
-
-	let label = $state('');
-	let amounts = $state<Record<string, number | null>>({});
-	const gains = $derived(characters.flatMap((c) => ((amounts[c.id] ?? 0) > 0 ? [{ character: c.id, content: { kind: 'xp' as const, amount: Math.floor(amounts[c.id]!), label: label.trim() } }] : [])));
+	const targets = $derived(characters.filter((c) => d.chosen.includes(c.id)));
+	const gains = $derived(characters.flatMap((c) => ((d.amounts[c.id] ?? 0) > 0 ? [{ character: c.id, content: { kind: 'xp' as const, amount: Math.floor(d.amounts[c.id]!), label: d.label.trim() } }] : [])));
 	function everyone(e: Event & { currentTarget: HTMLInputElement }) {
 		const n = e.currentTarget.valueAsNumber;
-		amounts = Object.fromEntries(characters.map((c) => [c.id, Number.isNaN(n) ? null : n]));
+		d.amounts = Object.fromEntries(characters.map((c) => [c.id, Number.isNaN(n) ? null : n]));
 	}
 
 	async function run(fn: () => Promise<void>, ok: string) {
@@ -53,28 +52,28 @@
 		busy = false;
 	}
 	function show(k: Sent['kind']) {
-		kind = k;
+		d.kind = k;
 		error = '';
 	}
 	const names = (ids: string[]) => ids.map((id) => characters.find((c) => c.id === id)?.name ?? 'Personnage parti').join(', ');
 
 	function sendCondition(e: SubmitEvent) {
 		e.preventDefault();
-		if (!name.trim() || !targets.length) return void (error = name.trim() ? 'Choisis au moins un personnage.' : 'Donne un nom à la Condition.');
-		const content: Sent = { kind: 'condition', name: name.trim(), effet: effet.trim(), resolution: resolution.trim() };
+		if (!d.name.trim() || !targets.length) return void (error = d.name.trim() ? 'Choisis au moins un personnage.' : 'Donne un nom à la Condition.');
+		const content: Sent = { kind: 'condition', name: d.name.trim(), effet: d.effet.trim(), resolution: d.resolution.trim() };
 		void run(async () => {
 			await sendTo(tableId, targets.map((c) => ({ character: c.id, content })));
-			name = effet = resolution = '';
-			chosen = [];
-		}, `« ${content.name} » envoyée à ${names(chosen)}.`);
+			d.name = d.effet = d.resolution = '';
+			d.chosen = [];
+		}, `« ${content.name} » envoyée à ${names(targets.map((c) => c.id))}.`);
 	}
 	function sendXp(e: SubmitEvent) {
 		e.preventDefault();
 		if (!gains.length) return void (error = 'Donne de l’XP à au moins un personnage.');
 		void run(async () => {
 			await sendTo(tableId, gains);
-			amounts = {};
-			label = '';
+			d.amounts = {};
+			d.label = '';
 		}, `XP envoyée à ${names(gains.map((g) => g.character))}.`);
 	}
 
@@ -99,23 +98,23 @@
 
 <div class="sends">
 	<div class="kinds" role="group" aria-label="Quoi envoyer">
-		<button type="button" aria-pressed={kind === 'condition'} onclick={() => show('condition')}>Une Condition</button>
-		<button type="button" aria-pressed={kind === 'xp'} onclick={() => show('xp')}>De l’XP</button>
+		<button type="button" aria-pressed={d.kind === 'condition'} onclick={() => show('condition')}>Une Condition</button>
+		<button type="button" aria-pressed={d.kind === 'xp'} onclick={() => show('xp')}>De l’XP</button>
 	</div>
 
 	{#if !characters.length}
 		<p class="hint">Aucun joueur n’a encore de personnage actif à cette table.</p>
-	{:else if kind === 'condition'}
+	{:else if d.kind === 'condition'}
 		<form onsubmit={sendCondition}>
-			<label class="field">Nom <input type="text" bind:value={name} maxlength="120" placeholder="Maudit par la Norne" /></label>
+			<label class="field">Nom <input type="text" bind:value={d.name} maxlength="120" placeholder="Maudit par la Norne" /></label>
 			<div class="two">
-				<label class="field">Description <textarea bind:value={effet} rows="3" maxlength="4000"></textarea></label>
-				<label class="field">Résolution <textarea bind:value={resolution} rows="3" maxlength="4000"></textarea></label>
+				<label class="field">Description <textarea bind:value={d.effet} rows="3" maxlength="4000"></textarea></label>
+				<label class="field">Résolution <textarea bind:value={d.resolution} rows="3" maxlength="4000"></textarea></label>
 			</div>
 			<fieldset>
 				<legend>À qui</legend>
 				{#each characters as c (c.id)}
-					<label class={['who', { on: chosen.includes(c.id) }]}><input type="checkbox" value={c.id} bind:group={chosen} /> {c.name} <span>{c.player}</span></label>
+					<label class={['who', { on: d.chosen.includes(c.id) }]}><input type="checkbox" value={c.id} bind:group={d.chosen} /> {c.name} <span>{c.player}</span></label>
 				{/each}
 			</fieldset>
 			<button class="btn primary" disabled={busy}>Envoyer la Condition</button>
@@ -123,13 +122,13 @@
 	{:else}
 		<form onsubmit={sendXp}>
 			<div class="two">
-				<label class="field">Séance <input type="text" bind:value={label} maxlength="120" placeholder="Séance 12" /></label>
+				<label class="field">Séance <input type="text" bind:value={d.label} maxlength="120" placeholder="Séance 12" /></label>
 				<label class="field">La même XP pour tous <input type="number" min="0" max="999" inputmode="numeric" placeholder="0" oninput={everyone} /></label>
 			</div>
 			<fieldset class="amounts">
 				<legend>Ou joueur par joueur</legend>
 				{#each characters as c (c.id)}
-					<label><span class="name">{c.name} <span>{c.player}</span></span> <input type="number" min="0" max="999" inputmode="numeric" placeholder="0" bind:value={amounts[c.id]} /> XP</label>
+					<label><span class="name">{c.name} <span>{c.player}</span></span> <input type="number" min="0" max="999" inputmode="numeric" placeholder="0" bind:value={d.amounts[c.id]} /> XP</label>
 				{/each}
 			</fieldset>
 			<button class="btn primary" disabled={busy}>Envoyer l’XP</button>

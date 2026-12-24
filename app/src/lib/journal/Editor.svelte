@@ -35,6 +35,8 @@
 		busy = false;
 	}
 	const publish = () => act(w.entry ? 'Non enregistré' : 'Non publié', async () => onclose(await w.publish()));
+	/** « Annuler » sur un article publié : on demande avant de jeter les changements. */
+	let leaving = $state(false);
 	const close = () => act('Brouillon non enregistré', async () => { await w.close(); onclose(); });
 
 	/* ---------- Mise en forme ---------- */
@@ -166,9 +168,14 @@
 		<p class="eyebrow">{w.entry ? 'Modifier' : d.visibility === 'cache' ? 'Texte caché' : 'Nouvel article'}</p>
 		<h1>{d.title || 'Raconter la séance'}</h1>
 	</div>
-	{#if !w.entry}<SavePill status={w.status} />{:else if w.dirty}<span class="sub">Modifications non enregistrées</span>{/if}
-	<button type="button" class="btn quiet" aria-pressed={preview} onclick={() => (preview = !preview)}>{preview ? 'Revenir au texte' : 'Aperçu'}</button>
-	<button type="button" class="btn quiet" disabled={busy} onclick={close}>{w.entry ? 'Annuler' : 'Fermer'}</button>
+	{#if leaving && w.dirty}
+		<button type="button" class="btn quiet" disabled={busy} onclick={close}>Abandonner mes changements</button>
+		<button type="button" class="btn quiet" onclick={() => (leaving = false)}>Continuer à écrire</button>
+	{:else}
+		{#if !w.entry}<SavePill status={w.status} />{:else if w.dirty}<span class="sub">Modifications non enregistrées</span>{/if}
+		<button type="button" class="btn quiet" aria-pressed={preview} onclick={() => (preview = !preview)}>{preview ? 'Revenir au texte' : 'Aperçu'}</button>
+		<button type="button" class="btn quiet" disabled={busy} onclick={() => (w.entry && w.dirty ? (leaving = true) : close())}>{w.entry ? 'Annuler' : 'Fermer'}</button>
+	{/if}
 	<button type="button" class="btn primary" disabled={busy || sending || !d.body.trim()} onclick={publish}>{publishLabel}</button>
 </header>
 {#if error || w.error}<p role="alert">{error || w.error}</p>{/if}

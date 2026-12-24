@@ -1,5 +1,4 @@
 import { supabase } from './client.ts';
-import type { CharacterRow } from '#lib/fiche/types.ts';
 
 /** Une ligne rattachée à une entrée du Codex. `entry` est son adresse, `entry_name` sert à la retrouver si elle change. */
 export interface Attached {
@@ -83,10 +82,4 @@ export async function closeReport(id: string) {
 	const { data, error } = await supabase.from('codex_reports').update({ done: true }).eq('id', id).select('id');
 	check(error);
 	if (!data?.length) throw new Error('la base a refusé la modification');
-}
-
-export async function listMyCharacters(userId: string): Promise<CharacterRow[]> {
-	const { data, error } = await supabase.from('characters').select('*').eq('owner_id', userId).order('created_at');
-	check(error);
-	return (data ?? []) as CharacterRow[];
 }

@@ -3,6 +3,7 @@
 	import ImageInput from '#lib/ui/ImageInput.svelte';
 	import Lightbox from '#lib/ui/Lightbox.svelte';
 	import { pictures } from '#lib/ui/pictures.svelte.ts';
+	import { removing } from '#lib/undoing.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 
 	/** Le petit portrait de l'en-tête ; sans image, de quoi en choisir une, ou l'initiale. */
@@ -20,6 +21,14 @@
 		open = false;
 		await editor.save();
 		if (!editor.unsaved) await keepOnly(editor.id, next);
+	}
+	/** Dix secondes pour se raviser : le fichier ne part qu'après. */
+	function drop() {
+		open = false;
+		removing(editor, 'le portrait', () => (editor.data.portrait = ''), async () => {
+			await editor.save();
+			if (!editor.unsaved) await keepOnly(editor.id, editor.data.portrait ?? '');
+		});
 	}
 	async function add(file: File) {
 		busy = true;
@@ -47,7 +56,7 @@
 		{#snippet actions()}
 			{#if editor.editable}
 				<ImageInput label="Changer le portrait" {busy} onpick={add} />
-				<button type="button" class="btn" disabled={busy} onclick={() => replace('')}>Retirer</button>
+				<button type="button" class="btn" disabled={busy} onclick={drop}>Retirer</button>
 			{/if}
 		{/snippet}
 	</Lightbox>

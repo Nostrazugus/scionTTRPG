@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { characterName } from '#lib/fiche/types.ts';
 	import { listMembers, type Member } from '#lib/supabase/tables.ts';
 	import { relativeTime } from '#lib/time.ts';
 	import { account, KIND_LABELS } from './account.svelte.ts';
@@ -44,16 +43,9 @@
 	}
 </script>
 
-{#snippet who()}
-	<select aria-label="Personnage" value={account.characterId} onchange={(e) => account.setCharacter(e.currentTarget.value)}>
-		{#each account.characters as c (c.id)}<option value={c.id}>{characterName(c)}</option>{/each}
-	</select>
-{/snippet}
-
 	<div class={['bar', { bare: !account.userId && !recent.length }]} role="group" aria-label="Mon Codex">
-		{#if account.characters.length}
-			<span class="wide">{@render who()}</span>
-			<button type="button" class={{ on: onlyMine }} aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>Mon personnage</button>
+		{#if account.character}
+			<button type="button" class={{ on: onlyMine }} aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>{account.whose ? `Fiche ${account.whose}` : 'Mon personnage'}</button>
 		{/if}
 		{#if account.userId && account.installed}
 			<button type="button" class={{ on: onlyFavorites }} aria-pressed={onlyFavorites} onclick={() => (onlyFavorites = !onlyFavorites)}>★ <span class="wide">Mes favoris</span><span class="phone">Favoris</span>{favorites ? ` (${favorites})` : ''}</button>
@@ -83,7 +75,6 @@
 			{#each TOGGLES as t (t.key)}
 				<label class="check"><input type="checkbox" checked={options[t.key]} onchange={(e) => (options = { ...options, [t.key]: e.currentTarget.checked })} /> {t.label}</label>
 			{/each}
-			{#if account.characters.length}<label class="check">Personnage {@render who()}</label>{/if}
 		</section>
 	{/if}
 	{#if account.error}<p class="error">{account.error}</p>{/if}
@@ -113,7 +104,7 @@
 						<li>
 							<div>{KIND_LABELS[kind]} : <b>{row.entry_name}</b>{#if row.body}<p>{row.body}</p>{/if}</div>
 							{#if entry}<button type="button" onclick={() => run(() => account.reattach(kind, row, entry))}>Rattacher à « {entry.name} »</button>{/if}
-							<button type="button" onclick={() => run(() => account.forget(kind, row))}>Supprimer</button>
+							<button type="button" onclick={() => run(() => account.remove(kind, row))}>Supprimer</button>
 						</li>
 					{/each}
 				</ul>

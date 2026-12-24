@@ -62,6 +62,8 @@ export function characterName(row: CharacterRow): string {
 	if (row.name && row.name !== '(Sans nom)') return row.name;
 	return 'Sans nom';
 }
+/** « de Brann », « d’Aliénor ». */
+export const of = (name: string) => (/^[aeiouœæ]/i.test(name.normalize('NFD')) ? `d’${name}` : `de ${name}`);
 
 export interface Level {
 	id: 'legende' | 'conscience' | 'heritage';

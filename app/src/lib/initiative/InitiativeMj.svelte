@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Die, Setup } from '#lib/fiche/dice.ts';
+	import { keep } from '#lib/kept.svelte.ts';
 	import Stepper from '#lib/fiche/Stepper.svelte';
 	import { add, back, leave, move, next, position, setScore, show, start, swaps, take, taker, type Entry, type Slot, type Track } from './initiative.ts';
 	import InitiativeList from './InitiativeList.svelte';
@@ -7,6 +8,7 @@
 
 	/** Pour le MJ : préparer le combat, puis faire avancer la piste. */
 	interface Props {
+		tableId: string;
 		track: Track | null;
 		/** Dernier changement pas arrivé chez les joueurs. */
 		error?: string;
@@ -17,19 +19,19 @@
 		waiting?: { id: string; name: string; pool: number }[];
 		onwaited?: (id: string) => void;
 	}
-	let { track, error = '', characters, onchange, onroll, waiting = [], onwaited }: Props = $props();
+	let { tableId, track, error = '', characters, onchange, onroll, waiting = [], onwaited }: Props = $props();
 
 	/* Préparation */
-	let scores = $state<Record<string, number | null>>({});
-	let npcs = $state<Entry[]>([]);
+	// svelte-ignore state_referenced_locally
+	const plan = keep(`combat ${tableId}`, { scores: {} as Record<string, number | null>, npcs: [] as Entry[] });
 	const ready = $derived([
-		...characters.flatMap((c): Entry[] => (typeof scores[c.id] === 'number' ? [{ id: c.id, name: c.name, side: 'pj', shown: true, score: Math.max(0, Math.floor(scores[c.id]!)) }] : [])),
-		...npcs
+		...characters.flatMap((c): Entry[] => (typeof plan.scores[c.id] === 'number' ? [{ id: c.id, name: c.name, side: 'pj', shown: true, score: Math.max(0, Math.floor(plan.scores[c.id]!)) }] : [])),
+		...plan.npcs
 	]);
 	function begin() {
 		onchange(start(ready));
-		scores = {};
-		npcs = [];
+		plan.scores = {};
+		plan.npcs = [];
 	}
 
 	/* Combat */
@@ -91,21 +93,21 @@
 			<p>Entre les succès de chacun. Vide : il ne participe pas.</p>
 			<div class="pcs">
 				{#each characters as c (c.id)}
-					<label><span>{c.name} <small>{c.player}</small></span> <input type="number" min="0" max="99" inputmode="numeric" placeholder="–" bind:value={scores[c.id]} /></label>
+					<label><span>{c.name} <small>{c.player}</small></span> <input type="number" min="0" max="99" inputmode="numeric" placeholder="–" bind:value={plan.scores[c.id]} /></label>
 				{/each}
 			</div>
 		</section>
 		<section>
 			<h3>PNJ</h3>
-			{#if npcs.length}
+			{#if plan.npcs.length}
 				<ul>
-					{#each npcs as n, i (n)}
-						<li><b>{n.score}</b> <span>{n.name}</span> <button type="button" class="link" onclick={() => npcs.splice(i, 1)}>Retirer</button></li>
+					{#each plan.npcs as n, i (n)}
+						<li><b>{n.score}</b> <span>{n.name}</span> <button type="button" class="link" onclick={() => plan.npcs.splice(i, 1)}>Retirer</button></li>
 					{/each}
 				</ul>
 			{/if}
-			{@render expected((e) => npcs.push(e))}
-			<NpcForm onadd={(e) => npcs.push(e)} {onroll} />
+			{@render expected((e) => plan.npcs.push(e))}
+			<NpcForm onadd={(e) => plan.npcs.push(e)} {onroll} />
 		</section>
 		<button type="button" class="btn primary big" disabled={ready.length < 2} onclick={begin}>Commencer le combat</button>
 	{:else}
@@ -127,9 +129,9 @@
 		{@render expected((e) => onchange(add(track!, e)))}
 		{#if adding}
 			{#each absent as c (c.id)}
-				<form class="late" onsubmit={(e) => { e.preventDefault(); join({ id: c.id, name: c.name, side: 'pj', shown: true, score: Math.max(0, Math.floor(scores[c.id] ?? 0)) }); scores[c.id] = null; }}>
-					<label class="field">{c.name}, succès <input type="number" min="0" max="99" inputmode="numeric" placeholder="0" bind:value={scores[c.id]} /></label>
-					<button class="btn" disabled={typeof scores[c.id] !== 'number'}>Ajouter</button>
+				<form class="late" onsubmit={(e) => { e.preventDefault(); join({ id: c.id, name: c.name, side: 'pj', shown: true, score: Math.max(0, Math.floor(plan.scores[c.id] ?? 0)) }); plan.scores[c.id] = null; }}>
+					<label class="field">{c.name}, succès <input type="number" min="0" max="99" inputmode="numeric" placeholder="0" bind:value={plan.scores[c.id]} /></label>
+					<button class="btn" disabled={typeof plan.scores[c.id] !== 'number'}>Ajouter</button>
 				</form>
 			{/each}
 			<NpcForm onadd={join} {onroll} />

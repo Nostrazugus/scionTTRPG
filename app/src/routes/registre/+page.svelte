@@ -223,7 +223,7 @@
 		{/if}
 		{#if wins.has('initiative')}
 			<FloatPanel title="Initiative" what="l’initiative" top={wins.top} bottom={16} right={wins.right('initiative')} place={tray.prefs.placeInitiative} onplace={(at) => tray.setPref('placeInitiative', at)} onclose={() => wins.close('initiative')}>
-				<InitiativeMj track={c.initiative.track} error={c.initiative.error} characters={people} onchange={(t) => c?.setTrack(t)} onroll={rollNpc} waiting={c.waiting} onwaited={(x) => { if (c) c.waiting = c.waiting.filter((w) => w.id !== x); }} />
+				<InitiativeMj tableId={c.table.id} track={c.initiative.track} error={c.initiative.error} characters={people} onchange={(t) => c?.setTrack(t)} onroll={rollNpc} waiting={c.waiting} onwaited={(x) => { if (c) c.waiting = c.waiting.filter((w) => w.id !== x); }} />
 			</FloatPanel>
 		{/if}
 	{/if}

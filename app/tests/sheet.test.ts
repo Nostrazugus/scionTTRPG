@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyChemins, competenceTaken, deedState, nameGuideCascade, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
 import { COMPETENCES, prepareSheet, readExport, sameContent, fitSegments } from '../src/lib/fiche/sheet.ts';
+import { of } from '../src/lib/fiche/types.ts';
 
 test('ouvrir une fiche ne perd aucun champ, même inconnu ou pas encore repris', () => {
 	const raw = {
@@ -150,4 +151,8 @@ test('Barre de Vie : réduire les cases ne perd pas les Blessures déjà notées
 	f.segmentDefinition.Meurtri.count = 3;
 	fitSegments(f);
 	assert.deepEqual(f.segments[0].marks.Meurtri.map((m) => m.checked), [false, true, false]);
+});
+
+test('nom d’un personnage après « de »', () => {
+	assert.deepEqual(['Brann', 'Aliénor', 'Éole', 'Hilda', 'Œdipe'].map(of), ['de Brann', 'd’Aliénor', 'd’Éole', 'de Hilda', 'd’Œdipe']);
 });

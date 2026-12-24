@@ -32,7 +32,7 @@
 	const route = $derived(page.route.id);
 	const param = (name: string) => page.url.searchParams.get(name) ?? '';
 	const asked = $derived(route === '/table' ? param('code') : param('table'));
-	const char = $derived(route === '/fiche' ? param('char') : '');
+	const char = $derived(route === '/fiche' || route === '/codex' ? param('char') : '');
 
 	/* ---------- Tables ---------- */
 	let tables: TableRow[] = $state.raw([]);
@@ -130,11 +130,17 @@
 	/** Celui de la fiche ouverte, sinon le dernier ouvert à cette table. */
 	const current = $derived(listed.find((c) => c.id === char) ?? kept.find((c) => c.id === last[tableId]) ?? mine.find((c) => (c.status ?? 'actif') === 'actif') ?? mine[0]);
 	const who = $derived(current ? characterName(current) : '');
+	/** Le Codex parle de ce personnage : ses ✓ et son filtre viennent de sa fiche. */
+	$effect(() => {
+		account.character = current;
+	});
 
 	/* ---------- Adresses ---------- */
 	const at = (to: '/fiche' | '/journal' | '/registre' | '/codex', code: string, more = '') => `${resolve(to)}?table=${encodeURIComponent(code)}${more}`;
 	const tableHref = (code: string) => `${resolve('/table')}?code=${encodeURIComponent(code)}`;
 	const sheetHref = (code: string, id: string) => at('/fiche', code, `&char=${encodeURIComponent(id)}`);
+	/** Changer de personnage ouvre sa fiche, sauf dans le Codex, qui reste où il est. */
+	const pickHref = (code: string, id: string) => (route === '/codex' ? at('/codex', code, `&char=${encodeURIComponent(id)}${page.url.hash}`) : sheetHref(code, id));
 	/** Changer de table garde la même page quand elle existe là-bas. */
 	function sameHref(t: TableRow) {
 		if (route === '/journal') return at('/journal', t.code);
@@ -233,11 +239,11 @@
 	{#if table}
 		{#if mine.length}
 			<h2>Tes personnages</h2>
-			<ul>{#each mine as c (c.id)}{@render item(sheetHref(table.code, c.id), characterName(c), [rank(c), waiting(c.id) && `${waiting(c.id)} envoi${waiting(c.id) > 1 ? 's' : ''} du MJ`].filter(Boolean).join(' · '), c.id === current?.id, initial(characterName(c)))}{/each}</ul>
+			<ul>{#each mine as c (c.id)}{@render item(pickHref(table.code, c.id), characterName(c), [rank(c), waiting(c.id) && `${waiting(c.id)} envoi${waiting(c.id) > 1 ? 's' : ''} du MJ`].filter(Boolean).join(' · '), c.id === current?.id, initial(characterName(c)))}{/each}</ul>
 		{:else if !isMj}<p class="none">Tu n’as pas encore de personnage à cette table. <a href={tableHref(table.code)}>Crée-le depuis la Table.</a></p>{/if}
 		{#if others.length}
 			<h2>{isMj ? 'Les personnages des joueurs' : 'Le reste du groupe'}</h2>
-			<ul>{#each others as c (c.id)}{@render item(sheetHref(table.code, c.id), characterName(c), `${owner(c)} · lecture seule`, c.id === current?.id, initial(characterName(c)))}{/each}</ul>
+			<ul>{#each others as c (c.id)}{@render item(pickHref(table.code, c.id), characterName(c), `${owner(c)} · lecture seule`, c.id === current?.id, initial(characterName(c)))}{/each}</ul>
 		{:else if isMj && !mine.length}<p class="none">Aucun personnage à cette table pour l’instant.</p>{/if}
 	{/if}
 {/snippet}

@@ -81,7 +81,7 @@
 	<li>
 		<a href="#{e.id}">
 			<span class="what"><b>{e.name}</b><small>{where(e)}</small></span>
-			{#if owned.has(e.id)}<span class="mine">Sur ta fiche</span>{/if}
+			{#if owned.has(e.id)}<span class="mine">Sur {account.whose ? `la fiche ${account.whose}` : 'ta fiche'}</span>{/if}
 		</a>
 	</li>
 {/snippet}
