@@ -103,7 +103,7 @@
 		{/if}
 		{#if owned || account.has('codex_hidden', entry.id)}
 			<p class="tags">
-				{#if owned}<span>✓ sur ma fiche</span>{/if}
+				{#if owned}<span>✓ sur {account.whose ? `la fiche ${account.whose}` : 'ma fiche'}</span>{/if}
 				{#if account.has('codex_hidden', entry.id)}<span>Masquée aux joueurs</span>{/if}
 			</p>
 		{/if}

@@ -62,7 +62,7 @@
 					<li>
 						<a href={href(e)} onclick={(event) => onchoose(event, e)} class={{ on: e === current, dim: account.has('codex_hidden', e.id) }} aria-current={e === current ? 'true' : undefined}>
 							<span class="name"><Highlight text={e.name} {query} {options} /></span>
-							{#if owned.has(e.id)}<span class="mark" title="Sur ma fiche">✓</span>{/if}
+							{#if owned.has(e.id)}<span class="mark" title="Sur {account.whose ? `la fiche ${account.whose}` : 'ma fiche'}">✓</span>{/if}
 							{#if account.has('codex_favorites', e.id)}<span class="mark" title="Favori">★</span>{/if}
 						</a>
 					</li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { keep } from '#lib/kept.svelte.ts';
 	import { addComment, deleteComment, editComment, type Article, type Comment } from '#lib/supabase/journal.ts';
 	import ArticleText from './ArticleText.svelte';
 	import { moment } from './journal.ts';
@@ -8,30 +9,36 @@
 	const roots = $derived(a.comments.filter((c) => !c.parent_id));
 	const replies = (id: string) => a.comments.filter((c) => c.parent_id === id);
 
-	let text = $state('');
-	/** Un seul geste ouvert à la fois. */
-	let open = $state<{ what: 'reply' | 'edit' | 'remove'; id: string } | null>(null);
-	let words = $state('');
+	/** Commentaire, réponse ou correction en cours ; un seul geste ouvert à la fois. */
+	type Open = { what: 'reply' | 'edit' | 'remove'; id: string } | null;
+	// svelte-ignore state_referenced_locally
+	const mine = keep(`commentaire ${j.me} ${a.id}`, { text: '', open: null as Open, words: '' });
+	if (mine.open?.what === 'remove') mine.open = null;
+	/** Le champ prend le curseur quand on vient de l'ouvrir, pas quand on le retrouve. */
+	let asked = false;
 	let busy = $state(false);
 	let error = $state('');
-	const is = (what: 'reply' | 'edit' | 'remove', id: string) => open?.what === what && open.id === id;
+	const is = (what: 'reply' | 'edit' | 'remove', id: string) => mine.open?.what === what && mine.open.id === id;
 	function start(what: 'reply' | 'edit' | 'remove', c: Comment) {
-		open = { what, id: c.id };
-		words = what === 'edit' ? c.body : '';
+		asked = true;
+		mine.open = { what, id: c.id };
+		mine.words = what === 'edit' ? c.body : '';
 		error = '';
 	}
-	async function act(job: () => Promise<unknown>) {
-		if (busy) return false;
+	function shut() {
+		mine.open = null;
+		mine.words = '';
+	}
+	async function act(job: () => Promise<unknown>, done = shut) {
+		if (busy) return;
 		busy = true;
 		error = '';
 		try {
 			await job();
-			open = null;
+			done();
 			await j.reload();
-			return true;
 		} catch (e) {
 			error = `Non enregistré : ${(e as Error).message}.`;
-			return false;
 		} finally {
 			busy = false;
 		}
@@ -42,21 +49,24 @@
 			send();
 		}
 	};
-	async function publish() {
-		const body = text.trim();
-		if (body && (await act(() => addComment(a.id, j.me, body, null)))) text = '';
+	function publish() {
+		const body = mine.text.trim();
+		// Une réponse commencée ailleurs reste ouverte.
+		if (body) void act(() => addComment(a.id, j.me, body, null), () => void (mine.text = ''));
 	}
 	const send = (c: Comment) => {
-		const body = words.trim();
-		if (body) void act(() => (open?.what === 'edit' ? editComment(c.id, body) : addComment(a.id, j.me, body, c.id)));
+		const body = mine.words.trim();
+		if (body) void act(() => (mine.open?.what === 'edit' ? editComment(c.id, body) : addComment(a.id, j.me, body, c.id)));
 	};
-	const focus = (el: HTMLElement) => el.focus();
+	const focus = (el: HTMLElement) => {
+		if (asked) el.focus();
+	};
 </script>
 
 {#snippet writer(c: Comment, label: string)}
 	<form class="write" onsubmit={(e) => { e.preventDefault(); send(c); }}>
-		<textarea class="plain" rows="2" aria-label={label} placeholder={label} bind:value={words} onkeydown={keys(() => send(c))} {@attach focus}></textarea>
-		<div class="row"><button class="btn" disabled={busy || !words.trim()}>{open?.what === 'edit' ? 'Enregistrer' : 'Répondre'}</button><button type="button" class="btn quiet" onclick={() => (open = null)}>Annuler</button></div>
+		<textarea class="plain" rows="2" aria-label={label} placeholder={label} bind:value={mine.words} onkeydown={keys(() => send(c))} {@attach focus}></textarea>
+		<div class="row"><button class="btn" disabled={busy || !mine.words.trim()}>{mine.open?.what === 'edit' ? 'Enregistrer' : 'Répondre'}</button><button type="button" class="btn quiet" onclick={shut}>Annuler</button></div>
 	</form>
 {/snippet}
 
@@ -68,7 +78,7 @@
 		{:else}
 			<ArticleText text={c.body} {codex} short />
 			{#if is('remove', c.id)}
-				<div class="row"><button type="button" class="btn primary" disabled={busy} onclick={() => act(() => deleteComment(c.id))}>Confirmer : supprimer</button><button type="button" class="btn quiet" onclick={() => (open = null)}>Garder</button></div>
+				<div class="row"><button type="button" class="btn primary" disabled={busy} onclick={() => act(() => deleteComment(c.id))}>Confirmer : supprimer</button><button type="button" class="btn quiet" onclick={shut}>Garder</button></div>
 			{:else}
 				<div class="acts">
 					<button type="button" class="go" onclick={() => start('reply', c)}>Répondre</button>
@@ -88,9 +98,9 @@
 		{const list = $derived(replies(c.id))}
 		{#if list.length}<div class="replies">{#each list as r (r.id)}{@render one(r)}{/each}</div>{/if}
 	{/each}
-	<form class="write" onsubmit={(e) => { e.preventDefault(); void publish(); }}>
-		<textarea class="plain" rows="2" aria-label="Écrire un commentaire" placeholder="Écrire un commentaire…" bind:value={text} onkeydown={keys(() => void publish())}></textarea>
-		<button class="btn" disabled={busy || !text.trim()}>Commenter</button>
+	<form class="write" onsubmit={(e) => { e.preventDefault(); publish(); }}>
+		<textarea class="plain" rows="2" aria-label="Écrire un commentaire" placeholder="Écrire un commentaire…" bind:value={mine.text} onkeydown={keys(publish)}></textarea>
+		<button class="btn" disabled={busy || !mine.text.trim()}>Commenter</button>
 	</form>
 	{#if error}<p role="alert">{error}</p>{/if}
 </section>

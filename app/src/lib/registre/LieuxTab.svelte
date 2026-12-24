@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tray } from '#lib/fiche/dice.svelte.ts';
+	import { getRemover } from '#lib/undoing.svelte.ts';
 	import Images from './Images.svelte';
 	import Links from './Links.svelte';
 	import Listing from './Listing.svelte';
@@ -18,6 +19,7 @@
 
 	let { c, id, editing, onedit }: { c: Campaign; id: string; editing: boolean; onedit: (on: boolean) => void } = $props();
 	const l = $derived(c.get('lieux', id));
+	const remove = getRemover();
 	const items = $derived(c.of('lieux').sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true })));
 	const suggestion = $derived(l ? undefined : c.suggested.find((s) => s.id === id));
 	const zones = $derived([...new Set(c.data.lieux.map((x) => x.zone).filter(Boolean))]);
@@ -78,7 +80,7 @@
 						<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>
 						{#if !c.archived}<RevealTo {c} kind="lieux" e={l} />{/if}
 						<button type="button" class="btn quiet" onclick={() => c.copy('lieux', l.id)}>Copier</button>
-						{#if place(l)}<button type="button" class="btn quiet" onclick={() => (l.lat = l.lng = '')}>Retirer de la carte</button>{/if}
+						{#if place(l)}<button type="button" class="btn quiet" onclick={() => remove(`la place de « ${l.nom || 'ce lieu'} » sur la carte`, () => (l.lat = l.lng = ''))}>Retirer de la carte</button>{/if}
 					</div>
 					<Rich {c} text={l.description} />
 					<div class="two">

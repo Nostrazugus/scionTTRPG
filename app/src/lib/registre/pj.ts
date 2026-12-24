@@ -66,7 +66,8 @@ export function wounds(d: Sheet): { name: string; boxes: { on: boolean; armor: b
 		}))
 	).filter((s) => s.boxes.length);
 }
-export const conditions = (d: Sheet) => d.conditions.filter((c) => c.name && !c.check);
+/** Les Conditions en cours : sur la fiche, une case cochée veut dire « active ». */
+export const conditions = (d: Sheet) => d.conditions.filter((c) => c.name && c.check);
 
 const dots = (v: Dot[]) => v.filter(Boolean).length;
 export const attributes = (d: Sheet) => Object.entries(ATTR_NAMES).map(([key, name]) => ({ name, dots: dots(d.attr[key]) }));

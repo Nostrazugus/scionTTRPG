@@ -48,13 +48,13 @@ export async function getCharacterTable(characterId: string, code: string | null
 	);
 }
 
-/** Rejoindre une table par son code, comme sur le site actuel. */
+/** Rejoindre une table par son code. Déjà membre : rien ne change, son pseudo à cette table reste. */
 export async function joinTable(code: string, userId: string, displayName: string): Promise<TableRow> {
 	const table = await getTableByCode(code.trim().toLowerCase());
 	if (!table) throw new Error("Aucune table avec ce code. Vérifie l'orthographe.");
 	const { error } = await supabase
 		.from('table_members')
-		.upsert({ table_id: table.id, user_id: userId, display_name: displayName }, { onConflict: 'table_id,user_id' });
+		.upsert({ table_id: table.id, user_id: userId, display_name: displayName }, { onConflict: 'table_id,user_id', ignoreDuplicates: true });
 	if (error) throw new Error(error.message);
 	return table;
 }
@@ -247,22 +247,43 @@ export interface QuestStep {
 	position: number;
 }
 
-export async function getQuest(tableId: string): Promise<{ body: string; updated_at: string | null; steps: QuestStep[] }> {
-	const [q, s] = await Promise.all([
-		supabase.from('table_quests').select('body, updated_at').eq('table_id', tableId).maybeSingle(),
-		supabase.from('quest_steps').select('*').eq('table_id', tableId).order('position').order('created_at')
-	]);
-	if (q.error) throw new Error(q.error.message);
-	if (s.error) throw new Error(s.error.message);
-	return { body: q.data?.body ?? '', updated_at: q.data?.updated_at ?? null, steps: (s.data ?? []) as QuestStep[] };
+export interface Quest {
+	body: string;
+	/** Date et auteur du dernier enregistrement ; vides tant que personne n'a écrit. */
+	updated_at: string | null;
+	updated_by: string | null;
+}
+export const NO_QUEST: Quest = { body: '', updated_at: null, updated_by: null };
+const QUEST_COLS = 'body, updated_at, updated_by';
+
+async function readQuest(tableId: string): Promise<Quest> {
+	const { data, error } = await supabase.from('table_quests').select(QUEST_COLS).eq('table_id', tableId).maybeSingle();
+	if (error) throw new Error(error.message);
+	return (data as Quest | null) ?? NO_QUEST;
 }
 
-export async function saveQuest(tableId: string, userId: string, body: string) {
-	const res = await supabase
-		.from('table_quests')
-		.upsert({ table_id: tableId, body, updated_by: userId, updated_at: new Date().toISOString() })
-		.select('table_id');
-	ensureChanged(res, 'la quête');
+export async function getQuest(tableId: string): Promise<{ quest: Quest; steps: QuestStep[] }> {
+	const [quest, s] = await Promise.all([
+		readQuest(tableId),
+		supabase.from('quest_steps').select('*').eq('table_id', tableId).order('position').order('created_at')
+	]);
+	if (s.error) throw new Error(s.error.message);
+	return { quest, steps: (s.data ?? []) as QuestStep[] };
+}
+
+/** Enregistre le texte, sauf si quelqu'un l'a changé depuis la version `known` : rend alors le sien, sans l'écraser. */
+export async function saveQuest(tableId: string, userId: string, body: string, known: string | null): Promise<{ saved: boolean; quest: Quest }> {
+	const row = { body, updated_by: userId, updated_at: new Date().toISOString() };
+	const from = supabase.from('table_quests');
+	const { data, error } = known
+		? await from.update(row).eq('table_id', tableId).eq('updated_at', known).select(QUEST_COLS).maybeSingle()
+		: await from.insert({ table_id: tableId, ...row }).select(QUEST_COLS).single();
+	if (data) return { saved: true, quest: data as Quest };
+	// Ligne déjà là : un premier texte est arrivé entre-temps.
+	if (error && error.code !== '23505') throw new Error(error.message);
+	const quest = await readQuest(tableId);
+	if (!quest.updated_at || quest.updated_at === known) throw new Error('la base a refusé la quête');
+	return { saved: false, quest };
 }
 
 export async function addQuestStep(tableId: string, body: string, position: number): Promise<QuestStep> {
@@ -277,6 +298,10 @@ export async function setQuestStepValidated(id: string, validated: boolean) {
 
 export async function deleteQuestStep(id: string) {
 	ensureChanged(await supabase.from('quest_steps').delete().eq('id', id).select('id'), 'la suppression');
+}
+/** Remet une étape supprimée, telle qu'elle était. */
+export async function restoreQuestStep(step: QuestStep) {
+	ensureChanged(await supabase.from('quest_steps').insert(step).select('id'), 'de remettre l’étape');
 }
 
 /** Pseudo propre à cette table. */

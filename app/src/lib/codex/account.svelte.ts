@@ -1,9 +1,8 @@
-import type { CharacterRow } from '#lib/fiche/types.ts';
+import { characterName, of, type CharacterRow } from '#lib/fiche/types.ts';
 import { listMyTables, type TableRow } from '#lib/supabase/tables.ts';
 import {
 	closeReport,
 	listAttached,
-	listMyCharacters,
 	listReports,
 	moveAttached,
 	NotInstalled,
@@ -15,10 +14,10 @@ import {
 	type Owner,
 	type Report
 } from '#lib/supabase/codex.ts';
+import { complain, toasts } from '#lib/ui/toasts.svelte.ts';
 import type { Codex, Entry } from './catalog.ts';
 
 const TABLE = 'scion-codex-table';
-const CHARACTER = 'scion-codex-personnage';
 const RECENT = 'scion-codex-recents';
 const LAST = 'scion-codex-dernieres';
 
@@ -73,8 +72,8 @@ class CodexAccount {
 	installed = $state(true);
 	error = $state('');
 
-	characters: CharacterRow[] = $state.raw([]);
-	characterId = $state('');
+	/** Celui de la barre du haut, qui le tient à jour. */
+	character = $state.raw<CharacterRow | undefined>();
 	tables: TableRow[] = $state.raw([]);
 	tableId = $state('');
 	recent = $state.raw(readRecent());
@@ -83,7 +82,8 @@ class CodexAccount {
 	rows: Record<Kind, Rows> = $state({ codex_favorites: {}, codex_notes: {}, codex_house_rules: {}, codex_hidden: {} });
 	reports: Report[] = $state.raw([]);
 
-	character = $derived(this.characters.find((c) => c.id === this.characterId));
+	/** « de Brann », « d’Aliénor » : quand la fiche est celle d'un autre joueur (le MJ les lit toutes). */
+	whose = $derived(this.character && this.character.owner_id !== this.userId ? of(characterName(this.character)) : '');
 	table = $derived(this.tables.find((t) => t.id === this.tableId));
 	isMj = $derived(!!this.table && this.table.created_by === this.userId);
 
@@ -104,7 +104,6 @@ class CodexAccount {
 	async load(userId: string, tableId: string) {
 		this.userId = userId;
 		this.error = '';
-		this.characters = [];
 		this.tables = [];
 		this.tableId = '';
 		this.reports = [];
@@ -112,13 +111,6 @@ class CodexAccount {
 		if (!userId) return;
 		const mine = () => this.userId === userId;
 		await Promise.all([
-			this.#try(async () => {
-				const list = await listMyCharacters(userId);
-				if (!mine()) return;
-				this.characters = list;
-				const last = read(CHARACTER);
-				this.characterId = (list.find((c) => c.id === last) ?? list.find((c) => (c.status ?? 'actif') === 'actif') ?? list[0])?.id ?? '';
-			}),
 			this.#try(async () => {
 				const list = await listMyTables(userId);
 				if (!mine()) return;
@@ -139,10 +131,6 @@ class CodexAccount {
 	async useTable(asked: string) {
 		const t = this.tables.find((x) => x.id === asked || x.code === asked);
 		if (t && t.id !== this.tableId) await this.setTable(t.id);
-	}
-	setCharacter(id: string) {
-		this.characterId = id;
-		write(CHARACTER, id);
 	}
 
 	async setTable(id: string) {
@@ -239,6 +227,20 @@ class CodexAccount {
 	async forget(kind: Kind, row: Attached) {
 		await removeAttached(kind, this.#owner(kind), row.entry);
 		delete this.rows[kind][row.entry];
+	}
+	/** Supprime, puis laisse dix secondes pour se raviser. */
+	async remove(kind: Kind, row: Attached) {
+		const owner = this.#owner(kind);
+		await this.forget(kind, row);
+		const back = async () => {
+			await saveAttached(kind, owner, row);
+			if (this.#owner(kind).id === owner.id) this.rows[kind][row.entry] = row;
+		};
+		toasts.offer({
+			text: `Supprimé : ${KIND_LABELS[kind].toLowerCase()} « ${row.entry_name} »`,
+			label: 'Annuler',
+			run: () => void back().catch((e: Error) => complain(`Non rétabli : ${e.message}.`))
+		});
 	}
 }
 

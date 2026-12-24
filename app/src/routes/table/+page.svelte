@@ -22,6 +22,8 @@
 		updateTable,
 		type JournalPreview,
 		type Member,
+		NO_QUEST,
+		type Quest,
 		type QuestStep,
 		type TableCharacter,
 		type TableRow
@@ -44,8 +46,7 @@
 	let members: Member[] = $state([]);
 	let characters: TableCharacter[] = $state([]);
 	let myTables: TableRow[] = $state([]);
-	let questBody = $state('');
-	let questUpdated = $state<string | null>(null);
+	let quest = $state.raw<Quest>(NO_QUEST);
 	let questSteps: QuestStep[] = $state([]);
 	let online: OnlineUser[] = $state([]);
 	let journal: JournalPreview[] = $state([]);
@@ -70,13 +71,12 @@
 			listMembers(t.id),
 			listTableCharacters(t.id),
 			readJournal(t.id),
-			getQuest(t.id).catch(() => ({ body: '', updated_at: null, steps: [] as QuestStep[] })),
+			getQuest(t.id).catch(() => ({ quest: NO_QUEST, steps: [] as QuestStep[] })),
 			listMyTables(me).catch(() => [] as TableRow[])
 		]);
 		members = m;
 		characters = ch;
-		questBody = q.body;
-		questUpdated = q.updated_at;
+		quest = q.quest;
 		questSteps = q.steps;
 		myTables = mt.filter((x) => x.id !== t.id);
 		pinnedValue = t.pinned_message ?? '';
@@ -116,8 +116,7 @@
 			},
 			onquest: () => {
 				getQuest(tableId).then((q) => {
-					questBody = q.body;
-					questUpdated = q.updated_at;
+					quest = q.quest;
 					questSteps = q.steps;
 				}, () => {});
 			},
@@ -500,7 +499,7 @@
 		<JournalBlock entries={journal} {members} href={journalHref} />
 		</div>
 
-		<QuestBlock tableId={table.id} {me} {isMj} readonly={archived} bind:body={questBody} updatedAt={questUpdated} bind:steps={questSteps} onchanged={() => live?.pingQuest()} />
+		<QuestBlock tableId={table.id} {me} {isMj} readonly={archived} bind:quest bind:steps={questSteps} {nameOf} onchanged={() => live?.pingQuest()} />
 
 		<!-- Liens et Liens du Destin : pour le MJ seulement. -->
 		{#if isMj}<LinksBlock {characters} />{/if}

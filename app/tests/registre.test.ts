@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyArchetype, BLANK, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nextName, prepareRegistre, removeEntity, search, textOf, xpFor, xpGroup, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
 import { ARCHETYPES } from '../src/lib/registre/archetypes.ts';
+import { conditions } from '../src/lib/registre/pj.ts';
+import { prepareSheet } from '../src/lib/fiche/sheet.ts';
 
 const old = () => ({
 	version: 3,
@@ -85,4 +87,8 @@ test('noms cités et séance à venir', () => {
 	assert.deepEqual(citations('Voir [[Skadi]].'), [{ text: 'Voir ', cited: false }, { text: 'Skadi', cited: true }, { text: '.', cited: false }]);
 	const s = (date: string, resume = ''): Seance => ({ ...BLANK.seances(), date, resume });
 	assert.deepEqual([s('2026-12-26'), s('2026-12-22'), s('2026-12-22', 'fini'), s('2026-12-12'), s('')].map((x) => isComing(x, '2026-12-22')), [true, true, false, false, false]);
+});
+test('fiche lue par le MJ : les Conditions actives, et elles seules', () => {
+	const d = prepareSheet({ conditions: [{ name: 'Hématome', check: true }, { name: 'Guérie', check: false }, { name: '', check: true }] }, 'Paul');
+	assert.deepEqual(conditions(d).map((c) => c.name), ['Hématome']);
 });
