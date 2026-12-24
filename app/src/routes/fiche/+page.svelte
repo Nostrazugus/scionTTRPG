@@ -54,7 +54,7 @@
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import { getCharacterTable, type TableRow } from '#lib/supabase/tables.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
-	import { setRemover } from '#lib/undoing.svelte.ts';
+	import { setRemover, touching } from '#lib/undoing.svelte.ts';
 	import DiceIcon from '#lib/ui/DiceIcon.svelte';
 	import LoadError from '#lib/ui/LoadError.svelte';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
@@ -65,6 +65,7 @@
 	let editor = $state.raw<SheetEditor | null>(null);
 	setStars(() => editor);
 	setRemover(() => editor);
+	const touch = touching(() => editor);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
 	let ownerName = $state('');
@@ -290,14 +291,17 @@
 				<button type="button" class="btn" onclick={toggleSession}>Fiche complète</button>
 			</header>
 			{#if inbox}<InboxAlerts {inbox} ongoto={goto} />{/if}
-			<fieldset class="sheet" disabled={locked}><SessionView {editor} {table} {lists} /></fieldset>
+			<fieldset class="sheet" disabled={locked} {@attach touch}><SessionView {editor} {table} {lists} /></fieldset>
 		{:else}
 		<header class="hero">
 			{#key editor}<Portrait {editor} />{/key}
 			<div class="ident">
 				{#if locked}<p class="eyebrow">Lecture seule{ownerName ? ` · ${ownerName}` : ''}</p>{/if}
 				<h1>{data.personnage || 'Sans nom'}</h1>
-				<p class="sub">{subtitle}</p>
+				<div class="under">
+					<p class="sub">{subtitle}</p>
+					<Checks charId={editor.id} checks={checks(data, lists)} ongoto={goto} />
+				</div>
 			</div>
 			<div class="quick">
 				{#if table}<TableReserves {table} />{/if}
@@ -321,24 +325,21 @@
 		<nav class="nav" aria-label="Sections de la fiche" bind:this={tabs}>
 			<AnimatedTabs items={withBadge(families, 'personnage')} value={family.id} label="Familles de sections" idPrefix="famille" onchange={onFamily} />
 			<AnimatedTabs items={withBadge(family.sections, 'conditions')} value={section.id} onchange={goto} label="Sections de {family.label}" variant="underline" idPrefix="section" />
+			<div class="folds">
+				{#if FOLDABLE.has(section.id)}
+					<button type="button" onclick={() => (folds.all = folds.all === false)}>{folds.all === false ? 'Déplier' : 'Replier'} les descriptions</button>
+				{/if}
+				<button type="button" onclick={() => blocs.setAll(blocs.allClosed)}>{blocs.allClosed ? 'Tout déplier' : 'Tout replier'}</button>
+			</div>
 		</nav>
 
 		<SectionBar families={withBadge(families, 'personnage')} family={family.id} sections={withBadge(family.sections, 'conditions')} section={section.id} {tabs} onfamily={onFamily} onsection={goto}>
 			{#if !locked}<button type="button" class="btn primary wide" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
 		</SectionBar>
 
-		<Checks charId={editor.id} checks={checks(data, lists)} ongoto={goto} />
-
-		<div class="folds">
-			{#if FOLDABLE.has(section.id)}
-				<button type="button" onclick={() => (folds.all = folds.all === false)}>{folds.all === false ? 'Déplier' : 'Replier'} les descriptions</button>
-			{/if}
-			<button type="button" onclick={() => blocs.setAll(blocs.allClosed)}>{blocs.allClosed ? 'Tout déplier' : 'Tout replier'}</button>
-		</div>
-
 		<div id="section-panel" class="body" bind:this={panel} role="tabpanel" aria-labelledby="section-{section.id}">
 			{#key section.id}
-				<fieldset class="sheet panel" disabled={locked}>
+				<fieldset class="sheet panel" disabled={locked} {@attach touch}>
 					{#if section.id === 'legende'}
 						<LegendeSection {editor} {lists} {table} />
 					{:else if section.id === 'chemins-vocations'}
@@ -398,7 +399,8 @@
 
 <style>
 	.page {
-		gap: 20px;
+		gap: 16px;
+		padding-top: 24px;
 		/* La pastille d'enregistrement ne recouvre jamais le dernier champ. */
 		padding-bottom: 110px;
 	}
@@ -468,6 +470,9 @@
 		align-items: center;
 		gap: 10px;
 	}
+	.brief .btn {
+		flex-shrink: 0;
+	}
 	.ident {
 		display: flex;
 		flex-direction: column;
@@ -487,6 +492,12 @@
 		line-height: 1.4;
 		color: var(--sub);
 	}
+	.under {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 16px;
+	}
 	/* Sur une ligne si les deux rangées y tiennent. */
 	.nav {
 		display: flex;
@@ -500,7 +511,7 @@
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 0 24px;
-		margin-block: -10px;
+		margin-left: auto;
 	}
 	.folds button {
 		min-height: 44px;
@@ -513,6 +524,18 @@
 	}
 	.folds button:hover {
 		color: var(--text);
+	}
+	/* Les deux rangées d'onglets et « Tout replier » sur la même ligne. */
+	@media (min-width: 1200px) and (max-width: 1500px) {
+		.nav {
+			column-gap: 14px;
+		}
+		.nav :global(.pill button) {
+			padding-inline: 14px;
+		}
+		.nav :global(.underline button) {
+			padding-inline: 11px;
+		}
 	}
 	.panel {
 		animation: focus 0.6s var(--ease-out) both;
@@ -535,6 +558,13 @@
 			order: 1;
 			flex: 1 0 100%;
 			justify-content: space-between;
+			gap: 8px;
+		}
+		.quick .btn {
+			padding-inline: 14px;
+		}
+		.folds {
+			margin-block: -8px;
 		}
 		.sub {
 			font-size: 0.8125rem;

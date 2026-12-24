@@ -8,6 +8,8 @@ export interface Toast {
 	label?: string;
 	run?: () => void;
 	href?: string;
+	/** Un seul message de cette sorte à la fois : le nouveau prend la place de l'ancien. */
+	kind?: string;
 	/** Le message part sans que son bouton ait servi. */
 	onend?: () => void;
 }
@@ -36,7 +38,8 @@ class Toasts {
 		this.#show(t, stay(t));
 	}
 	/** Un message avec une action, qui attend 10 secondes. */
-	offer(t: { text: string; label: string; run: () => void; onend?: () => void }) {
+	offer(t: { text: string; label: string; run: () => void; onend?: () => void; kind?: string }) {
+		if (t.kind) this.list = this.list.filter((x) => x.kind !== t.kind);
 		this.#show({ ...t, bad: false }, UNDO_MS);
 	}
 	/** Un message avec un lien, qui reste jusqu'à ce qu'on le retire. */

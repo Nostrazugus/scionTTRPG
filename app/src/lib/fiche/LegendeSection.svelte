@@ -5,13 +5,14 @@
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import Boxes from './Boxes.svelte';
 	import Choice from './Choice.svelte';
+	import { DEED_STATES, deeds, virtueAxes } from './deeds.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import LevelTrack from './LevelTrack.svelte';
 	import Reminder from './Reminder.svelte';
 	import RemoveButton from './RemoveButton.svelte';
 	import { apotheoseOpen, deedState, divineDiceOpen, LEGEND_MAX, nextDeed, removeEchelle } from './rules.ts';
 	import XpLedger from './XpLedger.svelte';
-	import { newId, type AxisKey, type Resource } from './sheet.ts';
+	import { newId, type Resource } from './sheet.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -32,33 +33,8 @@
 	const held = (key: Resource) => !!table && key !== 'desDivins';
 	const reserve = (key: Resource) => (table && key !== 'desDivins' ? ((key === 'momentum' ? table.momentum : table.collateraux) ?? 0) : d[key]);
 
-	const axes = $derived.by(() => {
-		const virtues = (pantheon: string) => {
-			const p = lists.pantheons?.find((x) => x.nom === pantheon);
-			return [String(p?.vertu1 ?? 'Vertu 1'), String(p?.vertu2 ?? 'Vertu 2')];
-		};
-		const flight = lists.envolees?.find((x) => x.nom === d.envolee);
-		const all: { show: boolean; key: AxisKey; title: string; ends: string[] }[] = [
-			{ show: d.ichorDivin, key: 'vertuAxisDivin', title: 'Vertus du Panthéon Divin', ends: virtues(d.divinitePantheon) },
-			{ show: d.titanide, key: 'vertuAxisTitan', title: 'Vertus du Panthéon du Titan', ends: virtues(d.titanPantheon) },
-			{ show: d.conscienceMythos, key: 'vertuAxisMythos', title: 'Vertus du Mythos', ends: virtues('Mythos') },
-			{ show: d.heritierDraconique, key: 'rememorationAxis', title: 'Remémoration', ends: [String(flight?.chiffre ?? 'Chiffre'), String(flight?.defection ?? 'Défection')] }
-		];
-		return all.filter((a) => a.show);
-	});
-
-	const ACTES = [
-		{ key: 'acteCourt1', label: 'Acte court 1' },
-		{ key: 'acteCourt2', label: 'Acte court 2' },
-		{ key: 'acteCourt3', label: 'Acte court 3' },
-		{ key: 'acteMythos', label: 'Acte Mythos', onlyIf: 'conscienceMythos' },
-		{ key: 'acteLong', label: 'Acte long' },
-		{ key: 'acteGroupe', label: 'Acte de groupe' },
-		{ key: 'acteCouvee', label: 'Acte de Couvée', onlyIf: 'heritierDraconique' },
-		{ key: 'acteMemoriel', label: 'Acte Mémoriel', onlyIf: 'heritierDraconique' },
-		{ key: 'acteDraconique', label: 'Acte Draconique', onlyIf: 'heritierDraconique' }
-	] as const;
-	const actes = $derived(ACTES.filter((a) => !('onlyIf' in a) || d[a.onlyIf]));
+	const axes = $derived(virtueAxes(d, lists));
+	const actes = $derived(deeds(d));
 
 	const STEPS = ['La Séparation', 'Le Seuil', 'La Descente'];
 	const apotheose = [1, 2, 3, 4, 5].map((n) => ({
@@ -70,13 +46,12 @@
 	}));
 
 	const text = (key: string) => String(d[key] ?? '');
-	const DONE = ['à faire', 'réussi', 'réussi', 'échoué'];
 	const GREEN = '#6fc48d';
 	const RED = '#e07a77';
 	const deedFact = (label: string, desc: string, key: string): Fact[] => {
 		const state = deedState(d[key]);
 		if (!state && !text(desc)) return [];
-		return [{ label, value: text(desc), struck: !!state, state: state ? { text: DONE[state], color: state === 3 ? RED : GREEN } : undefined }];
+		return [{ label, value: text(desc), struck: !!state, state: state ? { text: DEED_STATES[state], color: state === 3 ? RED : GREEN } : undefined }];
 	};
 	const level = (label: string, value: number): Fact => ({ label, value, strong: true, color: 'var(--acc2)' });
 	const steps = (n: number) => `${Math.abs(n)} point${Math.abs(n) > 1 ? 's' : ''}`;
@@ -89,7 +64,7 @@
 	<button
 		type="button"
 		class={['tick', { on: state, won: state === 1 || state === 2, lost: state === 3 }]}
-		aria-label="{label} : {DONE[state]}"
+		aria-label="{label} : {DEED_STATES[state]}"
 		onclick={() => (d[key] = nextDeed(d[key]))}
 	></button>
 	<input class={['plain', { struck: state }]} type="text" aria-label="Description : {label}" placeholder="Décris l’acte à accomplir" value={text(desc)} oninput={(e) => (d[desc] = e.currentTarget.value)} />

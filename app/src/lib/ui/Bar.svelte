@@ -24,6 +24,7 @@
 	import { listSends, watchSends, type Send } from '#lib/supabase/sends.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import Counters from '#lib/table/Counters.svelte';
+	import { pageMenu } from './pageMenu.svelte.ts';
 	import TextSizes from './TextSizes.svelte';
 	import ThemeList from './ThemeList.svelte';
 	import TurnNotice from './TurnNotice.svelte';
@@ -298,7 +299,7 @@
 		</button>
 		{#if me}
 			<button type="button" class="account wide" popovertarget="menu-compte" aria-label="Mon compte" title="Mon compte"><span class="letter">{initial(auth.displayName)}</span></button>
-			<button type="button" class="more" popovertarget="menu-plus" aria-label="Thème, taille du texte et compte">⋯</button>
+			<button type="button" class="more" popovertarget="menu-plus" aria-label={pageMenu.items ? `${pageMenu.title}, thème, taille du texte et compte` : 'Thème, taille du texte et compte'}>⋯</button>
 		{/if}
 	</div>
 
@@ -309,7 +310,7 @@
 	</div>
 	<div popover class="menu" id="menu-theme" {onbeforetoggle}><h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /></div>
 	<div popover class="menu small" id="menu-compte" {onbeforetoggle}>{@render user()}</div>
-	<div popover class="menu" id="menu-plus" {onbeforetoggle}><h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /><hr />{@render user()}</div>
+	<div popover class="menu" id="menu-plus" {onbeforetoggle}>{#if pageMenu.items}<h2>{pageMenu.title}</h2><div class="own">{@render pageMenu.items()}</div><hr />{/if}<h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /><hr />{@render user()}</div>
 
 	<!-- Un clic sur le fond, hors du volet, le ferme. -->
 	<dialog bind:this={sheet} aria-labelledby="changer" onclick={(e) => e.target === sheet && sheet?.close()}>
@@ -549,6 +550,9 @@
 		color: var(--text);
 		box-shadow: 0 18px 60px rgb(0 0 0 / 0.6);
 		animation: menu 0.25s var(--ease-out);
+	}
+	.own {
+		padding: 0 0 4px;
 	}
 	.menu.small {
 		width: 260px;

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { toFloat } from '#lib/codex/float.svelte.ts';
+	import { pageMenu } from '#lib/ui/pageMenu.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import { readExport } from './sheet.ts';
 	import type { FicheData } from './types.ts';
 
-	/** « ⋯ » de l'en-tête : le Codex par-dessus la fiche, l'export et l'import. */
+	/** « ⋯ » de l'en-tête : le Codex par-dessus la fiche, l'export et l'import. Sur téléphone, dans le « ⋯ » de la barre. */
 	let { editor, codex }: { editor: SheetEditor; codex: string } = $props();
 	const uid = $props.id();
 	let button: HTMLButtonElement | undefined = $state();
@@ -16,6 +17,13 @@
 		menu!.style.top = `${from.bottom + 8}px`;
 		menu!.style.right = `${Math.max(12, document.documentElement.clientWidth - from.right)}px`;
 	}
+	/** Un choix ferme le menu où il se trouve. */
+	const close = (e: Event) => (e.currentTarget as Element).closest<HTMLElement>('[popover]')?.hidePopover();
+	$effect(() => {
+		pageMenu.title = 'Cette fiche';
+		pageMenu.items = entries;
+		return () => (pageMenu.items = null);
+	});
 	let input: HTMLInputElement | undefined = $state();
 	let dialog: HTMLDialogElement | undefined = $state();
 	let incoming = $state.raw<FicheData | null>(null);
@@ -48,13 +56,14 @@
 	}
 </script>
 
+{#snippet entries()}
+	<a class="entry" href={codex} onclick={(e) => { close(e); toFloat(e); }}>Ouvrir le Codex<small>Par-dessus la fiche</small></a>
+	<button type="button" class="entry" onclick={(e) => { close(e); exportFile(); }}>Exporter la fiche<small>Une copie dans un fichier</small></button>
+	{#if editor.editable}<button type="button" class="entry" onclick={(e) => { close(e); input?.click(); }}>Importer une fiche<small>Remplace celle-ci, annulable</small></button>{/if}
+{/snippet}
+
 <button type="button" class="more" popovertarget="{uid}-menu" aria-label="Codex, export et import" bind:this={button}>⋯</button>
-<!-- Un choix ferme le menu. -->
-<div popover class="menu" id="{uid}-menu" bind:this={menu} {onbeforetoggle}>
-	<a href={codex} onclick={(e) => { menu?.hidePopover(); toFloat(e); }}>Ouvrir le Codex<small>Par-dessus la fiche</small></a>
-	<button type="button" onclick={() => { menu?.hidePopover(); exportFile(); }}>Exporter la fiche<small>Une copie dans un fichier</small></button>
-	{#if editor.editable}<button type="button" onclick={() => { menu?.hidePopover(); input?.click(); }}>Importer une fiche<small>Remplace celle-ci, annulable</small></button>{/if}
-</div>
+<div popover class="menu" id="{uid}-menu" bind:this={menu} {onbeforetoggle}>{@render entries()}</div>
 {#if editor.editable}
 	<input type="file" accept="application/json,.json" hidden bind:this={input} onchange={choose} />
 	<dialog bind:this={dialog} aria-label="Importer une fiche">
@@ -103,7 +112,7 @@
 		color: var(--text);
 		box-shadow: 0 18px 60px rgb(0 0 0 / 0.6);
 	}
-	.menu > * {
+	.entry {
 		display: block;
 		width: 100%;
 		min-height: 56px;
@@ -117,7 +126,7 @@
 		color: var(--text);
 		cursor: pointer;
 	}
-	.menu > :hover {
+	.entry:hover {
 		background: var(--chip);
 	}
 	small {
@@ -125,6 +134,12 @@
 		margin-top: 2px;
 		font-size: 0.8125rem;
 		color: var(--sub);
+	}
+	/* La barre a alors son propre « ⋯ ». */
+	@media (max-width: 860px) {
+		.more {
+			display: none;
+		}
 	}
 	dialog {
 		max-width: min(440px, calc(100vw - 32px));

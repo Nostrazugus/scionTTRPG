@@ -199,6 +199,10 @@
 		display: flex;
 		flex-wrap: nowrap;
 	}
+	/* Le titre garde sa place : c'est le résumé qui se raccourcit. */
+	.bare .fold {
+		flex-shrink: 0;
+	}
 	.bare .resume {
 		min-width: 0;
 		padding-block: 9px;

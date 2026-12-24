@@ -46,4 +46,10 @@
 		color: var(--sub);
 		animation: focus 0.5s var(--ease-out);
 	}
+	@media (max-width: 760px) {
+		dl {
+			gap: 4px 10px;
+			padding: 0 10px;
+		}
+	}
 </style>

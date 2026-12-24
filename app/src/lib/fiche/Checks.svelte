@@ -35,32 +35,25 @@
 </script>
 
 {#if checks.length}
-	<div class="checks">
-		<button type="button" class={['toggle', { quiet: !shown.length }]} aria-expanded={open} onclick={() => (open = !open)}>
-			{shown.length ? `${shown.length} point${shown.length > 1 ? 's' : ''} à vérifier` : `${hidden} alerte${hidden > 1 ? 's' : ''} ignorée${hidden > 1 ? 's' : ''}`}
-		</button>
-		{#if open}
-			<ul transition:slide={{ duration: 250 }}>
-				{#each shown as c (c.key)}
-					<li>
-						<span>{c.text}</span>
-						<span class="acts"><Go to={c.section} {ongoto}>Voir</Go><button type="button" onclick={() => save([...ignored, c.key])}>Ignorer</button></span>
-					</li>
-				{/each}
-				{#if hidden}
-					<li><span class="quiet">{hidden} alerte{hidden > 1 ? 's' : ''} ignorée{hidden > 1 ? 's' : ''}.</span><span class="acts"><button type="button" onclick={() => save([])}>Les revoir</button></span></li>
-				{/if}
-			</ul>
-		{/if}
-	</div>
+	<button type="button" class={['toggle', { quiet: !shown.length }]} aria-expanded={open} onclick={() => (open = !open)}>
+		<span>{shown.length ? `${shown.length} point${shown.length > 1 ? 's' : ''} à vérifier` : `${hidden} alerte${hidden > 1 ? 's' : ''} ignorée${hidden > 1 ? 's' : ''}`}</span>
+	</button>
+	{#if open}
+		<ul transition:slide={{ duration: 250 }}>
+			{#each shown as c (c.key)}
+				<li>
+					<span>{c.text}</span>
+					<span class="acts"><Go to={c.section} {ongoto}>Voir</Go><button type="button" onclick={() => save([...ignored, c.key])}>Ignorer</button></span>
+				</li>
+			{/each}
+			{#if hidden}
+				<li><span class="quiet">{hidden} alerte{hidden > 1 ? 's' : ''} ignorée{hidden > 1 ? 's' : ''}.</span><span class="acts"><button type="button" onclick={() => save([])}>Les revoir</button></span></li>
+			{/if}
+		</ul>
+	{/if}
 {/if}
 
 <style>
-	.checks {
-		margin-block: -16px;
-		align-self: flex-start;
-		max-width: 100%;
-	}
 	button {
 		min-height: 44px;
 		padding: 0;
@@ -77,6 +70,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		margin-block: -9px;
 		color: var(--acc2);
 	}
 	.toggle::before {
@@ -93,8 +87,14 @@
 	.toggle.quiet::before {
 		background: var(--line2);
 	}
+	/* Sur la ligne sous le nom ; la liste ouverte prend toute la largeur. */
+	.toggle span {
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
 	ul {
-		margin: 0 0 12px;
+		flex: 1 0 100%;
+		margin: 10px 0 0;
 		padding: 0;
 		list-style: none;
 	}
