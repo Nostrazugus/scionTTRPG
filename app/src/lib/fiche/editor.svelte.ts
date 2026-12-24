@@ -1,5 +1,6 @@
 import { AutoSaver, type Version } from '#lib/autosave.svelte.ts';
 import { getCharacter, saveCharacter } from '#lib/supabase/characters.ts';
+import { explainClash } from './labels.ts';
 import { prepareSheet, type Sheet } from './sheet.ts';
 import type { CharacterRow, FicheData } from './types.ts';
 
@@ -25,7 +26,8 @@ export class SheetEditor extends AutoSaver<Sheet, FicheData> {
 				},
 				prepare: (raw) => prepareSheet(raw, row.name),
 				what: 'cette fiche',
-				updated: 'Fiche mise à jour : elle avait changé ailleurs.'
+				updated: 'Fiche mise à jour : elle avait changé ailleurs.',
+				explain: explainClash
 			},
 			version(row),
 			editable

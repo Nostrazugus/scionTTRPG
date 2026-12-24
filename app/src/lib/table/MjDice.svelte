@@ -93,8 +93,8 @@
 		<div class="settings">
 			<Stepper label="Nombre de dés" min={1} max={40} value={pool} color="var(--acc2)" onpick={(v) => (pool = v)} />
 			<Stepper label="Difficulté" min={1} value={difficulty} onpick={(v) => (difficulty = v)} />
-			<Stepper label="Améliorations" value={enhancements} color="#6fc48d" onpick={(v) => (enhancements = v)} />
-			<Stepper label="Complications" value={complications} color="#e07a77" onpick={(v) => (complications = v)} />
+			<Stepper label="Améliorations" value={enhancements} color="var(--good)" onpick={(v) => (enhancements = v)} />
+			<Stepper label="Complications" value={complications} color="var(--bad)" onpick={(v) => (complications = v)} />
 			<Stepper label="Succès à partir de" value={goal} text={goal === 10 ? '10' : `${goal}+`} min={2} max={10} color={goal !== usual ? 'var(--acc2)' : undefined} onpick={(v) => (goal = v)} />
 			<Stepper label="Relance à partir de" value={again} text={againText(again)} min={AGAIN.min} max={AGAIN.never} color={again !== AGAIN.normal ? 'var(--acc2)' : undefined} onpick={(v) => (again = v)} />
 		</div>

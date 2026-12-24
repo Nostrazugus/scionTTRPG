@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Chooser from './Chooser.svelte';
 	import Defis from './Defis.svelte';
+	import EditHead from './EditHead.svelte';
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
-	import Remove from './Remove.svelte';
 	import Rich from './Rich.svelte';
 	import Split from './Split.svelte';
 	import Tags from './Tags.svelte';
@@ -53,7 +53,7 @@
 		{#key s.id}
 			<section class="card">
 				{#if editing}
-					<div class="head"><h2>Scène</h2><button type="button" class="btn primary" onclick={() => onedit(false)}>Terminé</button></div>
+					<EditHead title="Scène" what="la scène" onremove={() => c.remove('scenes', s.id)} ondone={() => onedit(false)} />
 					<Txt label="Titre" bind:value={s.titre} />
 					<Txt label="Description" bind:value={s.description} area />
 					<div class="two">
@@ -87,9 +87,9 @@
 				{@render people('Qui est là', 'qui', ['pnj', 'pj'], 'Personne pour l’instant.')}
 				{@render people('Quêtes liées', 'quetes', ['quetes'], 'Aucune quête liée.')}
 			</div>
-			{#if editing}<Remove label="Supprimer la scène" onremove={() => c.remove('scenes', s.id)} />{:else}<MjNotes {c} e={s} onwrite={(patch) => Object.assign(s, patch)} />{/if}
+			{#if !editing}<MjNotes {c} e={s} onwrite={(patch) => Object.assign(s, patch)} />{/if}
 		{/key}
-	{:else}
-		<p class="info">Choisis une scène dans la liste, ou crée la première.</p>
+	{:else if items.length}
+		<p class="info">Choisis une scène dans la liste.</p>
 	{/if}
 </Split>

@@ -15,6 +15,14 @@
 	const byName = (a: string, b: string) => a.localeCompare(b, 'fr');
 	const authors = $derived([...new Set(j.shown.map((a) => a.author_id))].map((id) => ({ id, name: j.nameOf(id) })).sort((a, b) => byName(a.name, b.name)));
 	const characters = $derived([...new Set(j.shown.flatMap((a) => a.signed_as ?? []))].sort(byName));
+	let rows: HTMLElement | undefined = $state();
+	// L'article ouvert reste visible dans la liste qui défile à part.
+	$effect(() => {
+		if (!selected || !rows || rows.scrollHeight <= rows.clientHeight) return;
+		const on = rows.querySelector('[aria-current]')?.getBoundingClientRect();
+		const box = rows.getBoundingClientRect();
+		if (on && (on.top < box.top || on.bottom > box.bottom)) rows.scrollTop += on.top - box.top - box.height / 3;
+	});
 	/** Sur téléphone, les filtres se déplient. */
 	let more = $state(false);
 	const chosen = $derived([f.session, f.kind, f.who].filter(Boolean).length);
@@ -52,21 +60,24 @@
 		</label>
 	</div>
 	<p class="sub" role="status">{active ? `${found.length} sur ${plural(j.shown.length, 'article')}` : plural(j.shown.length, 'article')}</p>
-	{#if pinned}
-		<section><h2>Épinglé par le MJ</h2>{@render card(pinned)}</section>
-	{/if}
-	{#each sessions as s (s.number)}
-		<section>
-			<h2>{s.number === null ? 'Sans séance' : `Séance ${s.number}`}<span class="sub">{longDate(s.date)}</span></h2>
-			{#each s.articles as a (a.id)}{@render card(a)}{/each}
-		</section>
-	{:else}
-		{#if active}<p class="info">Aucun article ne correspond.</p>{:else if !pinned}<p class="info">Aucun article pour l’instant. Écris le premier !</p>{/if}
-	{/each}
+	<div class="rows" bind:this={rows}>
+		{#if pinned}
+			<section><h2>Épinglé par le MJ</h2>{@render card(pinned)}</section>
+		{/if}
+		{#each sessions as s (s.number)}
+			<section>
+				<h2>{s.number === null ? 'Sans séance' : `Séance ${s.number}`}<span class="sub">{longDate(s.date)}</span></h2>
+				{#each s.articles as a (a.id)}{@render card(a)}{/each}
+			</section>
+		{:else}
+			{#if active}<p class="info">Aucun article ne correspond.</p>{:else if !pinned}<p class="info">Aucun article pour l’instant. Écris le premier !</p>{/if}
+		{/each}
+	</div>
 </div>
 
 <style>
 	.list,
+	.rows,
 	section {
 		display: flex;
 		flex-direction: column;
@@ -145,6 +156,20 @@
 	.news {
 		font-size: 0.8125rem;
 		color: var(--acc2);
+	}
+	@media (min-width: 861px) {
+		.list {
+			max-height: max(320px, calc(var(--room, 100vh) - 16px));
+		}
+		.rows {
+			min-height: 0;
+			margin: -4px -12px -8px -4px;
+			padding: 4px 12px 8px 4px;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			scrollbar-width: thin;
+			scrollbar-color: var(--line2) transparent;
+		}
 	}
 	@media (max-width: 860px) {
 		.more:not(.filters) {

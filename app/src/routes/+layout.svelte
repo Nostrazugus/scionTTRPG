@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
@@ -13,8 +14,14 @@
 
 	let { children }: LayoutProps = $props();
 
-	// Le Codex se lit sans compte ; tout le reste demande la connexion.
-	const open = $derived(page.route.id === '/codex');
+	// Avant le premier affichage : le bon thème, et la barre de qui est déjà connecté.
+	theme.init();
+	textSize.init();
+	auth.init();
+	onMount(() => document.querySelector('.attente')?.remove());
+
+	// Le Codex se lit sans compte, et une adresse fausse se dit à tout le monde ; le reste demande la connexion.
+	const open = $derived(page.route.id === '/codex' || !!page.error);
 
 	/** Fondu enchaîné d'une page à l'autre ; rien à l'intérieur d'une page. */
 	onNavigate((nav) => {
@@ -27,10 +34,6 @@
 		});
 	});
 
-	$effect(() => {
-		theme.init();
-		textSize.init();
-	});
 	const me = $derived(auth.user?.id ?? '');
 	$effect(() => {
 		if (auth.ready) void theme.follow(me);
@@ -50,7 +53,9 @@
 
 <!-- Hors du contrôle d'accès : la barre ne se recharge pas entre le Codex et les autres pages. -->
 {#if open || auth.user}<Bar />{/if}
-<AuthGate {open}>
-	{@render children()}
-</AuthGate>
+<main>
+	<AuthGate {open}>
+		{@render children()}
+	</AuthGate>
+</main>
 <Toasts high={page.route.id === '/fiche' || page.route.id === '/registre'} />

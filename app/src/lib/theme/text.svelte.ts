@@ -1,3 +1,5 @@
+import { keepStyle } from './style.ts';
+
 const KEY = 'scion:texte';
 export const TEXT_SIZES = [
 	{ id: 'normale', label: 'Normale', scale: 100 },
@@ -29,6 +31,7 @@ class TextSize {
 		const size = TEXT_SIZES.find((s) => s.id === id) ?? TEXT_SIZES[0];
 		this.current = size.id;
 		document.documentElement.style.fontSize = size.scale === 100 ? '' : `${size.scale}%`;
+		keepStyle();
 	}
 }
 export const textSize = new TextSize();

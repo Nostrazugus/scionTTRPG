@@ -67,7 +67,7 @@
 			row.linkVisible = wanted;
 		} catch (e) {
 			visible = !wanted;
-			error = `Visibilité non modifiée : ${(e as Error).message}`;
+			error = `Visibilité non modifiée : ${(e as Error).message}.`;
 		}
 		busy = false;
 	}
@@ -78,7 +78,7 @@
 		try {
 			await fn();
 		} catch (e) {
-			error = `${fail} : ${(e as Error).message}`;
+			error = `${fail} : ${(e as Error).message}.`;
 		}
 		busy = false;
 	}
@@ -121,7 +121,7 @@
 			await deleteCharacter(row.id);
 			ondeleted?.(row.id);
 		} catch (e) {
-			error = `Suppression impossible : ${(e as Error).message}`;
+			error = `Suppression impossible : ${(e as Error).message}.`;
 			confirming = false;
 		}
 		busy = false;
@@ -400,6 +400,12 @@
 		color: var(--sub);
 		font: inherit;
 		font-size: 0.8125rem;
+	}
+	/* Au doigt, assez grand pour être lu, et pour qu'un iPhone n'agrandisse pas la page en l'ouvrant. */
+	@media (pointer: coarse) {
+		.select select {
+			font-size: 1rem;
+		}
 	}
 	.select.grow {
 		flex: 1;

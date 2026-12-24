@@ -21,6 +21,8 @@
 	}
 	let { tableId, track, error = '', characters, onchange, onroll, waiting = [], onwaited }: Props = $props();
 
+	const uid = $props.id();
+
 	/* Préparation */
 	// svelte-ignore state_referenced_locally
 	const plan = keep(`combat ${tableId}`, { scores: {} as Record<string, number | null>, npcs: [] as Entry[] });
@@ -109,7 +111,10 @@
 			{@render expected((e) => plan.npcs.push(e))}
 			<NpcForm onadd={(e) => plan.npcs.push(e)} {onroll} />
 		</section>
-		<button type="button" class="btn primary big" disabled={ready.length < 2} onclick={begin}>Commencer le combat</button>
+		<div class="begin">
+			<button type="button" class="btn primary big" disabled={ready.length < 2} aria-describedby="{uid}-two" onclick={begin}>Commencer le combat</button>
+			{#if ready.length < 2}<p id="{uid}-two">Il faut au moins deux participants.</p>{/if}
+		</div>
 	{:else}
 		<p class="round">Round <b>{track.round}</b></p>
 		<InitiativeList {track} {open} onopen={(id) => (open = id)} {detail} />
@@ -144,6 +149,11 @@
 		padding: 12px;
 		border: 1px solid var(--acc);
 		border-radius: 14px;
+	}
+	.begin {
+		display: grid;
+		gap: 8px;
+		text-align: center;
 	}
 	.mj,
 	section,
@@ -215,7 +225,7 @@
 	li b {
 		font: 400 1.375rem var(--disp);
 		font-variant-numeric: lining-nums;
-		color: #e07a77;
+		color: var(--bad);
 	}
 	.link {
 		min-height: 44px;

@@ -27,7 +27,7 @@
 			const fixed = count(c.cheminLocked.map(Number) as Dot[]);
 			const own = c.v.filter((v, i) => v && !c.cheminLocked[i]).length;
 			if (!fixed && !own) return [];
-			return [{ label: c.spec ? `${name} (${c.spec})` : name, value: fixed + own, strong: true, color: own ? 'var(--acc2)' : '#e07a77' }];
+			return [{ label: c.spec ? `${name} (${c.spec})` : name, value: fixed + own, strong: true, color: own ? 'var(--acc2)' : 'var(--bad)' }];
 		})
 	);
 </script>
@@ -191,7 +191,7 @@
 		border-radius: 999px;
 		border: 1px solid #55ad74;
 		background: none;
-		color: #6fc48d;
+		color: var(--good);
 		font-size: 0.875rem;
 		font-variant-numeric: tabular-nums;
 		cursor: pointer;

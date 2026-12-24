@@ -5,7 +5,7 @@
 	let { table }: { table: TableRow } = $props();
 	const rows = $derived([
 		{ label: 'Momentum', name: 'Momentum', value: table.momentum ?? 0, color: 'var(--acc)' },
-		{ label: 'Collatéraux', name: 'Dés Collatéraux', value: table.collateraux ?? 0, color: '#e07a77' }
+		{ label: 'Collatéraux', name: 'Dés Collatéraux', value: table.collateraux ?? 0, color: 'var(--bad)' }
 	]);
 </script>
 
@@ -45,5 +45,11 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--sub);
 		animation: focus 0.5s var(--ease-out);
+	}
+	@media (max-width: 760px) {
+		dl {
+			gap: 4px 10px;
+			padding: 0 10px;
+		}
 	}
 </style>

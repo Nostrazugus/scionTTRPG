@@ -1,12 +1,14 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import { getRemover } from '#lib/undoing.svelte.ts';
+	import Chooser from './Chooser.svelte';
+	import EditHead from './EditHead.svelte';
 	import Images from './Images.svelte';
 	import Links from './Links.svelte';
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
 	import PlacesMap from './PlacesMap.svelte';
-	import Remove from './Remove.svelte';
 	import RevealTo from './RevealTo.svelte';
 	import Rich from './Rich.svelte';
 	import SuggestedPlace from './SuggestedPlace.svelte';
@@ -15,7 +17,7 @@
 	import Txt from './Txt.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { moment } from '#lib/journal/journal.ts';
-	import { place, TYPES_LIEU } from './registre.ts';
+	import { place, TYPES_LIEU, within } from './registre.ts';
 
 	let { c, id, editing, onedit }: { c: Campaign; id: string; editing: boolean; onedit: (on: boolean) => void } = $props();
 	const l = $derived(c.get('lieux', id));
@@ -23,7 +25,18 @@
 	const items = $derived(c.of('lieux').sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true })));
 	const suggestion = $derived(l ? undefined : c.suggested.find((s) => s.id === id));
 	const zones = $derived([...new Set(c.data.lieux.map((x) => x.zone).filter(Boolean))]);
+	const parent = $derived(l && c.get('lieux', l.dans));
+	const inside = $derived(l ? items.flatMap((i) => c.get('lieux', i.id) ?? []).filter((x) => x.dans === l.id) : []);
+
+	/** Sur téléphone, la carte est au-dessus de la liste, et la fiche ouverte la montre à la demande. */
+	const phone = new MediaQuery('max-width: 760px');
+	let peek = $state(false);
 </script>
+
+{#snippet map()}
+	{#if tray.prefs.sansCarte}<button type="button" class="btn quiet show" onclick={() => tray.setPref('sansCarte', false)}>Afficher la carte</button>
+	{:else}<PlacesMap {c} selected={id} onhide={() => tray.setPref('sansCarte', true)} />{/if}
+{/snippet}
 
 {#snippet suggested()}
 	<h3>Suggérés par les joueurs · {c.suggested.length}</h3>
@@ -35,27 +48,30 @@
 {/snippet}
 
 <Split open={!!l || !!suggestion} back="Les lieux" onback={() => c.go('lieux')}>
+	{#snippet beside()}
+		{#if l}<button type="button" class="btn quiet" aria-expanded={peek} onclick={() => (peek = !peek)}>{peek ? 'Masquer la carte' : place(l) ? 'Voir sur la carte' : 'Placer sur la carte'}</button>{/if}
+	{/snippet}
 	{#snippet list()}
+		{#if phone.current && !l && !suggestion}{@render map()}{/if}
 		<Listing
 			title="Lieux" {items} selected={id} action="Nouveau" empty="Aucun lieu. Crée le premier." onaction={() => c.add('lieux')} onopen={(x) => c.go('lieux', x)}
 			picture={(x) => c.portrait(x)}
 			first={c.suggested.length ? suggested : undefined}
-			modes={[{ label: 'Tous' }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }, { label: 'Zone', group: (i) => c.get('lieux', i.id)?.zone || 'Sans zone' }]}
+			modes={[{ label: 'Tous', parent: (i) => c.get('lieux', i.id)?.dans }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }, { label: 'Zone', group: (i) => c.get('lieux', i.id)?.zone || 'Sans zone' }]}
 		/>
 	{/snippet}
-	{#snippet top()}
-		{#if suggestion}<!-- La suggestion montre sa propre carte. -->
-		{:else if tray.prefs.sansCarte}
-			<button type="button" class="btn quiet" onclick={() => tray.setPref('sansCarte', false)}>Afficher la carte</button>
-		{:else}<PlacesMap {c} selected={id} onhide={() => tray.setPref('sansCarte', true)} />{/if}
-	{/snippet}
+	{#if phone.current && l && peek}<PlacesMap {c} selected={id} />{/if}
 	{#if l}
 		{#key l.id}
 			{#if editing}
 				<section class="card">
-					<div class="head"><h2>Lieu</h2><button type="button" class="btn primary" onclick={() => onedit(false)}>Terminé</button></div>
-					<div class="two"><Txt label="Nom" bind:value={l.nom} /><Txt label="Zone ou ville" bind:value={l.zone} hints={zones} /></div>
-					<Txt label="Type" bind:value={l.type} options={TYPES_LIEU} />
+					<EditHead title="Lieu" what="le lieu" warn="Les liens qui mènent à lui partent aussi.{inside.length ? ' Les lieux qu’il contient restent.' : ''}" onremove={() => c.remove('lieux', l.id)} ondone={() => onedit(false)} />
+					<div class="two">
+						<Txt label="Nom" bind:value={l.nom} />
+						<Txt label="Zone ou ville" bind:value={l.zone} hints={zones} />
+						<Txt label="Type" bind:value={l.type} options={TYPES_LIEU} />
+						<Chooser {c} kinds={['lieux']} label="Fait partie de" value={l.dans} none="Aucun autre lieu" without={within(c.data.lieux, l.id)} onpick={(x) => (l.dans = x)} />
+					</div>
 					<Txt label="Description" bind:value={l.description} area />
 					<div class="two">
 						<Txt label="Ambiance : sons, odeurs, détails" bind:value={l.ambiance} area />
@@ -66,49 +82,100 @@
 					<div class="stack"><h3>Images</h3><Images {c} kind="lieux" e={l} editing size={88} /></div>
 					<Tags e={l} />
 				</section>
-				<Remove label="Supprimer le lieu" warn="Les liens qui mènent à lui partent aussi." onremove={() => c.remove('lieux', l.id)} />
 			{:else}
 				<section class="card">
-					<h2 class="title">{l.nom || 'Sans nom'}</h2>
-					<div class="row">
-						<span class="chip">{l.type}</span>
-						{#if l.zone}<span class="chip">{l.zone}</span>{/if}
-						{#if l.cache}<span class="chip secret">Inconnu des PJ</span>{/if}
-						{#each l.tags as t (t)}<span class="chip">#{t}</span>{/each}
+					<div class="head">
+						<div class="stack">
+							<h2 class="title">{l.nom || 'Sans nom'}</h2>
+							<div class="row">
+								<span class="chip">{l.type}</span>
+								{#if l.zone}<span class="chip">{l.zone}</span>{/if}
+								{#if l.cache}<span class="chip secret">Inconnu des PJ</span>{/if}
+								{#each l.tags as t (t)}<span class="chip">#{t}</span>{/each}
+								{#if parent}<span class="sub">Fait partie de <button type="button" class="go" onclick={() => c.go('lieux', parent.id)}>{parent.nom || 'Sans nom'}</button></span>{/if}
+							</div>
+						</div>
+						<div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>{#if !c.archived}<RevealTo {c} kind="lieux" e={l} />{/if}</div>
 					</div>
+					<Rich {c} text={l.description} />
+					{#if [l.ambiance, l.mythique, l.champ, l.atmosphere].some((x) => x.trim())}
+						<div class="two">
+							<Rich {c} label="Ambiance" text={l.ambiance} />
+							<Rich {c} label="Résonance mythique" text={l.mythique} />
+							<Rich {c} label="Champ de scène" text={l.champ} />
+							<Rich {c} label="Atmosphère" text={l.atmosphere} />
+						</div>
+					{/if}
+					<Images {c} kind="lieux" e={l} />
 					<div class="row">
-						<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>
-						{#if !c.archived}<RevealTo {c} kind="lieux" e={l} />{/if}
 						<button type="button" class="btn quiet" onclick={() => c.copy('lieux', l.id)}>Copier</button>
 						{#if place(l)}<button type="button" class="btn quiet" onclick={() => remove(`la place de « ${l.nom || 'ce lieu'} » sur la carte`, () => (l.lat = l.lng = ''))}>Retirer de la carte</button>{/if}
 					</div>
-					<Rich {c} text={l.description} />
-					<div class="two">
-						<Rich {c} label="Ambiance" text={l.ambiance} />
-						<Rich {c} label="Résonance mythique" text={l.mythique} />
-						<Rich {c} label="Champ de scène" text={l.champ} />
-						<Rich {c} label="Atmosphère" text={l.atmosphere} />
-					</div>
-					<Images {c} kind="lieux" e={l} />
 				</section>
-				<div class="two"><Links {c} id={l.id} /><MjNotes {c} e={l} onwrite={(patch) => Object.assign(l, patch)} /></div>
+				{#if inside.length}
+					<section class="card">
+						<h2>Dans ce lieu</h2>
+						<ul class="lines">
+							{#each inside as x (x.id)}
+								<li><button type="button" class="child" onclick={() => c.go('lieux', x.id)}><span class="stack"><span>{x.nom || 'Sans nom'}</span><span class="sub">{x.type}</span></span><span aria-hidden="true">›</span></button></li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
 			{/if}
 		{/key}
 	{:else if suggestion}
 		{#key suggestion.id}<SuggestedPlace {c} s={suggestion} />{/key}
-	{:else}
+	{:else if items.length}
 		<p class="info">Choisis un lieu dans la liste ou sur la carte.</p>
+	{/if}
+	<!-- Une seule carte pour tous les lieux : elle garde sa vue en passant de l'un à l'autre. Une suggestion montre la sienne. -->
+	{#if !phone.current && !suggestion}{@render map()}{/if}
+	{#if l && !editing}
+		{#key l.id}<div class="two"><Links {c} id={l.id} /><MjNotes {c} e={l} onwrite={(patch) => Object.assign(l, patch)} /></div>{/key}
 	{/if}
 </Split>
 
 <style>
-	ul {
+	.head {
+		align-items: flex-start;
+	}
+	.head > .stack {
+		flex: 1 1 280px;
+		gap: 10px;
+	}
+	.show {
+		align-self: flex-start;
+	}
+	ul:not(.lines) {
 		list-style: none;
 		margin: 0;
 		padding: 0 0 8px;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
+	}
+	.lines > li {
+		padding: 0;
+	}
+	.child {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-height: 44px;
+		padding: 10px 0;
+		border: 0;
+		background: none;
+		text-align: left;
+		cursor: pointer;
+	}
+	.child .stack {
+		gap: 2px;
+	}
+	.child:hover {
+		color: var(--acc2);
 	}
 	.suggestion {
 		width: 100%;

@@ -1,4 +1,5 @@
 import { supabase } from './client.ts';
+import { failure, missing, type Refusal } from './failure.ts';
 
 /** Une ligne rattachée à une entrée du Codex. `entry` est son adresse, `entry_name` sert à la retrouver si elle change. */
 export interface Attached {
@@ -23,10 +24,9 @@ export interface Owner {
 /** Le script du lot 3 n'est pas encore passé : le Codex reste lisible, sans ces fonctions. */
 export class NotInstalled extends Error {}
 
-function check(error: { message: string; code?: string } | null) {
+function check(error: Refusal | null) {
 	if (!error) return;
-	if (error.code === 'PGRST205' || error.code === '42P01') throw new NotInstalled(error.message);
-	throw new Error(error.message);
+	throw missing(error) ? new NotInstalled(error.message) : failure(error);
 }
 
 export async function listAttached(kind: Kind, owner: Owner): Promise<Attached[]> {

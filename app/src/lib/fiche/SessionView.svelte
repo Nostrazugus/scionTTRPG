@@ -1,13 +1,15 @@
 <script lang="ts">
 	import type { ScionData } from '#lib/data/scion-data.ts';
 	import type { TableRow } from '#lib/supabase/tables.ts';
+	import Axis from './Axis.svelte';
 	import Bloc, { type Fact } from './Bloc.svelte';
+	import { DEED_STATES, deeds, virtueAxes } from './deeds.ts';
 	import { TRAITS, traitName, traitValue, type Trait } from './dice.ts';
 	import { tray } from './dice.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import HealthTrack from './HealthTrack.svelte';
 	import { allPowers } from './powers.ts';
-	import { divineDiceOpen, segmentSize, segmentTypes } from './rules.ts';
+	import { deedState, divineDiceOpen, nextDeed, segmentSize, segmentTypes } from './rules.ts';
 	import Stepper from './Stepper.svelte';
 
 	/** Ce qui sert en jeu, sur un seul écran, téléphone d'abord. Le reste de la fiche attend dans « Fiche complète ». */
@@ -17,14 +19,17 @@
 	const STATS = [['initiative', 'Initiative'], ['mouvement', 'Mouvement'], ['defense', 'Défense']] as const;
 	const LEVELS = [
 		['legendTotal', 'legendSpent', 'Légende', 'var(--acc)'],
-		['mythosTotal', 'mythosSpent', 'Conscience', '#b9a0ee'],
-		['heritageTotal', 'heritageSpent', 'Héritage', '#8bb8e6']
+		['mythosTotal', 'mythosSpent', 'Conscience', 'var(--rare)'],
+		['heritageTotal', 'heritageSpent', 'Héritage', 'var(--cool)']
 	] as const;
 	const levels = $derived(LEVELS.filter(([total], i) => d[total] && (!i || (i === 1 ? d.conscienceMythos : d.heritierDraconique))));
 	const active = $derived(d.conditions.filter((c) => c.check));
 	const arms = $derived(d.armes.filter((a) => a.equipe));
 	const cascades = $derived(d.cascades.filter((c) => c.nom));
 	const powers = $derived(allPowers(d, lists).filter((p) => d.pouvoirsSeance.includes(p.key)));
+	const axes = $derived(virtueAxes(d, lists));
+	/** Seulement les Actes écrits ; les autres attendent dans la fiche complète. */
+	const actes = $derived(deeds(d).map((a) => ({ ...a, text: String(d[a.key] ?? ''), state: deedState(d[`${a.key}Done`]) })).filter((a) => a.text));
 	const chosen = (t: Trait) => tray.open && tray.slots.some((s) => s?.kind === t.kind && s.key === t.key);
 
 	/* Résumés, une fois les blocs repliés. */
@@ -84,15 +89,15 @@
 			{#each levels as [total, spent, l, color] (l)}
 				<Stepper label={l} note="Disponible sur {d[total]}" value={d[total] - d[spent]} max={d[total]} {color} onpick={(v) => (d[spent] = d[total] - v)} />
 			{/each}
-			{#if divineDiceOpen(d)}<Stepper label="Dés Divins" value={d.desDivins} max={10} color="#6fc48d" onpick={(v) => (d.desDivins = v)} />{/if}
+			{#if divineDiceOpen(d)}<Stepper label="Dés Divins" value={d.desDivins} max={10} color="var(--good)" onpick={(v) => (d.desDivins = v)} />{/if}
 			{#if table}
 				<dl class="stats two">
 					<div><dt>Momentum</dt><dd style="color: var(--acc)">{table.momentum ?? 0}</dd></div>
-					<div><dt>Dés Collatéraux</dt><dd style={table.collateraux ? 'color: #e07a77' : undefined}>{table.collateraux ?? 0}</dd></div>
+					<div><dt>Dés Collatéraux</dt><dd style={table.collateraux ? 'color: var(--bad)' : undefined}>{table.collateraux ?? 0}</dd></div>
 				</dl>
 			{:else}
 				<Stepper label="Momentum" value={d.momentum} max={10} color="var(--acc)" onpick={(v) => (d.momentum = v)} />
-				<Stepper label="Dés Collatéraux" value={d.desCollateraux} max={10} color="#e07a77" onpick={(v) => (d.desCollateraux = v)} />
+				<Stepper label="Dés Collatéraux" value={d.desCollateraux} max={10} color="var(--bad)" onpick={(v) => (d.desCollateraux = v)} />
 			{/if}
 		</Bloc>
 	</div>
@@ -100,7 +105,26 @@
 		<Bloc id="seance-attributs" resume={[known('attr')]} title="Attributs">{@render traits('attr')}</Bloc>
 		<Bloc id="seance-competences" resume={[known('comp')]} title="Compétences">{@render traits('comp')}</Bloc>
 	</div>
-	<div class="col">
+	<div class="col last">
+		<div class="pact">
+		{#if axes.length}
+			<Bloc id="seance-vertus" title="Vertus" resume={[axes.map((a): Fact => ({ value: d[a.key] ? `${a.ends[d[a.key] > 0 ? 1 : 0]} ${Math.abs(d[a.key])}` : a.ends.join(' et ') }))]}>
+				{#each axes as a (a.key)}<Axis tall title={a.title} left={a.ends[0]} right={a.ends[1]} value={d[a.key]} onpick={(v) => (d[a.key] = v)} />{/each}
+			</Bloc>
+		{/if}
+		<Bloc id="seance-actes" title="Actes" empty="Aucun Acte écrit" resume={actes.map((a): Fact[] => [{ label: a.label, value: a.text, struck: !!a.state }])}>
+			{#if actes.length}
+				<ul class="deeds">
+					{#each actes as a (a.key)}
+						<li>
+							<button type="button" class={['tick', { on: a.state, won: a.state === 1 || a.state === 2, lost: a.state === 3 }]} aria-label="{a.label} : {DEED_STATES[a.state]}" onclick={() => (d[`${a.key}Done`] = nextDeed(a.state))}></button>
+							<div><small>{a.label}</small><span class={{ struck: a.state }}>{a.text}</span></div>
+						</li>
+					{/each}
+				</ul>
+			{:else}<p class="hint">Écris tes Actes dans la fiche complète, onglet Légende : ils se cochent ici.</p>{/if}
+		</Bloc>
+		</div>
 		<Bloc id="seance-armes" resume={[arms.map((a) => ({ value: a.nom || 'Arme sans nom' }))]} title="Armes équipées">
 			{#each arms as a (a)}
 				<div class="item"><b>{a.nom || 'Arme sans nom'}</b><p>{[a.portee && `Portée ${String(a.portee).toLowerCase()}`, ...a.etiquettes].filter(Boolean).join(' · ')}</p></div>
@@ -151,7 +175,7 @@
 		border-color: #cf5b58;
 	}
 	.wound {
-		color: #e07a77;
+		color: var(--bad);
 	}
 	.stats {
 		margin: 0;
@@ -224,6 +248,42 @@
 	.traits :is(button:hover, .on) {
 		border-color: var(--acc);
 	}
+	.pact {
+		display: contents;
+	}
+	.deeds {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.deeds li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding-block: 4px;
+	}
+	.deeds li + li {
+		border-top: 1px solid var(--line);
+	}
+	.deeds .tick {
+		margin-left: -8px;
+	}
+	.deeds div {
+		min-width: 0;
+		font-size: 0.9375rem;
+		line-height: 1.4;
+		color: var(--text);
+		overflow-wrap: anywhere;
+	}
+	.deeds small {
+		display: block;
+		font-size: 0.8125rem;
+		color: var(--sub);
+	}
+	.struck {
+		text-decoration: line-through;
+		color: var(--muted);
+	}
 	.item + .item {
 		padding-top: 12px;
 		border-top: 1px solid var(--line);
@@ -285,6 +345,23 @@
 		}
 		.session {
 			grid-template-columns: minmax(0, 1fr);
+		}
+		/* Vertus et Actes juste après les Ressources. */
+		.last {
+			display: contents;
+		}
+		.pact {
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+			min-width: 0;
+			order: 1;
+		}
+		.col:nth-child(2) {
+			order: 2;
+		}
+		.last > :global(section) {
+			order: 3;
 		}
 		.traits.comp {
 			grid-template-columns: repeat(2, minmax(0, 1fr));

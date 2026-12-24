@@ -1,4 +1,10 @@
+<script lang="ts" module>
+	/** Où l'on regardait : revenir d'une fiche ne déplace pas la toile. */
+	const last = { table: '', zoom: 0, left: 0, top: 0 };
+</script>
+
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import Picture from '#lib/ui/Picture.svelte';
 	import { KINDS, type Campaign } from './campaign.svelte.ts';
 	import { bonds } from './pj.ts';
@@ -34,7 +40,10 @@
 
 	/* ---------- Cadre et échelle ---------- */
 	let width = $state(0);
-	let wanted = $state(0);
+	// La campagne ne change pas tant que l'onglet est ouvert.
+	// svelte-ignore state_referenced_locally
+	const back = last.table === c.table.id;
+	let wanted = $state(back ? last.zoom : 0);
 	const frame = $derived.by(() => {
 		const all = items.map((i) => spots[i.id]);
 		if (!all.length) return { x: 0, y: 0, w: 600, h: 200 };
@@ -42,9 +51,24 @@
 		const [x, y] = [Math.min(...xs) - NODE.w / 2 - 30, Math.min(...ys) - NODE.h / 2 - 30];
 		return { x, y, w: Math.max(...xs) + NODE.w / 2 + 30 - x, h: Math.max(...ys) + NODE.h / 2 + 30 - y };
 	});
-	/** Toute la toile si elle reste lisible ; sinon on la fait défiler. */
-	const zoom = $derived(wanted || Math.min(1, Math.max(0.6, (width || 1000) / frame.w)));
+	/** Toute la toile si les noms restent lisibles ; sinon on la fait défiler. */
+	const READABLE = 0.9;
+	const zoom = $derived(wanted || Math.min(1, Math.max(READABLE, (width || 1000) / frame.w)));
 	const scale = (by: number) => (wanted = Math.min(1.6, Math.max(0.3, zoom * by)));
+
+	/* La première fois, elle s'ouvre centrée sur l'élément qui a le plus de liens. */
+	let view: HTMLElement | undefined = $state();
+	$effect(() => {
+		if (!view) return;
+		const box = view;
+		untrack(() => {
+			if (back) return box.scrollTo(last.left, last.top);
+			const ties = (id: string) => lines.filter((l) => l.from === id || l.to === id).length;
+			const [heart] = items.toSorted((a, b) => ties(b.id) - ties(a.id));
+			const at = spots[heart.id];
+			box.scrollTo((at.x - frame.x) * zoom - box.clientWidth / 2, (at.y - frame.y) * zoom - box.clientHeight / 2);
+		});
+	});
 
 	/* ---------- Déplacer ---------- */
 	const clientAt = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
@@ -108,7 +132,7 @@
 		</div>
 	</div>
 	{#if items.length}
-		<div class="view" bind:clientWidth={width}>
+		<div class="view" bind:this={view} bind:clientWidth={width} onscroll={() => Object.assign(last, { table: c.table.id, zoom: wanted, left: view!.scrollLeft, top: view!.scrollTop })}>
 			<div class="size" style:width="{frame.w * zoom}px" style:height="{frame.h * zoom}px">
 				<div class="plane" style:transform="scale({zoom}) translate({-frame.x}px, {-frame.y}px)">
 					<svg aria-hidden="true">

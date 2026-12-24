@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '#lib/styles/fiche.css';
 	import '#lib/styles/registre.css';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { loadScionData } from '#lib/data/scion-data.ts';
@@ -25,12 +25,15 @@
 	import Strip from '#lib/registre/Strip.svelte';
 	import ToileTab from '#lib/registre/ToileTab.svelte';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { connected } from '#lib/supabase/failure.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import { getTableByCode, type TableRow } from '#lib/supabase/tables.ts';
 	import MjDice from '#lib/table/MjDice.svelte';
 	import MjSends from '#lib/table/MjSends.svelte';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import FloatPanel from '#lib/ui/FloatPanel.svelte';
+	import RoundMenu from '#lib/ui/RoundMenu.svelte';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { setRemover } from '#lib/undoing.svelte.ts';
 	import SavePill from '#lib/ui/SavePill.svelte';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
@@ -83,23 +86,34 @@
 		url.searchParams.set('vue', to);
 		if (item) url.searchParams.set('id', item);
 		else url.searchParams.delete('id');
-		void goto(`${url.pathname}${url.search}`, { reset: false }).then(() => {
-			const top = body?.getBoundingClientRect().top ?? 0;
-			if (top < 0) body!.scrollIntoView();
-		});
+		void goto(`${url.pathname}${url.search}`, { reset: false });
 	}
+	/** Où l'on en était dans chaque liste : sur téléphone, ce qu'on ouvre la remplace, et on y revient ensuite. */
+	const left: Record<string, number> = {};
+	let before = '';
+	beforeNavigate(() => {
+		before = id && view;
+		if (!id) left[view] = scrollY;
+	});
+	afterNavigate((nav) => {
+		if (nav.from?.route.id !== nav.to?.route.id) return;
+		if (!id && before === view && innerWidth <= 760) scrollTo(0, left[view] ?? 0);
+		else if ((body?.getBoundingClientRect().top ?? 0) < 0) body!.scrollIntoView();
+	});
 
 	let c = $state.raw<Campaign | null>(null);
 	setRemover(() => c?.editor);
 	let status = $state<'loading' | 'ready' | 'missing' | 'refused' | 'error'>('loading');
 	let error = $state('');
+	let retry = $state(0);
 	$effect(() => {
 		const [from, user] = [code, me];
+		void retry;
 		if (!user) return;
 		status = 'loading';
 		let opened: Campaign | null = null;
 		let left = false;
-		(async () => {
+		connected(async () => {
 			const table = from ? await getTableByCode(from) : null;
 			if (left) return;
 			if (!table) return void (status = 'missing');
@@ -113,7 +127,7 @@
 			c = opened = made;
 			status = 'ready';
 			loadScionData().then((d) => (made.lists = d.lists), () => {});
-		})().catch((e: Error) => {
+		}).catch((e: Error) => {
 			if (left) return;
 			error = e.message;
 			status = 'error';
@@ -127,6 +141,7 @@
 	});
 	$effect(() => c?.editor.watch());
 	$effect(() => c?.follow());
+	$effect(() => c?.group.follow());
 	$effect(() => c?.initiative.start());
 	const tableId = $derived(c?.table.id);
 	$effect(() => {
@@ -150,6 +165,11 @@
 		void feed?.send({ id: crypto.randomUUID(), character, title: 'Initiative', label: '', audience: 'mj', viewers: [], at: new Date().toISOString(), dice, setup }).catch(() => {});
 	}
 	const onedit = (on: boolean) => (editing = on ? id : '');
+	const tools = $derived([
+		{ id: 'initiative' as const, label: `Initiative${c?.initiative.track ? ` · Round ${c.initiative.track.round}` : ''}` },
+		{ id: 'envois' as const, label: 'Envoyer' },
+		...(feed ? [{ id: 'des' as const, label: 'Lancer des dés' }] : [])
+	]);
 </script>
 
 <svelte:window
@@ -170,27 +190,27 @@
 		<p class="info" aria-busy="true">Ouverture du registre…</p>
 	{:else if status !== 'ready' || !c}
 		<a class="back" href={code ? `${resolve('/table')}?code=${encodeURIComponent(code)}` : resolve('/')}>← Retour</a>
-		<p class="info">{status === 'refused' ? 'Le registre est réservé au MJ de cette table.' : status === 'missing' ? 'Cette table est introuvable.' : `Impossible d’ouvrir le registre : ${error}`}</p>
+		{#if status === 'refused'}<p class="info">Le registre est réservé au MJ de cette table.</p>
+		{:else if status === 'missing'}<p class="info">Cette table est introuvable.</p>
+		{:else}<LoadError what="Impossible d’ouvrir le registre" {error} retry={() => retry++} />{/if}
 	{:else}
 		<header>
 			<div class="ident">
 				<p class="eyebrow">Registre du MJ</p>
 				<h1>{c.data.meta.titre || c.table.name}</h1>
 			</div>
+			<label class="pick field"><span class="sr">Partie du registre</span><select value={view} onchange={(e) => go(e.currentTarget.value)}>{#each tabs as t (t.id)}<option value={t.id}>{t.label}{'badge' in t ? ` · ${t.badge} à voir` : ''}</option>{/each}</select></label>
 			<SavePill status={c.editor.status} />
 			<Search {c} />
 		</header>
 		<div bind:this={strip}>
 			<Strip {c}>
 				{#if !c.archived}
-					{#if feed}<button type="button" class={['btn', { on: wins.has('des') }]} aria-expanded={wins.has('des')} onclick={() => wins.toggle('des')}>Lancer des dés</button>{/if}
-					<button type="button" class={['btn', { on: wins.has('envois') }]} aria-expanded={wins.has('envois')} onclick={() => wins.toggle('envois')}>Envoyer</button>
-					<button type="button" class={['btn', { on: wins.has('initiative') || c.initiative.track }]} aria-expanded={wins.has('initiative')} onclick={() => wins.toggle('initiative')}>Initiative{c.initiative.track ? ` · Round ${c.initiative.track.round}` : ''}</button>
+					{#each tools.toReversed() as t (t.id)}<button type="button" class={['btn', { on: wins.has(t.id) || (t.id === 'initiative' && c.initiative.track) }]} aria-expanded={wins.has(t.id)} onclick={() => wins.toggle(t.id)}>{t.label}</button>{/each}
 				{/if}
 			</Strip>
 		</div>
-		<div class="tabs"><AnimatedTabs items={tabs} value={view} label="Parties du registre" variant="underline" idPrefix="registre" onchange={(t) => go(t)} /></div>
-		<label class="pick field">Partie du registre <select value={view} onchange={(e) => go(e.currentTarget.value)}>{#each tabs as t (t.id)}<option value={t.id}>{t.label}{'badge' in t ? ` · ${t.badge} à voir` : ''}</option>{/each}</select></label>
+		<div class="tabs"><AnimatedTabs items={tabs} value={view} label="Parties du registre" variant="underline" idPrefix="registre" panel="registre-panel" onchange={(t) => go(t)} /></div>
 		{#if c.missing}<p class="info" role="alert">{c.missing} <button type="button" class="go" onclick={() => c?.reload()}>Réessayer</button></p>{/if}
 
 		<div class="body" role="tabpanel" id="registre-panel" aria-labelledby="registre-{view}" bind:this={body}>
@@ -211,6 +231,7 @@
 {#if c && status === 'ready'}
 	<SaveDock editor={c.editor} what="Ce registre" pill={false} />
 	{#if !c.archived}
+		<RoundMenu label="Dés, envois et initiative" items={tools.map((t) => ({ label: t.label, run: () => wins.show(t.id) }))} />
 		{#if wins.has('envois')}
 			<FloatPanel title="Envoyer aux joueurs" what="les envois" width={wins.widths.envois} top={wins.top} bottom={16} right={wins.right('envois')} place={tray.prefs.placeEnvois} onplace={(at) => tray.setPref('placeEnvois', at)} onclose={() => wins.close('envois')}>
 				<MjSends tableId={c.table.id} characters={people} />
@@ -231,8 +252,9 @@
 
 <style>
 	.page {
+		--foot: 96px;
 		margin: 0 auto;
-		padding: clamp(20px, 3vw, 40px) var(--page-pad) 96px;
+		padding: clamp(20px, 3vw, 40px) var(--page-pad) var(--foot);
 		gap: 20px;
 	}
 	header {
@@ -259,12 +281,37 @@
 	.pick {
 		display: none;
 	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+	}
+	/* Sur téléphone, une seule ligne : la partie ouverte, l'enregistrement et la recherche. */
 	@media (max-width: 760px) {
+		.page {
+			padding-top: 12px;
+			gap: 14px;
+		}
+		header {
+			position: relative;
+			flex-wrap: nowrap;
+		}
 		.tabs {
 			display: none;
 		}
+		.ident {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+		}
 		.pick {
+			flex: 1;
 			display: flex;
+			min-width: 0;
 		}
 	}
 </style>

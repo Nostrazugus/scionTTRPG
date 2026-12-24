@@ -1,11 +1,18 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { resolve } from '$app/paths';
+	import Bloc from '#lib/fiche/Bloc.svelte';
 	import { keep } from '#lib/kept.svelte.ts';
+	import { sentence } from '#lib/supabase/failure.ts';
 	import {
 		addQuestStep,
 		deleteQuestStep,
+		orderQuestSteps,
 		restoreQuestStep,
+		rewriteQuestStep,
 		saveQuest,
 		setQuestStepValidated,
+		shownQuestId,
 		type Quest,
 		type QuestStep
 	} from '#lib/supabase/tables.ts';
@@ -14,6 +21,8 @@
 
 	interface Props {
 		tableId: string;
+		/** Code de la table, pour les liens. */
+		code: string;
 		me: string;
 		isMj: boolean;
 		readonly: boolean;
@@ -23,14 +32,21 @@
 		/** Après chaque modification : prévient les autres joueurs. */
 		onchanged: () => void;
 	}
-	let { tableId, me, isMj, readonly, quest = $bindable(), steps = $bindable(), nameOf, onchanged }: Props = $props();
+	let { tableId, code, me, isMj, readonly, quest = $bindable(), steps = $bindable(), nameOf, onchanged }: Props = $props();
 
 	/** Ce que j'écris, et la version du texte d'où je suis parti. */
 	// svelte-ignore state_referenced_locally
-	const mine = keep(`quete ${tableId} ${me}`, { editing: false, text: '', from: null as string | null, step: '' });
+	const mine = keep(`quete ${tableId} ${me}`, { editing: false, text: '', from: null as string | null, step: '', rewriting: '', rewrite: '' });
 	const editing = $derived(mine.editing && !readonly);
 	/** Quelqu'un a enregistré un autre texte pendant ce temps. */
 	const crossed = $derived(editing && quest.updated_at !== mine.from && quest.body !== mine.text);
+	/** La quête du registre que ce bloc montre : elle se modifie là-bas. Seul le MJ peut le savoir. */
+	let source = $state('');
+	$effect(() => {
+		void quest.updated_at;
+		if (isMj) shownQuestId(tableId).then((id) => (source = id), () => {});
+	});
+	const mj = $derived(isMj && !readonly && !source);
 	let leaving = $state(false);
 	let busy = $state(false);
 	let error = $state('');
@@ -42,7 +58,7 @@
 			await fn();
 			onchanged();
 		} catch (e) {
-			error = (e as Error).message;
+			error = sentence((e as Error).message);
 		}
 		busy = false;
 	}
@@ -83,6 +99,37 @@
 			steps = steps.map((x) => (x.id === s.id ? { ...x, validated: !s.validated } : x));
 		});
 	}
+	function startRewrite(s: QuestStep) {
+		mine.rewriting = s.id;
+		mine.rewrite = s.body;
+	}
+	function rewrite(e: SubmitEvent, s: QuestStep) {
+		e.preventDefault();
+		const body = mine.rewrite.trim();
+		if (!body) return;
+		run(async () => {
+			if (body !== s.body) await rewriteQuestStep(s.id, body);
+			steps = steps.map((x) => (x.id === s.id ? { ...x, body } : x));
+			mine.rewriting = mine.rewrite = '';
+		});
+	}
+	function move(e: MouseEvent & { currentTarget: HTMLButtonElement }, i: number, by: number) {
+		if (busy) return;
+		const arrow = e.currentTarget;
+		const before = steps;
+		const next = [...steps];
+		next.splice(i + by, 0, ...next.splice(i, 1));
+		// Affiché tout de suite, remis en place si la base refuse.
+		steps = next;
+		// La ligne déplacée garde le curseur ; arrivée au bout, il passe à l'autre flèche.
+		void tick().then(() => (arrow.disabled ? arrow.parentElement?.querySelector<HTMLButtonElement>('.arrow:enabled') : arrow)?.focus());
+		run(async () => {
+			steps = await orderQuestSteps(next).catch((e) => {
+				steps = before;
+				throw e;
+			});
+		});
+	}
 	function remove(s: QuestStep) {
 		run(async () => {
 			await deleteQuestStep(s.id);
@@ -96,13 +143,24 @@
 			steps = [...steps, s].sort((a, b) => a.position - b.position);
 		});
 	}
+	const shown = $derived(steps.filter((s) => s.validated).length);
+	const resume = $derived([
+		quest.body.trim() ? [{ value: quest.body.trim().split('\n')[0] }] : [],
+		steps.length ? [{ label: steps.length > 1 ? 'Étapes' : 'Étape', value: isMj ? `${shown} sur ${steps.length} visible${shown > 1 ? 's' : ''} des joueurs` : steps.length }] : []
+	]);
 </script>
 
-<section class="quest surface" aria-labelledby="quest-title">
-	<div class="head">
-		<h2 id="quest-title">Quête de groupe</h2>
-		{#if !readonly && !editing}<button type="button" class="btn" onclick={startEdit}>Modifier</button>{/if}
-	</div>
+{#snippet place(s: QuestStep, i: number)}
+	<button type="button" class="ghost arrow" disabled={i === 0} aria-label="Monter" title="Monter" onclick={(e) => move(e, i, -1)}>↑</button>
+	<button type="button" class="ghost arrow" disabled={i === steps.length - 1} aria-label="Descendre" title="Descendre" onclick={(e) => move(e, i, 1)}>↓</button>
+	<button type="button" class="ghost" onclick={() => remove(s)} disabled={busy}>Supprimer</button>
+{/snippet}
+
+<Bloc id="table-quete" title="Quête de groupe" {resume} empty="Pas encore de quête">
+	{#snippet aside()}
+		{#if source}<a class="btn" href="{resolve('/registre')}?table={encodeURIComponent(code)}&vue=quetes&id={encodeURIComponent(source)}">Modifier dans le Registre</a>
+		{:else if !readonly && !editing}<button type="button" class="btn" onclick={startEdit}>Modifier</button>{/if}
+	{/snippet}
 
 	{#if editing}
 		<form onsubmit={save}>
@@ -141,19 +199,35 @@
 		<h3>Étapes</h3>
 		{#if steps.length === 0}<p class="faint">Aucune étape.</p>{/if}
 		<ol class="steps">
-			{#each steps as s (s.id)}
+			{#each steps as s, i (s.id)}
 				<li class={{ pending: !s.validated }}>
-					<span class="text">{s.body}</span>
-					{#if isMj && !readonly}
-						<button type="button" class="ghost" onclick={() => toggle(s)} disabled={busy}>
-							{s.validated ? 'Cacher aux joueurs' : 'Valider (montrer aux joueurs)'}
-						</button>
-						<button type="button" class="ghost" onclick={() => remove(s)} disabled={busy} aria-label="Supprimer l’étape">Supprimer</button>
+					{#if mj && mine.rewriting === s.id}
+						<form class="row rewrite" onsubmit={(e) => rewrite(e, s)}>
+							<label class="field grow">
+								<span class="sr">Texte de l’étape</span>
+								<input bind:value={mine.rewrite} />
+							</label>
+							<button class="btn" disabled={busy}>Enregistrer</button>
+							<button type="button" class="btn" onclick={() => (mine.rewriting = mine.rewrite = '')}>Annuler</button>
+							<span class="place">{@render place(s, i)}</span>
+						</form>
+					{:else}
+						<span class="text">{s.body}</span>
+						{#if mj}
+							<span class="gestures" role="group" aria-label="Étape « {s.body} »">
+								<button type="button" class="ghost" onclick={() => toggle(s)} disabled={busy}>
+									{s.validated ? 'Cacher aux joueurs' : 'Valider (montrer aux joueurs)'}
+								</button>
+								<button type="button" class="ghost" onclick={() => startRewrite(s)}>Modifier</button>
+								<span class="place wide">{@render place(s, i)}</span>
+							</span>
+						{:else if !s.validated}<span class="faint">Cachée aux joueurs</span>
+						{/if}
 					{/if}
 				</li>
 			{/each}
 		</ol>
-		{#if isMj && !readonly}
+		{#if mj}
 			<form class="row" onsubmit={addStep}>
 				<label class="field grow">
 					<span class="sr">Nouvelle étape</span>
@@ -164,25 +238,9 @@
 		{/if}
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
-</section>
+</Bloc>
 
 <style>
-	.quest {
-		padding: 22px 24px;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	.head {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 12px;
-	}
-	h2 {
-		font-size: 1.75rem;
-		color: var(--acc2);
-	}
 	h3 {
 		margin: 8px 0 0;
 		font-size: 0.9375rem;
@@ -245,6 +303,16 @@
 		flex: 1;
 		min-width: 200px;
 	}
+	.gestures,
+	.place {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.rewrite {
+		flex: 1;
+		margin: 0;
+	}
 	.steps li.pending .text {
 		color: var(--muted);
 		font-style: italic;
@@ -258,6 +326,21 @@
 		color: var(--sub);
 		cursor: pointer;
 		font-size: 0.8125rem;
+	}
+	.ghost:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.arrow {
+		width: 40px;
+		padding: 0;
+		font-size: 1rem;
+	}
+	/* À l'étroit, deux boutons par étape : le reste est dans « Modifier ». */
+	@container (max-width: 640px) {
+		.wide {
+			display: none;
+		}
 	}
 	.error {
 		margin: 0;

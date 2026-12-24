@@ -366,10 +366,10 @@
 		color: var(--acc2);
 	}
 	.good h4 {
-		color: #6fc48d;
+		color: var(--good);
 	}
 	.bad h4 {
-		color: #e07a77;
+		color: var(--bad);
 	}
 	.scale .field:first-child {
 		flex: 1 1 200px;

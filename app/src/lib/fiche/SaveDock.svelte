@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { AutoSaver } from '#lib/autosave.svelte.ts';
+	import type { Side } from '#lib/merge.ts';
 	import SavePill from '#lib/ui/SavePill.svelte';
 
 	/** En bas de l'écran, toujours visible : état de l'enregistrement, messages et conflit à trancher. */
@@ -14,6 +15,9 @@
 		message?: Snippet | false;
 	}
 	let { editor, what = 'Cette fiche', pill = true, message = false }: Props = $props();
+
+	/** Conflit : les champs pris ailleurs. Au départ, ce qui est à l'écran. */
+	let sides = $state<Record<string, Side>>({});
 
 	/** « Enregistré » s'efface après 2 secondes ; un problème, lui, reste. */
 	let shown = $state(false);
@@ -30,7 +34,23 @@
 </script>
 
 <div class="dock">
-	{#if editor.status === 'conflict'}
+	{#if editor.status === 'conflict' && editor.choices.length}
+		{const many = $derived(editor.choices.length > 1)}
+		<div class="message" role="alertdialog" aria-label="{what} a changé ailleurs : {many ? 'des champs' : 'un champ'} à choisir">
+			<p><b>{what} a aussi changé ailleurs.</b> Tout a été réuni, sauf {many ? `ces ${editor.choices.length} champs, changés` : 'ce champ, changé'} des deux côtés. Que garder ?</p>
+			<div class="choices">
+				{#each editor.choices as c (c.key)}
+					<fieldset>
+						<legend>{c.what}</legend>
+						{#each ['mine', 'theirs'] as const as side (side)}
+							<label><input type="radio" name="choix-{c.key}" checked={(sides[c.key] ?? 'mine') === side} onchange={() => (sides[c.key] = side)} /><span><small>{side === 'mine' ? 'À l’écran' : 'Ailleurs'}</small>{c[side]}</span></label>
+						{/each}
+					</fieldset>
+				{/each}
+			</div>
+			<div class="actions"><button type="button" class="btn primary" onclick={() => { const picked = $state.snapshot(sides); sides = {}; void editor.settleChoices(picked); }}>Garder {many ? 'ces choix' : 'ce choix'}</button></div>
+		</div>
+	{:else if editor.status === 'conflict'}
 		<div class="message" role="alertdialog" aria-label="{what} a changé ailleurs">
 			<p><b>{what} a changé ailleurs</b> (autre onglet, autre appareil ou ancien site) en même temps que tes modifications. Quelle version garder ?</p>
 			<div class="actions">
@@ -85,6 +105,62 @@
 		font-size: 0.9375rem;
 		line-height: 1.5;
 		color: var(--text);
+	}
+	.choices {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		max-height: min(46dvh, 420px);
+		overflow-y: auto;
+	}
+	fieldset {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0 8px;
+	}
+	legend {
+		margin-bottom: 6px;
+		padding: 0;
+		font-size: 0.875rem;
+		color: var(--sub);
+	}
+	label {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		min-height: 44px;
+		padding: 8px 12px;
+		border: 1px solid var(--line2);
+		border-radius: 12px;
+		cursor: pointer;
+	}
+	label:has(:checked) {
+		border-color: var(--acc);
+	}
+	input {
+		flex-shrink: 0;
+		width: 18px;
+		height: 18px;
+		margin: 2px 0 0;
+		accent-color: var(--acc);
+	}
+	label span {
+		min-width: 0;
+		max-height: 7.5em;
+		overflow: auto;
+		font-size: 0.9375rem;
+		line-height: 1.4;
+		color: var(--text);
+		overflow-wrap: anywhere;
+	}
+	small {
+		display: block;
+		font-size: 0.75rem;
+		color: var(--sub);
 	}
 	.message :global(b) {
 		font-weight: 600;

@@ -1,15 +1,7 @@
-<script module lang="ts">
-	export const TOGGLES: { key: keyof SearchOptions; icon: string; label: string }[] = [
-		{ key: 'wholeWord', icon: '|ab|', label: 'Mot entier' },
-		{ key: 'matchCase', icon: 'Aa', label: 'Respecter les majuscules' },
-		{ key: 'matchAccents', icon: 'é', label: 'Respecter les accents' },
-		{ key: 'nameOnly', icon: 'Nom', label: 'Chercher seulement dans le nom' }
-	];
-</script>
-
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Entry } from './catalog.ts';
+	import OptionList from './OptionList.svelte';
 	import { formatQuery, parseQuery, unique, type Query, type SearchOptions, type Term } from './search.ts';
 
 	interface Props {
@@ -28,8 +20,14 @@
 
 	let field: HTMLInputElement | undefined = $state();
 
-	/** Téléphone : le mode d'emploi attend derrière « ? », et les réglages dans « Options ». */
-	let helping = $state(false);
+	/** Une aide derrière « ? », les réglages derrière « Options » (sur téléphone, avec les autres boutons du Codex). */
+	let shown = $state<'' | 'options' | 'help'>('');
+	const tuned = $derived(Object.values(options).some(Boolean));
+	/** Un clic ailleurs, ou Échap, les referme. */
+	let zone: HTMLElement | undefined = $state();
+	const away = (e: Event) => {
+		if (shown && !zone?.contains(e.target as Node)) shown = '';
+	};
 
 	/* ---------- Dernières recherches ---------- */
 	const KEY = 'scion-codex-recherches';
@@ -116,9 +114,9 @@
 	}
 </script>
 
-<svelte:window onkeydown={shortcut} />
+<svelte:window onkeydown={shortcut} onpointerdown={away} />
 
-<div class="zone">
+<div class="zone" bind:this={zone} onkeydown={(e) => e.key === 'Escape' && (shown = '')} role="presentation">
 <form
 	class="search surface"
 	role="search"
@@ -162,11 +160,6 @@
 		/>
 	</div>
 	<div class="opts">
-		{#each TOGGLES as t (t.key)}
-			<button type="button" class={['opt', 'toggle', { on: options[t.key] }]} aria-pressed={options[t.key]} aria-label={t.label} title={t.label} onclick={() => (options = { ...options, [t.key]: !options[t.key] })}>
-				{t.icon}
-			</button>
-		{/each}
 		{#if terms.filter((t) => !t.exclude).length > 1}
 			<button type="button" class="opt on" onclick={() => (mode = mode === 'all' ? 'any' : 'all')} title="Toucher pour changer">
 				{mode === 'all' ? 'Tous les mots' : 'Au moins un mot'}
@@ -191,13 +184,70 @@
 		</div>
 	{/if}
 </form>
-<button type="button" class="ask" aria-expanded={helping} aria-label="Comment chercher" onclick={() => (helping = !helping)}>?</button>
+	<button type="button" class={['tool', 'tune', { on: tuned || shown === 'options' }]} aria-expanded={shown === 'options'} onclick={() => (shown = shown === 'options' ? '' : 'options')}>Options</button>
+	<button type="button" class={['tool', 'ask', { on: shown === 'help' }]} aria-expanded={shown === 'help'} aria-label="Comment chercher" onclick={() => (shown = shown === 'help' ? '' : 'help')}>?</button>
+	{#if shown === 'options'}
+		<section class="under tune" aria-label="Options de recherche"><h2>Options de recherche</h2><OptionList bind:options /></section>
+	{:else if shown === 'help'}
+		<section class="under" aria-label="Comment chercher"><h2>Chercher plusieurs mots</h2><p>Entrée valide un mot et permet d’en ajouter un autre. ET, OU et SAUF en majuscules marchent aussi : « Eau SAUF Ténèbres ».</p></section>
+	{/if}
 </div>
-<p class={['help', { helping }]}>Entrée valide un mot et permet d’en ajouter un autre. ET, OU et SAUF en majuscules marchent aussi : « Eau SAUF Ténèbres ».</p>
 
 <style>
+	.zone {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.tool {
+		flex-shrink: 0;
+		min-width: 44px;
+		height: 44px;
+		padding: 0 14px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: none;
+		font-size: 0.875rem;
+		color: var(--sub);
+		cursor: pointer;
+	}
+	.tool:hover {
+		color: var(--text);
+	}
+	.tool.on {
+		border-color: var(--acc);
+		color: var(--acc2);
+	}
 	.ask {
-		display: none;
+		padding: 0;
+		border-radius: 50%;
+	}
+	.under {
+		position: absolute;
+		z-index: 21;
+		top: calc(100% + 8px);
+		right: 0;
+		width: min(400px, 100%);
+		padding: 14px 18px;
+		border: 1px solid var(--line2);
+		border-radius: 16px;
+		background: var(--panel);
+		box-shadow: 0 20px 60px rgb(0 0 0 / 0.45);
+		animation: focus 0.25s var(--ease-out);
+	}
+	.under h2 {
+		margin-bottom: 4px;
+		font: 600 0.9375rem/1.4 var(--body);
+		color: var(--text);
+	}
+	.under p {
+		margin: 0;
+		font-size: 0.875rem;
+		line-height: 1.5;
+		color: var(--text2);
 	}
 	.choices {
 		position: absolute;
@@ -245,17 +295,20 @@
 	}
 	.search {
 		position: relative;
+		flex: 1 1 260px;
+		min-width: 0;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px 12px;
-		padding: 8px 12px;
+		gap: 0 12px;
+		padding: 1px 10px;
+		border-radius: 14px;
 	}
 	.search:focus-within {
 		border-color: var(--acc);
 	}
 	.line {
-		flex: 1 1 320px;
+		flex: 1 1 220px;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -331,48 +384,19 @@
 		border-color: var(--acc);
 		color: var(--acc2);
 	}
-	.help {
-		margin: -20px 0 0;
-		font-size: 0.8125rem;
-		color: var(--muted);
-	}
 	@media (max-width: 860px) {
 		.zone {
-			display: flex;
-			align-items: center;
 			gap: 8px;
 		}
 		.search {
-			flex: 1;
-			min-width: 0;
 			padding: 0 8px;
-			border-radius: 14px;
+			flex-basis: 200px;
 		}
 		.line {
 			flex-basis: 160px;
 		}
-		.toggle,
-		.help:not(.helping) {
+		.tune {
 			display: none;
-		}
-		.help {
-			margin: 0;
-		}
-		.ask {
-			display: block;
-			flex-shrink: 0;
-			width: 44px;
-			height: 44px;
-			padding: 0;
-			border: 1px solid var(--line);
-			border-radius: 50%;
-			background: none;
-			color: var(--sub);
-			cursor: pointer;
-		}
-		.ask[aria-expanded='true'] {
-			border-color: var(--acc);
-			color: var(--acc2);
 		}
 	}
 </style>

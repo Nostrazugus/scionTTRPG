@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { listCopies } from '#lib/fiche/offline.ts';
+	import { connected, sentence } from '#lib/supabase/failure.ts';
 	import { listMyTables, joinTable, createTable, type TableRow } from '#lib/supabase/tables.ts';
+	import LoadError from '#lib/ui/LoadError.svelte';
+	import { complain } from '#lib/ui/toasts.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
@@ -24,9 +28,7 @@
 		const id = auth.user?.id;
 		void retry;
 		if (!id) return;
-		// Sans réseau, la réponse mettrait longtemps à échouer.
-		if (!navigator.onLine) return void (status = 'error');
-		listMyTables(id)
+		connected(() => listMyTables(id))
 			.then((t) => {
 				tables = t;
 				status = 'ready';
@@ -46,13 +48,21 @@
 		if (to) void goto(to, { replaceState: true });
 	});
 
-	// Lien d'invitation (?join=code) : on rejoint la table puis on l'ouvre.
-	let joining = false;
+	// Invitation (?join=code, ou gardée pendant la création du compte) : on rejoint la table puis on l'ouvre.
+	let joining = $state(false);
+	/** Un essai par invitation, et un de plus à chaque « Réessayer ». */
+	let tried = '';
 	$effect(() => {
-		const code = page.url.searchParams.get('join');
-		if (!code || !auth.user || joining) return;
+		if (!auth.user) return;
+		const code = page.url.searchParams.get('join') || untrack(() => auth.takeInvite());
+		const attempt = `${code} ${retry}`;
+		if (!code || attempt === tried) return;
+		tried = attempt;
 		joining = true;
-		run(() => joinTable(code, auth.user!.id, auth.displayName));
+		connected(() => joinTable(code, auth.user!.id, auth.displayName))
+			.then((t) => goto(tableHref(t.code), { replaceState: true }))
+			.catch((e: Error) => complain(e.message))
+			.finally(() => (joining = false));
 	});
 
 	function tableHref(code: string) {
@@ -66,7 +76,7 @@
 			const t = await action();
 			await goto(tableHref(t.code), { replaceState: true });
 		} catch (e) {
-			formMsg = (e as Error).message;
+			formMsg = sentence((e as Error).message);
 		}
 		busy = false;
 	}
@@ -88,8 +98,6 @@
 	<title>Mes tables · Scion</title>
 </svelte:head>
 
-<svelte:window ononline={() => status === 'error' && retry++} />
-
 <div class="page">
 	<header class="page-head">
 		<div class="ident">
@@ -98,10 +106,10 @@
 		</div>
 	</header>
 
-	{#if status === 'loading'}
-		<p class="info" aria-busy="true">Chargement…</p>
+	{#if status === 'loading' || joining}
+		<p class="info" aria-busy="true">{joining ? 'Ouverture de la table…' : 'Chargement…'}</p>
 	{:else if status === 'error'}
-		<p class="info">{navigator.onLine ? `Impossible de charger tes tables : ${error}` : 'Pas de réseau : tes tables reviendront avec la connexion.'}</p>
+		<LoadError what="Impossible de charger tes tables" {error} retry={() => retry++} />
 		{#if copies.length}
 			<h2>Tes fiches gardées sur cet appareil</h2>
 			<ul class="grid">

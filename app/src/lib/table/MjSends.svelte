@@ -33,6 +33,7 @@
 	let busy = $state(false);
 
 	const targets = $derived(characters.filter((c) => d.chosen.includes(c.id)));
+	const all = $derived(targets.length === characters.length);
 	const gains = $derived(characters.flatMap((c) => ((d.amounts[c.id] ?? 0) > 0 ? [{ character: c.id, content: { kind: 'xp' as const, amount: Math.floor(d.amounts[c.id]!), label: d.label.trim() } }] : [])));
 	function everyone(e: Event & { currentTarget: HTMLInputElement }) {
 		const n = e.currentTarget.valueAsNumber;
@@ -113,6 +114,9 @@
 			</div>
 			<fieldset>
 				<legend>À qui</legend>
+				{#if characters.length > 1}
+					<label class={['who', { on: all }]}><input type="checkbox" checked={all} onchange={(e) => (d.chosen = e.currentTarget.checked ? characters.map((c) => c.id) : [])} /> Tout le groupe</label>
+				{/if}
 				{#each characters as c (c.id)}
 					<label class={['who', { on: d.chosen.includes(c.id) }]}><input type="checkbox" value={c.id} bind:group={d.chosen} /> {c.name} <span>{c.player}</span></label>
 				{/each}
@@ -270,7 +274,7 @@
 		color: var(--sub);
 	}
 	.error {
-		color: #e07a77;
+		color: var(--bad);
 	}
 	ul {
 		margin: 0;
@@ -308,7 +312,7 @@
 		color: var(--acc);
 	}
 	.state.fini {
-		color: #6fc48d;
+		color: var(--good);
 	}
 	.link {
 		min-height: 44px;

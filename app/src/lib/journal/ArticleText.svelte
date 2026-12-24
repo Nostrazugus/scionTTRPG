@@ -88,7 +88,7 @@
 	}
 	blockquote {
 		margin: 0;
-		font: 400 1.1em/1.55 var(--disp);
+		font: 400 1.1em/1.55 var(--read, var(--disp));
 		white-space: pre-wrap;
 		color: var(--text);
 	}

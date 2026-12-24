@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyArchetype, BLANK, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nextName, prepareRegistre, removeEntity, search, textOf, xpFor, xpGroup, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
+import { applyArchetype, BLANK, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nested, nextName, onTable, prepareRegistre, removeEntity, search, textOf, within, xpFor, xpGroup, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
 import { ARCHETYPES } from '../src/lib/registre/archetypes.ts';
 import { conditions } from '../src/lib/registre/pj.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
@@ -91,4 +91,23 @@ test('noms cités et séance à venir', () => {
 test('fiche lue par le MJ : les Conditions actives, et elles seules', () => {
 	const d = prepareSheet({ conditions: [{ name: 'Hématome', check: true }, { name: 'Guérie', check: false }, { name: '', check: true }] }, 'Paul');
 	assert.deepEqual(conditions(d).map((c) => c.name), ['Hématome']);
+});
+test('lieux dans un lieu : rangés dessous, sans se perdre en tournant en rond', () => {
+	const l = (id: string, dans = '') => ({ id, dans });
+	const all = [l('casino', 'palavas'), l('palavas'), l('phare', 'casino'), l('seul', 'disparu')];
+	assert.deepEqual(nested(all, (x) => x.dans).map((r) => [r.item.id, r.depth]), [['palavas', 0], ['casino', 1], ['phare', 2], ['seul', 0]]);
+	assert.deepEqual(within(all, 'palavas'), ['palavas', 'casino', 'phare']);
+	const loop = [l('a', 'b'), l('b', 'a')];
+	assert.deepEqual(nested(loop, (x) => x.dans).map((r) => r.item.id), ['a', 'b']);
+	assert.deepEqual(within(loop, 'a'), ['a', 'b']);
+});
+test('supprimer un lieu garde ceux qu’il contient ; supprimer la quête de la Table la détache', () => {
+	const r = prepareRegistre({ lieux: [{ id: 'a' }, { id: 'b', dans: 'a' }, { id: 'c', dans: 'b' }], quetes: [{ id: 'q' }], meta: { v2: { groupe: { quete: 'q', date: 'x' } } } });
+	removeEntity(r, 'lieux', 'b');
+	assert.deepEqual(r.lieux.map((x) => [x.id, x.dans]), [['a', ''], ['c', 'a']]);
+	removeEntity(r, 'quetes', 'q');
+	assert.equal(r.meta.v2.groupe, null);
+});
+test('quête montrée sur la Table : titre, résumé et jalons, sans crochets', () => {
+	assert.deepEqual(onTable({ titre: 'Gleipnir', resume: 'Trouver [[Skadi]].', objectifs: [{ texte: 'Le col', fait: true }, { texte: ' ', fait: false }] }), { body: 'Gleipnir\n\nTrouver Skadi.', steps: [{ body: 'Le col', validated: true }] });
 });

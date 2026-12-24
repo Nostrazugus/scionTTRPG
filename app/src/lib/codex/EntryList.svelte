@@ -51,11 +51,11 @@
 	{#each groups as g, i (g.key)}
 		<section>
 			{#if g.name}
-				<h3>
+				<h2>
 					<button type="button" aria-expanded={!shut[g.key]} aria-controls="{uid}-{i}" onclick={() => (shut[g.key] = !shut[g.key])}>
 						<span>{g.name}</span><small><i aria-hidden="true">▸</i>{g.entries.length}</small>
 					</button>
-				</h3>
+				</h2>
 			{/if}
 			<ul id="{uid}-{i}" hidden={!!g.name && shut[g.key]}>
 				{#each g.entries as e (e.id)}
@@ -80,13 +80,13 @@
 		scrollbar-width: thin;
 		scrollbar-color: var(--acc) transparent;
 	}
-	h3 {
+	h2 {
 		position: sticky;
 		z-index: 1;
 		top: 0;
 		margin: 0;
 	}
-	h3 button {
+	h2 button {
 		width: 100%;
 		min-height: 44px;
 		padding: 8px 16px;
@@ -168,7 +168,7 @@
 	}
 	@media (min-width: 861px) {
 		.scroller {
-			max-height: calc(100vh - var(--bar-h) - 40px);
+			max-height: max(320px, min(100vh - var(--bar-h) - 40px, var(--room, 100vh) - 16px));
 		}
 	}
 	/* Téléphone : la page entière défile, sans barre dans la barre. */

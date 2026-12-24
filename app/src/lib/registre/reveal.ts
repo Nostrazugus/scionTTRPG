@@ -1,5 +1,5 @@
 import type { Reveal, RevealKind } from '#lib/supabase/journal.ts';
-import { citations, type Entities } from './registre.ts';
+import { flat, type Entities } from './registre.ts';
 
 export type Revealable = 'pnj' | 'lieux' | 'quetes';
 export const REVEAL_KIND: Record<Revealable, RevealKind> = { pnj: 'pnj', lieux: 'lieu', quetes: 'quete' };
@@ -18,9 +18,6 @@ export interface Revealed {
 	line: Part;
 	parts: Part[];
 }
-/** Hors du registre, [[Nom]] n'est plus qu'un nom. */
-const flat = (text: string) => citations(text.trim()).map((p) => p.text).join('');
-
 /** Ce qui peut être révélé. Notes, secrets, pouvoirs et combat n'en font jamais partie. */
 export function revealable<K extends Revealable>(kind: K, e: Entities[K]): Revealed {
 	const all = (name: string, line: [string, string], parts: [id: string, label: string, text: string][]): Revealed => ({

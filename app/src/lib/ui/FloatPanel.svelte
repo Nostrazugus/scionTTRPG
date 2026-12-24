@@ -5,6 +5,7 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
 
 	/** Fenêtre flottante : déplaçable sur grand écran, volet en bas de l'écran sur téléphone. */
@@ -27,6 +28,16 @@
 	}
 	let { title, what, place, onplace, onclose, width = 420, right = 16, top = 16, bottom = 72, panel = $bindable(), tools, children }: Props = $props();
 
+	/* Le curseur entre dans la fenêtre, et retourne d'où il vient quand elle se ferme. Au doigt, sans ouvrir le clavier. */
+	onMount(() => {
+		const from = document.activeElement as HTMLElement | null;
+		const first = matchMedia('(pointer: fine)').matches && [...panel!.querySelectorAll<HTMLElement>('input, select, textarea, button, a[href]')].find((el) => !el.closest('header') && el.matches(':enabled, a') && el.offsetParent);
+		(first || panel!).focus({ preventScroll: true });
+		return () => {
+			if (from?.isConnected && (panel?.contains(document.activeElement) || document.activeElement === document.body)) from.focus({ preventScroll: true });
+		};
+	});
+
 	/* Par son titre à la souris ou au doigt, avec les flèches du clavier sur la poignée. */
 	let grab: { dx: number; dy: number } | null = null;
 	function moveTo(x: number, y: number) {
@@ -48,7 +59,9 @@
 	}
 	/** Échap ne ferme pas pendant qu'on écrit : le texte serait perdu. Un menu ouvert se ferme avant elle. */
 	function onkeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && !document.querySelector(':popover-open, dialog[open]') && !(e.target as Element).closest?.('textarea, input[type="text"], input[type="search"]:not(:placeholder-shown)')) onclose();
+		if (e.key !== 'Escape' || document.querySelector(':popover-open, dialog[open]')) return;
+		const field = (e.target as Element).closest?.<HTMLInputElement>('textarea, input:is([type="text"], [type="search"], :not([type]))');
+		if (!field?.value) onclose();
 	}
 </script>
 
@@ -56,7 +69,7 @@
 
 <aside
 	class={['panel', { placed: place }]} style:--w="{width}px" style:--right="{right}px" style:--from="{top}px" style:--bottom="{bottom}px" style:--x={place && `${place.x}px`} style:--y={place && `${place.y}px`}
-	aria-label={title} bind:this={panel} transition:fly={{ y: 40, duration: 260 }}
+	aria-label={title} tabindex="-1" bind:this={panel} transition:fly={{ y: 40, duration: 260 }}
 >
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<header {onpointerdown} onpointermove={(e) => grab && moveTo(e.clientX - grab.dx, e.clientY - grab.dy)} onpointerup={() => (grab = null)} onpointercancel={() => (grab = null)}>
@@ -87,6 +100,9 @@
 		border: 1px solid var(--line2);
 		border-radius: var(--radius);
 		box-shadow: 0 18px 60px rgb(0 0 0 / 0.5);
+	}
+	.panel:focus {
+		outline: none;
 	}
 	.panel > :global(*) {
 		flex-shrink: 0;
@@ -140,6 +156,14 @@
 			right: auto;
 			bottom: auto;
 			max-height: calc(100dvh - var(--top) - 16px);
+		}
+	}
+	/* Téléphone à l'horizontale : chaque ligne compte. */
+	@media (max-height: 480px) and (min-width: 641px) {
+		.panel {
+			top: calc(var(--bar-h) + 8px);
+			bottom: 8px;
+			padding: 12px 16px;
 		}
 	}
 	@media (max-width: 640px) {

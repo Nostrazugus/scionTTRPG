@@ -70,6 +70,8 @@ export interface Lieu extends Base {
 	champ: string;
 	lat: string;
 	lng: string;
+	/** Le lieu dont il fait partie. */
+	dans: string;
 	/** Chemins de ses images ; la première est la principale. */
 	images?: string[];
 }
@@ -162,6 +164,8 @@ export interface Registre {
 			toile: Record<string, { x: number; y: number }>;
 			/** Vue de départ de la carte des lieux. */
 			carte: { lat: number; lng: number; zoom: number } | null;
+			/** « Acte de groupe de la table » : la quête que montre la Table, et la date du texte qu'elle y a mis. */
+			groupe: { quete: string; date: string } | null;
 		};
 		[key: string]: unknown;
 	};
@@ -189,7 +193,11 @@ export const TYPES_PNJ = ['À préciser', 'Mortel', 'Scion', 'Divinité', 'Titan
 export const ATTITUDES = ['Inconnue', 'Alliée', 'Amicale', 'Neutre', 'Méfiante', 'Hostile'];
 export const ETATS = ['—', 'Vivant', 'Décédé', 'Disparu'];
 export const TYPES_LIEU = ['Lieu du Monde', 'Terra Incognita', 'Outre-Monde', 'Enfer', 'Sanctuaire', 'Royaume', 'Autre'];
-export const TYPES_QUETE = ['Principale', 'Personnelle', 'Annexe', 'Accroche'];
+export const TYPES_QUETE = [
+	{ label: 'Actes', options: ['Acte à court terme', 'Acte à long terme', 'Acte de groupe', 'Acte Mythos', 'Acte de Couvée', 'Acte Mémoriel', 'Acte Draconique', 'Remémoration'] },
+	{ label: 'Apothéose', options: ['Second Appel', 'La Séparation', 'Le Seuil', 'La Descente', 'Théophanie'] },
+	'Autre'
+];
 export const STATUTS = ['Active', 'Idée', 'En pause', 'Terminée', 'Échouée'];
 export const TYPES_DEFI = ['Action simple', 'Action mixte', 'Action complexe', 'Combat', 'Intrigue', 'Procédurale', 'Autre'];
 /** Barème de Scion Hero (p. 189). */
@@ -220,8 +228,8 @@ export const BLANK: { [K in EntityKind]: () => Entities[K] } = {
 		...base('pnj'), nom: '', role: '', type: 'À préciser', pantheon: '', attitude: 'Inconnue', attVal: '', etat: '—', description: '', motivations: '', pouvoirs: '', codexRef: '',
 		antArch: '', antNombre: '', antLeg: '', antDrive: '', antPrim: '', antPrimUse: '', antSec: '', antSecUse: '', antDes: '', antSante: '', antDef: '', antInit: '', antQual: [], antEcl: [], antNotes: '', antDegs: []
 	}),
-	lieux: () => ({ ...base('lieux'), nom: '', zone: '', type: 'Lieu du Monde', description: '', ambiance: '', mythique: '', atmosphere: '', champ: '', lat: '', lng: '' }),
-	quetes: () => ({ ...base('quetes'), titre: '', type: 'Annexe', statut: 'Idée', resume: '', accroche: '', objectifs: [], defis: [], recompenses: '' }),
+	lieux: () => ({ ...base('lieux'), nom: '', zone: '', type: 'Lieu du Monde', description: '', ambiance: '', mythique: '', atmosphere: '', champ: '', lat: '', lng: '', dans: '' }),
+	quetes: () => ({ ...base('quetes'), titre: '', type: 'Autre', statut: 'Idée', resume: '', accroche: '', objectifs: [], defis: [], recompenses: '' }),
 	seances: () => ({ ...base('seances'), numero: '', date: '', titre: '', resume: '', xp: { solo: {}, groupe: { tousCT: false, moitie: 0, pleine: 0, jalons: 0, histoire: false, autre: 0 } }, scenes: [], quetes: [] }),
 	scenes: () => ({ ...base('scenes'), titre: '', description: '', lieu: '', qui: [], quetes: [], defis: [], faite: false })
 };
@@ -284,7 +292,8 @@ export function prepareRegistre(source: RawRegistre | Registre | null): Registre
 				rapides: objects(v2.rapides).map((n) => fill({ id: '', at: '', texte: '', seance: '' }, n)),
 				tables: objects(v2.tables).map((t) => fill({ id: '', nom: '', entrees: '' }, t)),
 				toile: Object.fromEntries(Object.entries(isObject(v2.toile) ? v2.toile : {}).filter(([, p]) => isObject(p) && Number.isFinite(p.x) && Number.isFinite(p.y))) as Registre['meta']['v2']['toile'],
-				carte: isObject(v2.carte) && place(v2.carte) ? { ...place(v2.carte)!, zoom: num(v2.carte.zoom) || 11 } : null
+				carte: isObject(v2.carte) && place(v2.carte) ? { ...place(v2.carte)!, zoom: num(v2.carte.zoom) || 11 } : null,
+				groupe: isObject(v2.groupe) && v2.groupe.quete ? fill({ quete: '', date: '' }, v2.groupe) : null
 			}
 		},
 		pools: { ...pools, tension: Math.max(0, num(pools.tension)) },
@@ -312,10 +321,14 @@ export const listOf = <K extends EntityKind>(r: Registre, kind: K) => (kind === 
 /** Retire un élément et tout ce qui y menait. */
 export function removeEntity(r: Registre, kind: EntityKind, id: string) {
 	const list = listOf(r, kind);
-	list.splice(list.findIndex((e) => e.id === id), 1);
+	const [gone] = list.splice(list.findIndex((e) => e.id === id), 1);
 	delete r.meta.v2.toile[id];
 	const without = (ids: string[]) => ids.filter((x) => x !== id);
 	for (const e of [...r.pnj, ...r.lieux, ...r.quetes, ...r.seances, ...r.meta.v2.scenes, ...Object.values(r.pjNotes)]) if (e.liens.some((l) => l.id === id)) e.liens = e.liens.filter((l) => l.id !== id);
+	// Les lieux qu'il contenait restent, un cran plus haut.
+	const above = kind === 'lieux' ? (gone as Lieu).dans : '';
+	for (const l of r.lieux) if (l.dans === id) l.dans = above;
+	if (r.meta.v2.groupe?.quete === id) r.meta.v2.groupe = null;
 	for (const s of r.seances) {
 		if (s.scenes?.includes(id)) s.scenes = without(s.scenes);
 		if (s.quetes?.includes(id)) s.quetes = without(s.quetes);
@@ -325,6 +338,30 @@ export function removeEntity(r: Registre, kind: EntityKind, id: string) {
 		if (s.qui.includes(id)) s.qui = without(s.qui);
 		if (s.quetes.includes(id)) s.quetes = without(s.quetes);
 	}
+}
+
+/* ---------- Lieux dans un lieu ---------- */
+/** Ce lieu et tous ceux qu'il contient, de proche en proche : aucun ne peut le contenir à son tour. */
+export function within(lieux: Pick<Lieu, 'id' | 'dans'>[], id: string): string[] {
+	const all = [id];
+	for (const x of all) all.push(...lieux.filter((l) => l.dans === x && !all.includes(l.id)).map((l) => l.id));
+	return all;
+}
+/** Range chaque élément sous celui qui le contient, dans l'ordre reçu. Un parent absent de la liste ne compte pas. */
+export function nested<T extends { id: string }>(items: T[], parentOf: (item: T) => string | undefined): { item: T; depth: number }[] {
+	const known = new Set(items.map((i) => i.id));
+	const rows: { item: T; depth: number }[] = [];
+	const seen = new Set<string>();
+	const add = (item: T, depth: number) => {
+		if (seen.has(item.id)) return;
+		seen.add(item.id);
+		rows.push({ item, depth });
+		for (const x of items) if (parentOf(x) === item.id) add(x, depth + 1);
+	};
+	for (const i of items) if (!known.has(parentOf(i) ?? '')) add(i, 0);
+	// Deux lieux qui se contiennent l'un l'autre, venus de deux appareils : ils restent dans la liste.
+	for (const i of items) add(i, 0);
+	return rows;
 }
 
 /** Une copie, avec sa propre identité et une santé intacte. */
@@ -361,6 +398,12 @@ export function dateText(iso: string): string {
 export const bySession = (a: Seance, b: Seance) => num(b.numero) - num(a.numero) || b.date.localeCompare(a.date);
 /** Pas encore jouée : prévue pour plus tard, ou aujourd'hui sans résumé. */
 export const isComing = (s: Seance, now = today()) => s.date > now || (s.date === now && !s.resume.trim());
+
+/** Ce que la Table montre d'une quête : son titre et son résumé, ses jalons comme étapes. Les [[Noms]] y sont de simples noms. */
+export const onTable = (q: Pick<Quete, 'titre' | 'resume' | 'objectifs'>) => ({
+	body: [q.titre, q.resume].map((t) => flat(t)).filter(Boolean).join('\n\n'),
+	steps: q.objectifs.map((o) => ({ body: flat(o.texte), validated: o.fait })).filter((s) => s.body)
+});
 
 /* ---------- XP d'une séance ---------- */
 export function xpGroup(s: Seance): number {
@@ -429,7 +472,7 @@ export function textOf(e: object): string {
 	const walk = (v: unknown) => {
 		if (typeof v === 'string') parts.push(v);
 		else if (Array.isArray(v)) v.forEach(walk);
-		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images'].includes(k)) walk(x);
+		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'dans', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images'].includes(k)) walk(x);
 	};
 	walk(e);
 	return plain(parts.join(' '));
@@ -449,6 +492,9 @@ export function search<T extends { title: string; text: string }>(items: T[], qu
 /** Coupe un texte autour des [[Noms]] qu'il cite. */
 export const citations = (text: string): { text: string; cited: boolean }[] =>
 	text.split(/\[\[([^\]]+)\]\]/).map((t, i) => ({ text: t, cited: i % 2 === 1 })).filter((p) => p.text);
+
+/** Hors du registre, [[Nom]] n'est plus qu'un nom. */
+export const flat = (text: string) => citations(text.trim()).map((p) => p.text).join('');
 
 /* ---------- Tables aléatoires ---------- */
 export const entries = (t: Tirage) => t.entrees.split('\n').map((l) => l.trim()).filter(Boolean);

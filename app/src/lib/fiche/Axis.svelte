@@ -5,14 +5,16 @@
 		left: string;
 		right: string;
 		value: number;
+		/** Les deux Vertus au-dessus des points : pour une colonne étroite. */
+		tall?: boolean;
 		onpick: (value: number) => void;
 	}
-	let { title, left, right, value, onpick }: Props = $props();
+	let { title, left, right, value, tall = false, onpick }: Props = $props();
 	const describe = (v: number) => (v === 0 ? 'équilibré' : `${Math.abs(v)} vers ${v < 0 ? left : right}`);
 </script>
 
-<div class="axis">
-	<h3>{title}</h3>
+<div class={['axis', { tall }]}>
+	{#if !tall}<h3>{title}</h3>{/if}
 	<div class="row">
 		<span class={{ lean: value < 0 }}>{left}</span>
 		<div class="marks" role="group" aria-label={title}>
@@ -80,6 +82,23 @@
 		background: var(--acc);
 		border-color: var(--acc);
 		transform: scale(1.6);
+	}
+	.tall .row {
+		grid-template: 'left right' 'marks marks' / 1fr 1fr;
+		gap: 0 12px;
+	}
+	.tall .marks {
+		grid-area: marks;
+		justify-content: space-between;
+	}
+	.tall span {
+		grid-area: left;
+		font-size: 1rem;
+		text-align: left;
+	}
+	.tall .right {
+		grid-area: right;
+		text-align: right;
 	}
 	button:disabled {
 		cursor: default;

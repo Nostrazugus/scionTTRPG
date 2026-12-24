@@ -24,7 +24,7 @@
 <section class="strip surface" aria-label="Réserves et outils">
 	<div class="pools">
 		{#each POOLS as p (p.key)}
-			<div class={['pool', { open: help === p.key }]} role="group" aria-label={p.label}>
+			<div class="pool" role="group" aria-label={p.label}>
 				<button type="button" class="name" aria-expanded={help === p.key} title="Rappel des règles" onclick={() => (help = help === p.key ? '' : p.key)}>{p.label}</button>
 				{#if !c.archived}<button type="button" class="step" aria-label="{p.label} : un de moins" disabled={value(p.key) <= 0} onclick={() => bump(p.key, -1)}>−</button>{/if}
 				<output class={{ full: p.key === 'momentum' && full }}>{value(p.key)}{#if p.key === 'momentum'}<small>/{c.momentumMax}</small>{/if}</output>
@@ -39,7 +39,7 @@
 	{#if full}
 		<p class="alert" role="status">
 			Réserve de Momentum pleine : 1 XP de groupe.
-			{#if c.session}{const s = $derived(c.session)}<button type="button" class="go" onclick={() => (s.xp.groupe.pleine = Number(s.xp.groupe.pleine || 0) + 1)}>Noter dans « {titleOf('seances', s)} »</button>{#if Number(s.xp.groupe.pleine)} (noté {s.xp.groupe.pleine} fois){/if}{/if}
+			{#if c.session}{const s = $derived(c.session)}<button type="button" class="go" onclick={() => (s.xp.groupe.pleine = Number(s.xp.groupe.pleine || 0) + 1)}>Noter dans « {titleOf('seances', s)} »</button>{Number(s.xp.groupe.pleine) ? ` (noté ${s.xp.groupe.pleine} fois)` : ''}{/if}
 		</p>
 	{/if}
 	{#if counters.error}<p class="alert" role="alert">{counters.error}</p>{/if}
@@ -121,40 +121,36 @@
 	.alert {
 		color: var(--acc2);
 	}
+	/* Les trois tiennent sur une ligne, sans cadre ; les outils sont dans le bouton rond. */
 	@media (max-width: 760px) {
 		.strip {
-			padding: 12px 14px;
+			padding: 0;
+			border: 0;
+			background: none;
 		}
-		/* Les trois tiennent sur une ligne ; toucher un nom montre ses boutons et son rappel. */
 		.pools {
 			width: 100%;
+			flex-wrap: nowrap;
 			justify-content: space-between;
-			gap: 8px;
+			gap: 0;
 		}
 		.pool {
 			display: grid;
-			grid-template-columns: auto auto auto;
-			justify-content: center;
-			gap: 0 6px;
+			grid-template-columns: auto minmax(26px, auto) auto;
+			justify-items: center;
+			gap: 0;
 		}
 		.name {
 			grid-column: 1 / -1;
-			min-height: 36px;
+			min-height: 32px;
 		}
-		output {
-			align-self: center;
-			grid-column: 2;
+		.step {
+			width: min(44px, 11vw);
+			border-radius: 12px;
 		}
-		.pool:not(.open) .step {
-			display: none;
-		}
+		small,
 		.row {
-			width: 100%;
-		}
-		.row > :global(.btn) {
-			flex: 1 0 auto;
-			padding: 0 8px;
-			font-size: 0.875rem;
+			display: none;
 		}
 	}
 </style>

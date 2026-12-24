@@ -12,6 +12,7 @@
 
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { online } from 'svelte/reactivity/window';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -23,6 +24,8 @@
 	import { listSends, watchSends, type Send } from '#lib/supabase/sends.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import Counters from '#lib/table/Counters.svelte';
+	import { install } from './install.svelte.ts';
+	import { pageMenu } from './pageMenu.svelte.ts';
 	import TextSizes from './TextSizes.svelte';
 	import ThemeList from './ThemeList.svelte';
 	import TurnNotice from './TurnNotice.svelte';
@@ -32,6 +35,7 @@
 	const route = $derived(page.route.id);
 	const param = (name: string) => page.url.searchParams.get(name) ?? '';
 	const asked = $derived(route === '/table' ? param('code') : param('table'));
+	const off = $derived(online.current === false);
 	const char = $derived(route === '/fiche' || route === '/codex' ? param('char') : '');
 
 	/* ---------- Tables ---------- */
@@ -267,7 +271,7 @@
 			<button type="button" class="pick wide" popovertarget="menu-personnage"><span><small>Personnage</small><span class="name">{who || 'Choisir une fiche'}</span></span><i aria-hidden="true">⌄</i></button>
 			<button type="button" class="now" aria-haspopup="dialog" aria-label="Changer de personnage ou de table : {who || auth.displayName}, {table.name}" onclick={openSheet}>
 				<span class="letter">{initial(who || auth.displayName)}</span>
-				<span><span class="name">{who || (isMj ? `${auth.displayName}, MJ` : 'Choisir une fiche')} <i aria-hidden="true">⌄</i></span><small>{table.name}</small></span>
+				<span><span class="name">{who || (isMj ? `${auth.displayName}, MJ` : 'Choisir une fiche')} <i aria-hidden="true">⌄</i></span><small class={{ off }}>{off ? 'Hors ligne' : table.name}</small></span>
 			</button>
 		{/if}
 	</div>
@@ -284,6 +288,7 @@
 		{/each}
 	</nav>
 	<div class="side end">
+		{#if off}<span class={['off', 'chip', { wide: table }]} role="status" title="Pas de connexion : ce que tu vois peut dater.">Hors ligne</span>{/if}
 		{#if table}
 			{const spoken = $derived(`Momentum ${table.momentum ?? 0}, Dés Collatéraux ${table.collateraux ?? 0}`)}
 			{#if isMj && !table.archived}<button type="button" class="pools" popovertarget="menu-reserves" aria-label="{spoken}. Modifier">{@render pools(table)}</button>
@@ -295,7 +300,7 @@
 		</button>
 		{#if me}
 			<button type="button" class="account wide" popovertarget="menu-compte" aria-label="Mon compte" title="Mon compte"><span class="letter">{initial(auth.displayName)}</span></button>
-			<button type="button" class="more" popovertarget="menu-plus" aria-label="Thème, taille du texte et compte">⋯</button>
+			<button type="button" class="more" popovertarget="menu-plus" aria-label={pageMenu.items ? `${pageMenu.title}, thème, taille du texte et compte` : 'Thème, taille du texte et compte'}>⋯</button>
 		{/if}
 	</div>
 
@@ -306,7 +311,10 @@
 	</div>
 	<div popover class="menu" id="menu-theme" {onbeforetoggle}><h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /></div>
 	<div popover class="menu small" id="menu-compte" {onbeforetoggle}>{@render user()}</div>
-	<div popover class="menu" id="menu-plus" {onbeforetoggle}><h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /><hr />{@render user()}</div>
+	<div popover class="menu" id="menu-plus" {onbeforetoggle}>{#if pageMenu.items}<h2>{pageMenu.title}</h2><div class="own">{@render pageMenu.items()}</div><hr />{/if}<h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes />
+		{#if install.ready}<h2>Sur ton téléphone</h2><button type="button" class="btn install" onclick={() => install.run()}>Installer Scion</button>
+		{:else if install.byHand}<h2>Sur ton téléphone</h2><p class="none">Pour l’icône et le plein écran : bouton Partager de Safari, puis « Sur l’écran d’accueil ».</p>{/if}
+		<hr />{@render user()}</div>
 
 	<!-- Un clic sur le fond, hors du volet, le ferme. -->
 	<dialog bind:this={sheet} aria-labelledby="changer" onclick={(e) => e.target === sheet && sheet?.close()}>
@@ -438,6 +446,18 @@
 		font-weight: 600;
 		line-height: 1.5;
 	}
+	.off,
+	.now .off {
+		color: var(--bad);
+		font-weight: 600;
+	}
+	.chip {
+		padding: 4px 12px;
+		border: 1px solid currentColor;
+		border-radius: 999px;
+		font-size: 0.8125rem;
+		white-space: nowrap;
+	}
 	.pools {
 		display: flex;
 		align-items: center;
@@ -475,7 +495,7 @@
 		color: var(--acc);
 	}
 	.pools .collat b {
-		color: #e07a77;
+		color: var(--bad);
 	}
 	.round,
 	.account,
@@ -512,7 +532,7 @@
 		height: 40px;
 		border-radius: 12px;
 		background: var(--line);
-		color: var(--acc2);
+		color: var(--text);
 		font-size: 0.875rem;
 	}
 	.account .letter {
@@ -534,6 +554,9 @@
 		color: var(--text);
 		box-shadow: 0 18px 60px rgb(0 0 0 / 0.6);
 		animation: menu 0.25s var(--ease-out);
+	}
+	.own {
+		padding: 0 0 4px;
 	}
 	.menu.small {
 		width: 260px;
@@ -728,6 +751,37 @@
 			top: 3px;
 			left: calc(50% + 6px);
 			font-size: 0.6875rem;
+		}
+	}
+	/* Téléphone à l'horizontale : les pages reviennent dans la barre du haut, la seule. */
+	@media (max-width: 860px) and (max-height: 480px) and (orientation: landscape) {
+		.bar {
+			position: sticky;
+			height: 52px;
+		}
+		.now {
+			max-width: 180px;
+		}
+		nav {
+			position: static;
+			height: auto;
+			padding: 0;
+			border: 0;
+			background: none;
+		}
+		nav :is(a, button) {
+			flex: none;
+			height: 52px;
+			min-width: 58px;
+			padding: 0 6px;
+			gap: 1px;
+		}
+		nav svg {
+			width: 20px;
+			height: 20px;
+		}
+		nav .on {
+			box-shadow: inset 0 -2px var(--acc);
 		}
 	}
 	@media print {

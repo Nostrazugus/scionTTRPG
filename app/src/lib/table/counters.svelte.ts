@@ -33,7 +33,7 @@ export class TableCounters {
 			await updateTable(this.#table().id, { [key]: value });
 			this.#onsaved(key, value);
 		} catch (e) {
-			this.error = `Non enregistré : ${(e as Error).message}`;
+			this.error = `Non enregistré : ${(e as Error).message}.`;
 		}
 		// Un clic plus récent attend peut-être encore : on ne l'efface pas.
 		if (this.#pending[key] === value) delete this.#pending[key];

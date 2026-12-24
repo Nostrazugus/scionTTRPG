@@ -56,7 +56,7 @@
 		try {
 			await account.toggle('codex_favorites', entry);
 		} catch (e) {
-			starError = `Favori non enregistré : ${(e as Error).message}`;
+			starError = `Favori non enregistré : ${(e as Error).message}.`;
 		}
 	}
 	/** Entrées masquées par le MJ : les joueurs de la table ne les voient pas citées. */

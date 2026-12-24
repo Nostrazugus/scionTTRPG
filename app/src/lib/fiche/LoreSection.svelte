@@ -17,7 +17,7 @@
 	const LINK_HELP = 'Invoquer le Lien octroie une Amélioration égale à la valeur du Lien. Les Succès supplémentaires peuvent être utilisés pour augmenter le Lien.';
 	/** Vide, réussi, échoué, puis vide, comme les Actes en cours. */
 	const NEXT: Record<string, string> = { '': 'Réussi', Réussi: 'Échoué', Échoué: '' };
-	const COLORS: Record<string, string> = { Réussi: '#6fc48d', Échoué: '#e07a77' };
+	const COLORS: Record<string, string> = { Réussi: 'var(--good)', Échoué: 'var(--bad)' };
 
 	const contactResume = (c: Contact): Fact[][] => [
 		LINKS.flatMap((l) => (c[l.type] || c[l.level] ? [{ label: l.title, value: [c[l.type], c[l.level] || ''].filter(Boolean).join(' ') }] : [])),

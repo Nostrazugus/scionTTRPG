@@ -47,12 +47,13 @@
 					{#each track.slots as s (s.id)}
 						{const who = $derived(taker(track, s))}
 						{const npc = $derived(c.get('pnj', who.id))}
+						{const def = $derived(npc ? npc.antDef : c.pjs.find((p) => p.id === who.id)?.sheet.defense)}
 						<li class={[s.side, { on: s.id === track.current }]} aria-current={s.id === track.current || undefined}>
 							<b class="score">{s.score}</b>
 							{#if c.pictured}<Picture path={c.portrait(who.id)} name={who.name} size={48} />{/if}
 							<div class="stack">
 								{#if npc}<button type="button" class="go" onclick={() => c.go('pnj', npc.id)}>{who.name}</button>{:else}<span>{who.name}</span>{/if}
-								<span class="sub">{s.side === 'pj' ? 'Joueur' : ['PNJ', npc?.antArch, npc?.antDef && `Défense ${npc.antDef}`].filter(Boolean).join(' · ')}</span>
+								<span class="sub">{[s.side === 'pj' ? 'Joueur' : 'PNJ', npc?.antArch, def && `Défense ${def}`].filter(Boolean).join(' · ')}</span>
 								{#if npc}<Health p={npc} />{/if}
 							</div>
 							{#if s.id === track.current}<span class="chip gold">En cours</span>{/if}
@@ -62,7 +63,7 @@
 				<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. Tension dépensée dans ce combat : {c.v2.depensee}.</p>
 			{:else}
 				<div class="head"><h2>Combat</h2>{#if !c.archived}<button type="button" class="btn" onclick={() => c.openInitiative()}>Préparer un combat</button>{/if}</div>
-				<p class="sub">Pas de combat en cours. Depuis une scène, « Lancer le combat avec eux » prépare ses PNJ d’un coup.</p>
+				<p class="sub">Pas de combat en cours. Depuis une scène, « Lancer le combat avec eux » prépare ses PNJ d’un coup.</p>
 			{/if}
 		</section>
 
@@ -126,11 +127,14 @@
 						{#if c.pictured}<Picture path={c.portrait(p.id)} name={p.name} size={48} />{/if}
 						<div class="stack">
 							<button type="button" class="go" onclick={() => c.go('pj', p.id)}>{p.name}</button>
-							<span class="sub">{[levelText(p), p.sheet.desDivins && `Dés Divins ${p.sheet.desDivins}`].filter(Boolean).join(' · ')}</span>
+							<span class="sub">{[p.player, levelText(p), p.sheet.desDivins && `Dés Divins ${p.sheet.desDivins}`].filter(Boolean).join(' · ')}</span>
 							{#each wounds(p.sheet) as w, i (i)}<div class="boxes" role="img" aria-label="{w.name} : {w.boxes.filter((b) => b.on).length} cases cochées sur {w.boxes.length}">{#each w.boxes as b, n (n)}<span class={{ on: b.on, armor: b.armor }}></span>{/each}</div>{/each}
-							<span class="sub">{conditions(p.sheet).map((x) => x.name).join(', ') || 'Aucune Condition'}</span>
 						</div>
-						<a class="btn quiet" href={sheetHref(p.id)} target="_blank" rel="noopener" aria-label="Fiche de {p.name}">Fiche</a>
+						<div class="row state">
+							{#if p.sheet.defense}<span class="sub">Défense <b>{p.sheet.defense}</b></span>{/if}
+							{#each conditions(p.sheet) as x, i (i)}<span class="chip secret">{x.name}</span>{/each}
+						</div>
+						<a class="btn quiet full" href={sheetHref(p.id)} target="_blank" rel="noopener" aria-label="Fiche de {p.name}">Fiche</a>
 					</li>
 				{:else}<li class="sub">Aucun personnage actif.</li>{/each}
 			</ul>
@@ -164,6 +168,20 @@
 	@media (max-width: 900px) {
 		.live {
 			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.state {
+		justify-content: flex-end;
+	}
+	.state b {
+		font: 400 1.25rem/1 var(--disp);
+		font-variant-numeric: lining-nums;
+		color: var(--acc2);
+	}
+	/* Sur téléphone, le nom mène déjà à sa fiche. */
+	@media (max-width: 760px) {
+		.full {
+			display: none;
 		}
 	}
 	.fight {

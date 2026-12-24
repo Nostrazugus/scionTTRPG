@@ -1,10 +1,11 @@
 import { supabase } from './client.ts';
+import { failure, french } from './failure.ts';
 import type { CharacterRow, FicheData } from '#lib/fiche/types.ts';
 
 /** Un personnage, s'il existe et que j'y ai accès (le mien, ou rendu visible à ma table). */
 export async function getCharacter(id: string): Promise<CharacterRow | null> {
 	const { data, error } = await supabase.from('characters').select('*').eq('id', id).maybeSingle();
-	if (error) throw new Error(error.message);
+	if (error) throw failure(error);
 	return (data as CharacterRow | null) ?? null;
 }
 
@@ -26,7 +27,7 @@ export async function saveCharacter(id: string, data: FicheData, knownDate: stri
 		.update({ data, name: data.personnage || '(Sans nom)', updated_at: new Date().toISOString() })
 		.eq('id', id);
 	const { data: rows, error, status } = await (knownDate ? query.eq('updated_at', knownDate) : query.is('updated_at', null)).select('updated_at');
-	if (error) throw new SaveError(error.message, status === 0 || status >= 500);
+	if (error) throw new SaveError(french(error), status === 0 || status >= 500);
 	return rows?.[0] ?? 'changed';
 }
 

@@ -1,4 +1,5 @@
 import { resolve } from '$app/paths';
+import { OFFLINE } from '#lib/supabase/failure.ts';
 
 export type Row = Record<string, unknown>;
 
@@ -43,7 +44,7 @@ async function load(): Promise<ScionData> {
 		return split(await res.json());
 	} catch (e) {
 		if (saved) return saved;
-		throw e;
+		throw e instanceof TypeError ? new Error(OFFLINE) : e;
 	}
 }
 

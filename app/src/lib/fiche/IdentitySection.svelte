@@ -43,8 +43,8 @@
 	const envolees = $derived(((lists.envolees ?? []) as { nom: string }[]).toSorted(byName).map((e) => ({ value: e.nom })));
 
 	const SWITCHES = [
-		{ key: 'ichorDivin', label: 'Ichor Divin', color: '#55ad74', text: '#6fc48d' },
-		{ key: 'titanide', label: 'Titanide', color: '#cf5b58', text: '#e07a77' },
+		{ key: 'ichorDivin', label: 'Ichor Divin', color: '#55ad74', text: 'var(--good)' },
+		{ key: 'titanide', label: 'Titanide', color: '#cf5b58', text: 'var(--bad)' },
 		{ key: 'conscienceMythos', label: 'Conscience du Mythos', color: '#9a78e0', text: '#b79cf0' },
 		{ key: 'heritierDraconique', label: 'Héritier Draconique', color: '#5a96d6', text: '#85b4e6' }
 	] as const;

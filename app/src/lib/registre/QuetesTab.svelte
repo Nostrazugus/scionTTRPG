@@ -1,10 +1,11 @@
 <script lang="ts">
 	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
 	import Defis from './Defis.svelte';
+	import EditHead from './EditHead.svelte';
 	import Links from './Links.svelte';
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
-	import Remove from './Remove.svelte';
+	import OnTable from './OnTable.svelte';
 	import RevealTo from './RevealTo.svelte';
 	import Rich from './Rich.svelte';
 	import Split from './Split.svelte';
@@ -17,6 +18,8 @@
 	const q = $derived(c.get('quetes', id));
 	const rank = (x: { id: string }) => STATUTS.indexOf(c.get('quetes', x.id)?.statut ?? '');
 	const items = $derived(c.of('quetes').sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, 'fr', { numeric: true })));
+	/** C'est elle que montre la Table. */
+	const shown = $derived(!!q && c.group.id === q.id);
 	const done = $derived(q?.objectifs.filter((o) => o.fait).length ?? 0);
 	let step = $state('');
 	function addStep(e: SubmitEvent) {
@@ -38,9 +41,10 @@
 		{#key q.id}
 			{#if editing}
 				<section class="card">
-					<div class="head"><h2>Quête</h2><button type="button" class="btn primary" onclick={() => onedit(false)}>Terminé</button></div>
+					<EditHead title="Quête" what="la quête" warn="Les liens qui mènent à elle partent aussi.{shown ? ' La Table garde ce qu’elle montre.' : ''}" onremove={() => c.remove('quetes', q.id)} ondone={() => onedit(false)} />
 					<Txt label="Titre" bind:value={q.titre} />
 					<div class="two"><Txt label="Type" bind:value={q.type} options={TYPES_QUETE} /><Txt label="Statut" bind:value={q.statut} options={STATUTS} /></div>
+					<OnTable {c} {q} editing />
 					<Txt label="Résumé" bind:value={q.resume} area />
 					<Txt label="Accroche" bind:value={q.accroche} area />
 					<Txt label="Récompenses" bind:value={q.recompenses} area ph="XP, Légende, Privilèges…" />
@@ -50,11 +54,13 @@
 				<section class="card">
 					<div class="head"><h2 class="title">{q.titre || 'Sans nom'}</h2><div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>{#if !c.archived}<RevealTo {c} kind="quetes" e={q} />{/if}</div></div>
 					<div class="row">
-						<span class={['chip', { gold: q.type === 'Principale' }]}>{q.type}</span>
+						{#if shown}<span class="chip gold">Acte de groupe de la table</span>{/if}
+						<span class="chip">{q.type}</span>
 						<span class={['chip', { good: q.statut === 'Active' }]}>{q.statut}</span>
 						{#if q.cache}<span class="chip secret">Inconnue des PJ</span>{/if}
 						{#each q.tags as t (t)}<span class="chip">#{t}</span>{/each}
 					</div>
+					<OnTable {c} {q} editing={false} />
 					<Rich {c} text={q.resume} />
 					<Rich {c} label="Accroche" text={q.accroche} />
 				</section>
@@ -80,11 +86,10 @@
 				{#if !editing}<Rich {c} label="Récompenses" text={q.recompenses} />{/if}
 			</section>
 			<Defis {c} e={q} />
-			{#if editing}<Remove label="Supprimer la quête" warn="Les liens qui mènent à elle partent aussi." onremove={() => c.remove('quetes', q.id)} />
-			{:else}<div class="two"><Links {c} id={q.id} /><MjNotes {c} e={q} onwrite={(patch) => Object.assign(q, patch)} /></div>{/if}
+			{#if !editing}<div class="two"><Links {c} id={q.id} /><MjNotes {c} e={q} onwrite={(patch) => Object.assign(q, patch)} /></div>{/if}
 		{/key}
-	{:else}
-		<p class="info">Choisis une quête dans la liste, ou crée la première.</p>
+	{:else if items.length}
+		<p class="info">Choisis une quête dans la liste.</p>
 	{/if}
 </Split>
 

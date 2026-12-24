@@ -4,13 +4,25 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<!-- Installé sur le téléphone : son icône, en plein écran. La couleur suit ensuite le thème. -->
+		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/icons/scion-ios-180.png" />
+		<meta name="theme-color" content="#17151f" />
 		<!-- Anciens favoris en …/index.html : la même page, sous son adresse d'aujourd'hui. -->
 		<script>
 			if (/\/index\.html$/.test(location.pathname)) history.replaceState(null, '', location.pathname.slice(0, -10) + location.search + location.hash);
 		</script>
+		<!-- Le thème de la dernière visite, avant le premier affichage ; la barre aussi, pour qui est déjà connecté. -->
+		<script>
+			try {
+				document.documentElement.style.cssText = localStorage.getItem('scion:style') || '';
+				document.documentElement.classList.toggle('connecte', Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k)));
+			} catch {}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
+		<div class="attente"><b>Scion</b><p>Chargement…</p></div>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

@@ -97,7 +97,7 @@ class CodexAccount {
 			await fn();
 		} catch (e) {
 			if (e instanceof NotInstalled) this.installed = false;
-			else this.error = `Favoris, notes ou réglages non chargés : ${(e as Error).message}`;
+			else this.error = `Favoris, notes ou réglages non chargés : ${(e as Error).message}.`;
 		}
 	}
 

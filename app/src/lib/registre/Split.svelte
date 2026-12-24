@@ -8,18 +8,17 @@
 		back: string;
 		onback: () => void;
 		list: Snippet;
-		/** Au-dessus du détail ; sur téléphone, au-dessus de la liste. */
-		top?: Snippet;
+		/** Sur téléphone, en face du retour à la liste. */
+		beside?: Snippet;
 		children: Snippet;
 	}
-	let { open, back, onback, list, top, children }: Props = $props();
+	let { open, back, onback, list, beside, children }: Props = $props();
 </script>
 
-<div class={['split', { open, topped: top }]}>
-	{#if top}<div class="top">{@render top()}</div>{/if}
+<div class={['split', { open }]}>
 	<div class="left">{@render list()}</div>
 	<div class="right">
-		{#if open}<button type="button" class="btn quiet return" onclick={onback}>← {back}</button>{/if}
+		{#if open}<div class="return"><button type="button" class="btn quiet" onclick={onback}>← {back}</button>{@render beside?.()}</div>{/if}
 		{@render children()}
 	</div>
 </div>
@@ -30,25 +29,22 @@
 		grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
 		align-items: start;
 		gap: 20px;
+		/* La marge du bas de la page passe à droite : tout en bas, la liste garde sa place à l'écran. */
+		margin-bottom: calc(16px - var(--foot, 16px));
 	}
-	.topped {
-		grid-template: 'left top' auto 'left right' 1fr / minmax(0, 340px) minmax(0, 1fr);
+	.right {
+		padding-bottom: calc(var(--foot, 16px) - 16px);
 	}
-	.topped > .top {
-		grid-area: top;
-		min-width: 0;
-	}
-	.topped > .left {
-		grid-area: left;
-	}
-	.topped > .right {
-		grid-area: right;
-	}
+	.left,
 	.right {
 		display: flex;
 		flex-direction: column;
 		gap: 20px;
 		min-width: 0;
+	}
+	.left {
+		position: sticky;
+		top: calc(var(--bar-h) + 16px);
 	}
 	.return {
 		display: none;
@@ -61,18 +57,23 @@
 	@media (max-width: 760px) {
 		.split {
 			grid-template-columns: minmax(0, 1fr);
+			margin-bottom: 0;
 		}
-		.topped {
-			grid-template: 'top' auto 'left' auto 'right' auto / minmax(0, 1fr);
+		.right {
+			padding-bottom: 0;
+		}
+		.left {
+			position: static;
 		}
 		.open .left,
-		.open .top,
 		.split:not(.open) .right {
 			display: none;
 		}
 		.return {
-			display: inline-flex;
-			align-self: flex-start;
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			gap: 8px;
 		}
 	}
 </style>

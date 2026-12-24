@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/styles/fiche.css';
 	import { untrack } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import { page } from '$app/state';
@@ -7,6 +8,7 @@
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import {
 		changeTableCode,
+		characterMarks,
 		createCharacter,
 		getTableByCode,
 		latestJournal,
@@ -28,11 +30,16 @@
 		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
+	import { plural } from '#lib/fiche/dice.ts';
+	import { relativeTime } from '#lib/time.ts';
 	import { complain, say } from '#lib/ui/toasts.svelte.ts';
-	import { countNews } from '#lib/supabase/journal.ts';
+	import { connected } from '#lib/supabase/failure.ts';
+	import { merged, stale } from '#lib/table/people.ts';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import InitiativePlayer from '#lib/initiative/InitiativePlayer.svelte';
 	import InitiativeTab from '#lib/initiative/InitiativeTab.svelte';
 	import { LiveTrack } from '#lib/initiative/live.svelte.ts';
+	import Bloc from '#lib/fiche/Bloc.svelte';
 	import RollLog from '#lib/fiche/RollLog.svelte';
 	import { rollFeed } from '#lib/fiche/rolls.svelte.ts';
 	import { watchTable, type LiveTable, type OnlineUser } from '#lib/supabase/live.ts';
@@ -50,7 +57,6 @@
 	let questSteps: QuestStep[] = $state([]);
 	let online: OnlineUser[] = $state([]);
 	let journal: JournalPreview[] = $state([]);
-	/** Articles et commentaires depuis la dernière visite du Journal. */
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
 
@@ -62,10 +68,8 @@
 
 	async function load(c: string) {
 		const t = await getTableByCode(c);
-		if (!t) {
-			status = 'missing';
-			return;
-		}
+		if (c !== code) return;
+		if (!t) return void (status = 'missing');
 		table = t;
 		const [m, ch, , q, mt] = await Promise.all([
 			listMembers(t.id),
@@ -74,6 +78,7 @@
 			getQuest(t.id).catch(() => ({ quest: NO_QUEST, steps: [] as QuestStep[] })),
 			listMyTables(me).catch(() => [] as TableRow[])
 		]);
+		if (c !== code) return;
 		members = m;
 		characters = ch;
 		quest = q.quest;
@@ -86,14 +91,13 @@
 		status = 'ready';
 	}
 
+	let retry = $state(0);
 	$effect(() => {
+		void retry;
 		if (!me) return;
-		if (!code) {
-			status = 'missing';
-			return;
-		}
+		if (!code) return void (status = 'missing');
 		status = 'loading';
-		load(code).catch((e: Error) => {
+		connected(() => load(code)).catch((e: Error) => {
 			error = e.message;
 			status = 'error';
 		});
@@ -102,9 +106,47 @@
 	async function readJournal(id: string) {
 		journal = await latestJournal(id, me).catch(() => journal);
 	}
-	/* En direct : message épinglé, quête, et qui est là. */
-	let live: LiveTable | null = null;
 	const tableId = $derived(table?.id ?? '');
+	function readQuest(id: string) {
+		getQuest(id).then((q) => {
+			if (id !== tableId) return;
+			quest = q.quest;
+			questSteps = q.steps;
+		}, () => {});
+	}
+	/** Joueurs et personnages : seules les fiches nouvelles ou changées sont relues. */
+	async function look() {
+		const id = tableId;
+		if (!id || document.visibilityState !== 'visible' || !navigator.onLine) return;
+		try {
+			const [who, marks] = await Promise.all([listMembers(id), characterMarks(id)]);
+			const changed = stale(characters, marks);
+			const read = changed.length ? await listTableCharacters(id, changed) : [];
+			if (id !== tableId) return;
+			members = who;
+			if (read.length || characters.length > marks.length) characters = merged(characters, marks, read);
+		} catch {
+			// On regardera de nouveau dans dix secondes.
+		}
+	}
+	$effect(() => {
+		if (!tableId) return;
+		// Les fiches ne préviennent pas de leurs changements : on regarde de temps en temps.
+		const timer = setInterval(() => void look(), 10_000);
+		return () => clearInterval(timer);
+	});
+	/** De retour sur la page, ou en ligne : tout ce qui a pu changer entre-temps. */
+	function catchUp() {
+		if (!table || status !== 'ready' || document.visibilityState !== 'visible') return;
+		const { id, code: c } = table;
+		void look();
+		void readJournal(id);
+		readQuest(id);
+		getTableByCode(c).then((t) => t && t.id === tableId && (table = t), () => {});
+	}
+
+	/* En direct : message épinglé, quête, nouveaux venus, et qui est là. */
+	let live: LiveTable | null = null;
 	$effect(() => {
 		if (!tableId || !me) return;
 		const name = untrack(() => members.find((x) => x.user_id === me)?.display_name ?? auth.displayName);
@@ -114,13 +156,12 @@
 				const { pinned_message, name: n, archived: a, created_by } = row as Partial<TableRow>;
 				table = { ...table, pinned_message: pinned_message ?? null, name: n ?? table.name, archived: a ?? table.archived, created_by: created_by ?? table.created_by };
 			},
-			onquest: () => {
-				getQuest(tableId).then((q) => {
-					quest = q.quest;
-					questSteps = q.steps;
-				}, () => {});
-			},
-			onpresence: (users) => (online = users)
+			onquest: () => readQuest(tableId),
+			onpeople: () => void look(),
+			onpresence: (users) => {
+				online = users;
+				if (users.some((u) => !members.some((m) => m.user_id === u.user_id))) void look();
+			}
 		});
 		live = watch;
 		return () => {
@@ -138,6 +179,10 @@
 	/* Jets de dés lancés depuis les fiches, en direct. */
 	const feed = $derived(tableId ? rollFeed(tableId) : null);
 	$effect(() => feed?.start());
+	const lastRoll = $derived.by(() => {
+		const rolls = feed?.list ?? [];
+		return rolls.length ? [{ value: plural(rolls.length, 'jet') }, { label: 'Dernier', value: `${rolls[0].character}, ${relativeTime(rolls[0].at)}` }] : [];
+	});
 	const isOnline = (id: string) => online.some((u) => u.user_id === id);
 
 	const byStatus = (list: TableCharacter[]) => ({
@@ -149,6 +194,7 @@
 	const others = $derived(byStatus(characters.filter((c) => c.owner_id !== me && (c.linkVisible || isMj))));
 	function replaceChar(id: string, next: TableCharacter | null) {
 		characters = next ? characters.map((c) => (c.id === id ? next : c)) : characters.filter((c) => c.id !== id);
+		live?.pingPeople();
 	}
 	const nameOf = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
 
@@ -183,6 +229,7 @@
 		creating = true;
 		await act(async () => {
 			const row = await createCharacter(table!.id, me, newCharName);
+			live?.pingPeople();
 			await goto(ficheHref(row));
 		});
 		creating = false;
@@ -194,6 +241,7 @@
 		if (!leaving) return void (leaving = true);
 		act(async () => {
 			await leaveTable(table!.id, me);
+			live?.pingPeople();
 			await goto(resolve('/'));
 		});
 	}
@@ -223,6 +271,7 @@
 			await removeMember(table!.id, m.user_id);
 			members = members.filter((x) => x.user_id !== m.user_id);
 			characters = await listTableCharacters(table!.id);
+			live?.pingPeople();
 		}, `${m.display_name} a été retiré de la table. Ses personnages y sont masqués ; toi, tu les vois toujours.`);
 	}
 	let confirmTransfer = $state('');
@@ -270,6 +319,7 @@
 		act(async () => {
 			await setTablePseudo(table!.id, me, pseudo);
 			members = members.map((m) => (m.user_id === me ? { ...m, display_name: pseudo.trim() } : m));
+			live?.pingPeople();
 		}, 'Pseudo enregistré pour cette table.');
 	}
 	function saveName(e: SubmitEvent) {
@@ -291,7 +341,8 @@
 	}
 </script>
 
-<svelte:document onvisibilitychange={() => document.visibilityState === 'visible' && tableId && readJournal(tableId)} />
+<svelte:document onvisibilitychange={catchUp} />
+<svelte:window ononline={catchUp} />
 <svelte:head>
 	<title>{table?.name ?? 'Table'} · Scion</title>
 </svelte:head>
@@ -300,7 +351,7 @@
 	{#if status === 'loading'}
 		<p class="info" aria-busy="true">Chargement de la table…</p>
 	{:else if status === 'error'}
-		<p class="info">Impossible de charger la table : {error}</p>
+		<LoadError what="Impossible de charger la table" {error} retry={() => retry++} />
 	{:else if status === 'missing' || !table}
 		<p class="info">Cette table est introuvable.</p>
 	{:else}
@@ -311,7 +362,7 @@
 				<ul class="members" aria-label="Joueurs">
 					{#each members as m (m.user_id)}
 						<li class={{ gm: m.user_id === table.created_by }}>
-							{#if isOnline(m.user_id)}<span class="dot" title="En ligne sur la table"></span>{/if}
+							{#if isOnline(m.user_id)}<span class="dot" role="img" aria-label="En ligne" title="En ligne sur la table"></span>{/if}
 							{m.display_name}{m.user_id === table.created_by ? ' · MJ' : ''}
 						</li>
 					{/each}
@@ -387,7 +438,6 @@
 			{/if}
 			</section>
 		{/if}
-		{#if online.length > 1}<p class="online">En ligne : {online.map((u) => u.name).join(', ')}</p>{/if}
 		{#if archived}<p class="info archived-note">Cette table est archivée : elle est en lecture seule{isMj ? '. Tu peux la réactiver dans les réglages' : ''}.</p>{/if}
 		{#if table.pinned_message}
 			<aside class="pinned surface" aria-label="Message du MJ">
@@ -488,21 +538,19 @@
 			{/if}
 		{/if}
 
-		<div class="recent">
-		{#if feed}
-			<details class="rolls surface" open>
-				<summary><h2>Jets de la séance</h2></summary>
-				<div class="rolls-list"><RollLog {feed} removable={isMj} nameOf={isMj ? nameOf : undefined} /></div>
-			</details>
-		{/if}
-
-		<JournalBlock entries={journal} {members} href={journalHref} />
+		<div class="sheet">
+			<div class="recent">
+				{#if feed}
+					<Bloc id="table-jets" title="Jets de la séance" resume={[lastRoll]} empty="Aucun jet pour l’instant">
+						<div class="rolls-list"><RollLog {feed} removable={isMj} nameOf={isMj ? nameOf : undefined} /></div>
+					</Bloc>
+				{/if}
+				<JournalBlock entries={journal} {members} href={journalHref} />
+			</div>
+			<QuestBlock tableId={table.id} code={table.code} {me} {isMj} readonly={archived} bind:quest bind:steps={questSteps} {nameOf} onchanged={() => live?.pingQuest()} />
+			<!-- Liens et Liens du Destin : pour le MJ seulement. -->
+			{#if isMj}<LinksBlock {characters} />{/if}
 		</div>
-
-		<QuestBlock tableId={table.id} {me} {isMj} readonly={archived} bind:quest bind:steps={questSteps} {nameOf} onchanged={() => live?.pingQuest()} />
-
-		<!-- Liens et Liens du Destin : pour le MJ seulement. -->
-		{#if isMj}<LinksBlock {characters} />{/if}
 
 		{#if wins.has('initiative') && initiative?.track && !archived}
 			<InitiativePlayer track={initiative.track} mine={myIds} top={wins.top} bottom={16} onclose={() => wins.close('initiative')} />
@@ -532,13 +580,8 @@
 		height: 8px;
 		margin-right: 6px;
 		border-radius: 50%;
-		background: #5fd38d;
-		box-shadow: 0 0 0 3px color-mix(in srgb, #5fd38d 30%, transparent);
-	}
-	.online {
-		margin: -16px 0 0;
-		font-size: 0.875rem;
-		color: var(--muted);
+		background: var(--good);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 30%, transparent);
 	}
 	.pinned {
 		padding: 18px 24px;
@@ -607,34 +650,10 @@
 	.inactive .grid {
 		margin-top: 12px;
 	}
-	.rolls {
-		padding: 12px 24px;
-	}
-	.rolls summary {
-		cursor: pointer;
-		min-height: 44px;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		list-style: none;
-	}
-	.rolls summary::after {
-		content: '⌄';
-		color: var(--sub);
-		transition: transform 0.2s;
-	}
-	.rolls[open] summary::after {
-		transform: rotate(180deg);
-	}
-	.rolls h2 {
-		font-size: 1.75rem;
-		color: var(--acc2);
-	}
 	/* Une longue séance défile dans son bloc, sans repousser le reste de la table. */
 	.rolls-list {
 		max-height: 420px;
 		overflow-y: auto;
-		padding-bottom: 12px;
 	}
 	.members li.gm {
 		background: var(--acc);

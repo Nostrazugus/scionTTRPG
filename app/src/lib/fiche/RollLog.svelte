@@ -20,13 +20,13 @@
 	function remove(id: string) {
 		if (confirming !== id) return void (confirming = id);
 		confirming = error = '';
-		feed.remove(id).catch((e: Error) => (error = `Jet non supprimé : ${e.message}`));
+		feed.remove(id).catch((e: Error) => (error = `Jet non supprimé : ${e.message}.`));
 	}
 	let applying = $state('');
 	async function apply(r: Roll, delta: number) {
 		applying = r.id;
 		error = '';
-		await feed.apply(r, delta).catch((e: Error) => (error = `Momentum non appliqué : ${e.message}`));
+		await feed.apply(r, delta).catch((e: Error) => (error = `Momentum non appliqué : ${e.message}.`));
 		applying = '';
 	}
 	const plus = (n: number) => (n > 0 ? `+${n}` : signed(n));
@@ -85,11 +85,11 @@
 		margin-top: 10px;
 	}
 	.success {
-		--c: #6fc48d;
+		--c: var(--good);
 	}
 	.failure,
 	.critical {
-		--c: #e07a77;
+		--c: var(--bad);
 	}
 	.roll > summary {
 		display: flex;

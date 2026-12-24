@@ -11,6 +11,8 @@
 	/** Blessure dont la case vient d'être décochée. */
 	let healed: Condition | undefined = $state.raw();
 	const tick = (mark: HealthMark, type: string) => (healed = tickHealth(d, mark, type));
+	/** La case a été recochée (« Annuler ») : la question ne se pose plus. */
+	const back = $derived(!!healed && Object.values(s.marks).flat().some((m) => m.checked && m.blessure === healed!.blessure?.id));
 	function dropWound(wound: Condition) {
 		d.conditions = d.conditions.filter((c) => c.blessure?.id !== wound.blessure?.id);
 		healed = undefined;
@@ -32,7 +34,7 @@
 		<p class="hint">Aucune case de santé réglée pour cette Forme.</p>
 	{/each}
 </div>
-{#if healed}
+{#if healed && !back}
 	{const wound = $derived(healed)}
 	<p class="healed" role="status">
 		Retirer aussi la Blessure « {wound.name || 'sans nom'} » des Conditions ?
