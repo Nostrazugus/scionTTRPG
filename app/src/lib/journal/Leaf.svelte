@@ -29,7 +29,7 @@
 		overflow-wrap: anywhere;
 	}
 	.words {
-		max-width: 72ch;
+		max-width: 90ch;
 		font-size: 1.0625rem;
 		line-height: 1.7;
 		color: var(--text2);
