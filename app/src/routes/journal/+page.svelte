@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '#lib/styles/fiche.css';
 	import '#lib/styles/registre.css';
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ArticleList from '#lib/journal/ArticleList.svelte';
@@ -19,6 +19,7 @@
 	import { getTableByCode } from '#lib/supabase/tables.ts';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import LoadError from '#lib/ui/LoadError.svelte';
+	import { fill } from '#lib/ui/fill.ts';
 	import { complain, say } from '#lib/ui/toasts.svelte.ts';
 
 	const code = $derived(page.url.searchParams.get('table') ?? '');
@@ -86,11 +87,15 @@
 		else url.searchParams.delete('article');
 		if (lieu) url.searchParams.set('lieu', lieu);
 		else url.searchParams.delete('lieu');
-		void goto(`${url.pathname}${url.search}`, { reset: false }).then(() => {
-			const top = body?.getBoundingClientRect().top ?? 0;
-			if (top < 0) body!.scrollIntoView();
-		});
+		void goto(`${url.pathname}${url.search}`, { reset: false });
 	}
+	/** Sur téléphone, l'article remplace la liste : au retour, elle reprend où on l'a laissée. */
+	let left = 0;
+	afterNavigate((nav) => {
+		if (nav.from?.route.id !== nav.to?.route.id) return;
+		if (view === 'articles' && !asked && nav.from?.url.searchParams.get('article') && innerWidth <= 860) scrollTo(0, left);
+		else if ((body?.getBoundingClientRect().top ?? 0) < 0) body!.scrollIntoView();
+	});
 
 	/** Le lieu sur la carte ; dans « Révélés » si aucun lieu n'y a sa place. */
 	const goPlace = (id: string) => go(j?.placed.length ? 'carte' : 'reveles', '', id);
@@ -109,12 +114,19 @@
 		if (id) go(made?.content.visibility === 'cache' ? 'preparation' : 'articles', made?.content.visibility === 'cache' ? '' : id);
 	}
 	beforeNavigate((nav) => {
+		if (view === 'articles' && !asked) left = scrollY;
 		if (!writing || nav.willUnload) return;
-		if (writing.unsaved) {
-			nav.cancel();
-			if (writing.entry) complain('Enregistre ou annule tes modifications avant de quitter cette page.');
-			else void writing.save().then(() => say('Ton brouillon est enregistré : tu peux quitter cette page.'), () => {});
-		} else writing = null;
+		if (!writing.unsaved) return void (writing = null);
+		nav.cancel();
+		if (writing.entry) return complain('Enregistre ou annule tes modifications avant de quitter cette page.');
+		// Le brouillon part d'abord, puis la page demandée s'ouvre. S'il ne part pas, on reste, et l'erreur s'affiche.
+		const { to } = nav;
+		const delta = nav.type === 'popstate' ? nav.delta : 0;
+		void writing.save().then(() => {
+			say('Brouillon enregistré.');
+			if (delta) history.go(delta);
+			else if (to) void goto(to.url);
+		}, () => {});
 	});
 
 	const back = $derived(code ? `${resolve('/table')}?code=${encodeURIComponent(code)}` : resolve('/'));
@@ -158,7 +170,7 @@
 			<div class="body" role="tabpanel" id="journal-panel" aria-labelledby="journal-{view}" bind:this={body}>
 				{#if view === 'articles'}
 					<div class={['split', { open: asked }]}>
-						<div class="left"><ArticleList {j} selected={read?.id ?? ''} onopen={(id) => go('articles', id)} /></div>
+						<div class="left" {@attach fill}><ArticleList {j} selected={read?.id ?? ''} onopen={(id) => go('articles', id)} /></div>
 						<div class="right">
 							<button type="button" class="btn quiet return" onclick={() => go('articles')}>← Les articles</button>
 							{#if read}
@@ -215,6 +227,20 @@
 	}
 	.return {
 		display: none;
+	}
+	/* La liste défile à part et reste à l'écran ; la marge du bas de la page passe sous l'article. */
+	@media (min-width: 861px) {
+		.split {
+			margin-bottom: -80px;
+		}
+		.left {
+			position: sticky;
+			top: calc(var(--bar-h) + 16px);
+			min-width: 0;
+		}
+		.right {
+			padding-bottom: 80px;
+		}
 	}
 	@media (max-width: 1080px) {
 		.split {

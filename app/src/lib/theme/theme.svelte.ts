@@ -1,7 +1,7 @@
 import { supabase } from '#lib/supabase/client.ts';
 import { complain } from '#lib/ui/toasts.svelte.ts';
 import { keepStyle } from './style.ts';
-import { DEFAULT_THEME, LEGACY_THEME_MAP, getTheme, type ThemeId } from './themes.ts';
+import { DEFAULT_THEME, LEGACY_THEME_MAP, LETTER, getTheme, type ThemeId } from './themes.ts';
 
 const STORAGE_KEY = 'scion:theme';
 const LEGACY_KEY = 'scionFiche:theme';
@@ -78,14 +78,18 @@ class ThemeState {
 		const root = document.documentElement;
 		for (const [key, value] of Object.entries(theme.colors)) root.style.setProperty(`--${key}`, value);
 		root.style.setProperty('--disp', theme.display);
+		root.style.setProperty('--read', theme.reading);
 		root.style.colorScheme = theme.light ? 'light' : 'dark';
 		root.dataset.theme = theme.id;
 		keepStyle();
 		loadDisplayFont(theme.fontFamilyParam);
+		if (theme.reading === LETTER[0]) loadLetterFont();
 	}
 }
 
 const loadedFonts = new Set<string>();
+/** Chargée seulement quand un texte s'en sert. */
+export const loadLetterFont = () => loadDisplayFont(LETTER[1]);
 function loadDisplayFont(param: string) {
 	if (loadedFonts.has(param)) return;
 	loadedFonts.add(param);

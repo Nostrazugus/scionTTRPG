@@ -5,7 +5,7 @@
 	import { account, KIND_LABELS } from './account.svelte.ts';
 	import type { Codex, Entry } from './catalog.ts';
 	import type { SearchOptions } from './search.ts';
-	import { TOGGLES } from './SearchBar.svelte';
+	import OptionList from './OptionList.svelte';
 
 	interface Props {
 		codex: Codex;
@@ -19,7 +19,7 @@
 	let { codex, entry, onlyFavorites = $bindable(), onlyMine = $bindable(), options = $bindable() }: Props = $props();
 
 	let tuning = $state(false);
-	const tuned = $derived(TOGGLES.some((t) => options[t.key]));
+	const tuned = $derived(Object.values(options).some(Boolean));
 	let panel = $state<'' | 'recent' | 'reports' | 'lost'>('');
 	let error = $state('');
 	let members: Member[] = $state.raw([]);
@@ -73,9 +73,7 @@
 	</div>
 	{#if tuning}
 		<section class="panel surface phone" aria-label="Options de recherche">
-			{#each TOGGLES as t (t.key)}
-				<label class="check"><input type="checkbox" checked={options[t.key]} onchange={(e) => (options = { ...options, [t.key]: e.currentTarget.checked })} /> {t.label}</label>
-			{/each}
+			<OptionList bind:options />
 		</section>
 	{/if}
 	{#if account.error}<p class="error">{account.error}</p>{/if}
@@ -129,7 +127,7 @@
 		max-width: 260px;
 		padding: 0 14px;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: 12px;
 		background: var(--panel);
 		color: var(--sub);
 		font: inherit;
@@ -208,21 +206,6 @@
 	.bare {
 		display: none;
 	}
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-height: 40px;
-		font-size: 0.9375rem;
-		color: var(--text2);
-	}
-	.check input {
-		width: 22px;
-		height: 22px;
-		flex-shrink: 0;
-		margin: 0;
-		accent-color: var(--acc);
-	}
 	/* Une seule ligne, qui glisse de côté. */
 	@media (max-width: 860px) {
 		.bar {
@@ -246,9 +229,6 @@
 		section.phone {
 			display: flex;
 			gap: 4px;
-		}
-		.bar button {
-			border-radius: 12px;
 		}
 	}
 	.sr {

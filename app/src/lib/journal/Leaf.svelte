@@ -2,10 +2,15 @@
 	import type { Snippet } from 'svelte';
 	import type { ArticleValues } from '#lib/supabase/journal.ts';
 	import ArticleText from './ArticleText.svelte';
+	import { loadLetterFont } from '#lib/theme/theme.svelte.ts';
 	import Gallery from './Gallery.svelte';
 
 	/** Titre, texte et images, dans le style du genre de l'article. */
 	let { a, codex, byline }: { a: ArticleValues; codex: string; byline?: Snippet } = $props();
+	/** Une vraie écriture de lettre : la police des titres peut n'avoir que des capitales. */
+	$effect(() => {
+		if (a.kind === 'lettre') loadLetterFont();
+	});
 </script>
 
 <div class={['leaf', a.kind]}>
@@ -42,7 +47,7 @@
 		background: color-mix(in srgb, #4a69c4 20%, var(--panel));
 	}
 	.intime .words {
-		font: italic 400 1.1562rem/1.7 var(--disp);
+		font: italic 400 1.1562rem/1.7 var(--read);
 	}
 	/* Papier clair, quel que soit le thème du joueur. */
 	.lettre {
@@ -58,7 +63,7 @@
 		color: var(--text);
 	}
 	.lettre .words {
-		font: 400 1.1562rem/1.7 var(--disp);
+		font: 400 1.25rem/1.6 'EB Garamond', Georgia, serif;
 	}
 	.note {
 		border: 1px dashed var(--line2);

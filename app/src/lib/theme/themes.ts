@@ -39,6 +39,8 @@ export interface Theme {
 		onacc: string;
 	};
 	display: string;
+	/** Pour un texte entier dans l'esprit des titres : la même police, sauf si elle n'a que des capitales. */
+	reading: string;
 }
 
 type Row = [ThemeId, string, ...string[]];
@@ -72,11 +74,15 @@ const DISPLAY: Record<ThemeId, [string, string]> = {
 
 const KEYS = ['bg', 'panel', 'line', 'dotoff', 'line2', 'muted', 'sub', 'acc', 'acc2', 'text', 'text2', 'chip', 'onacc'] as const;
 
+/** Police d'une lettre manuscrite ou d'un document trouvé. */
+export const LETTER: [string, string] = ["'EB Garamond', Georgia, serif", 'EB+Garamond:ital,wght@0,400;1,400'];
+
 export const THEMES: Theme[] = ROWS.map(([id, name, ...c]) => ({
 	id,
 	name,
 	light: id === 'parchemin' || id === 'olympe',
 	display: DISPLAY[id][0],
+	reading: DISPLAY[id][0].includes('Cinzel') ? LETTER[0] : DISPLAY[id][0],
 	fontFamilyParam: DISPLAY[id][1],
 	colors: Object.fromEntries(KEYS.map((k, i) => [k, c[i]])) as Theme['colors']
 }));

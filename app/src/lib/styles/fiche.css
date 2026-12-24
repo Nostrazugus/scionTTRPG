@@ -50,7 +50,7 @@
 	font-size: 1rem;
 	transition: border-color 0.2s;
 }
-.sheet textarea {
+.sheet :is(textarea, textarea.plain) {
 	padding-block: 10px;
 	line-height: 1.45;
 	resize: vertical;

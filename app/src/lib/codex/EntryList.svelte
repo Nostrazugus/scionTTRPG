@@ -168,7 +168,7 @@
 	}
 	@media (min-width: 861px) {
 		.scroller {
-			max-height: calc(100vh - var(--bar-h) - 40px);
+			max-height: max(320px, min(100vh - var(--bar-h) - 40px, var(--room, 100vh) - 16px));
 		}
 	}
 	/* Téléphone : la page entière défile, sans barre dans la barre. */

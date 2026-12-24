@@ -17,6 +17,7 @@
 	import PrintSheet from '#lib/codex/PrintSheet.svelte';
 	import SearchBar from '#lib/codex/SearchBar.svelte';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
+	import { fill } from '#lib/ui/fill.ts';
 	import LoadError from '#lib/ui/LoadError.svelte';
 
 	let codex = $state.raw<Codex | null>(null);
@@ -225,20 +226,21 @@
 </svelte:head>
 
 <div class="page">
-	<header class="page-head">
-		<div class="ident">
-			<p class="eyebrow">Scion</p>
+	{#snippet title()}
+		<header>
 			<h1 class="page-title">Codex</h1>
-		</div>
-		{#if tab}<p class="total" role="status">{list.length === tab.entries.length ? '' : `${list.length} sur `}{tab.entries.length} {tab.label}</p>{/if}
-	</header>
-
+			{#if tab}<p class="total" role="status">{list.length === tab.entries.length ? '' : `${list.length} sur `}{tab.entries.length} {tab.label}</p>{/if}
+		</header>
+	{/snippet}
+	{#if !codex || !tab || !group}{@render title()}{/if}
 	{#if error}
 		<LoadError what="Impossible de charger le Codex" {error} retry={read} />
 	{:else if !codex || !tab || !group}
 		<p class="info" aria-busy="true">Ouverture du Codex…</p>
 	{:else}
+		<!-- Sur ordinateur, une seule ligne : titre, recherche, boutons. -->
 		<div class="head">
+		{@render title()}
 		<div class="mine"><AccountBar {codex} {entry} bind:onlyFavorites bind:onlyMine={mine} bind:options /></div>
 		<div class="find"><SearchBar bind:terms bind:mode bind:input bind:options {suggest} found={total > 0} onopen={(e) => goto(hrefOf(e))} /></div>
 		</div>
@@ -263,6 +265,7 @@
 		<div class={['tabs', { reading: !!chosen }]}>
 			<AnimatedTabs items={codex.groups} value={group.id} label="Chapitres" idPrefix="chapitre" onchange={(id) => open(lastTab[id] ?? codex!.groups.find((g) => g.id === id)!.tabs[0].id)} />
 			<AnimatedTabs items={group.tabs} value={tab.id} label="Onglets de {group.label}" variant="underline" idPrefix="onglet" onchange={open} />
+			<p class="count" role="status">{list.length === tab.entries.length ? '' : `${list.length} sur `}{tab.entries.length}{searching || personal ? `, ${total} dans tout le Codex` : ''}</p>
 		</div>
 
 		{#if asked && !entry}<p class="info">Cette entrée est masquée par le MJ de {account.table?.name}.</p>{/if}
@@ -275,6 +278,7 @@
 			</p>
 		{/if}
 
+		{#if tab.filters.length}
 		<div class={['filters', { reading: !!chosen }]}>
 			{#each tab.filters as f (f.key)}
 				<label>
@@ -286,11 +290,11 @@
 				</label>
 			{/each}
 			{#if Object.values(active).some(Boolean)}<button type="button" onclick={() => (filters[tab.id] = {})}>Retirer les filtres</button>{/if}
-			<p class="count" role="status">{list.length} sur {tab.entries.length} dans {tab.label}{searching || personal ? `, ${total} dans tout le Codex` : ''}</p>
 		</div>
+		{/if}
 
 		<div class={['cols', { reading: !!chosen, comparing: !!other, folded: folded && wide.current }]}>
-			<aside class="list" aria-label={tab.label} bind:this={aside}>
+			<aside class="list" aria-label={tab.label} bind:this={aside} {@attach fill}>
 				{#if folded && wide.current}
 					<button type="button" class="rail surface" aria-expanded="false" onclick={unfold}><span>☰ {tab.label} ({list.length})</span></button>
 				{:else}
@@ -348,17 +352,31 @@
 {#if sheet.length}<PrintSheet entries={sheet} />{/if}
 
 <style>
-	.head,
-	.mine,
-	.find {
+	.head {
 		display: flex;
-		flex-direction: column;
-		gap: 32px;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
 		min-width: 0;
 	}
-	/* Rien à y montrer sans compte. */
-	.mine:not(:has(> :global(:not(.bare)))) {
-		display: none;
+	/* Ses boutons finissent la ligne ; ce qu'ils ouvrent passe dessous, sur toute la largeur. */
+	.mine {
+		display: contents;
+	}
+	.mine > :global(*) {
+		order: 1;
+	}
+	.mine > :global(section),
+	.mine > :global(p) {
+		order: 2;
+		flex: 1 0 100%;
+	}
+	.find {
+		flex: 1 1 420px;
+		min-width: 0;
+	}
+	.page-title {
+		font-size: 2.25rem;
 	}
 	.total {
 		display: none;
@@ -388,10 +406,12 @@
 	.hit.on {
 		border-color: var(--acc);
 	}
+	/* Sur une ligne si les deux rangées y tiennent. */
 	.tabs {
 		display: flex;
-		flex-direction: column;
-		gap: 12px;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 20px;
 		min-width: 0;
 	}
 	.cols {
@@ -449,6 +469,7 @@
 	}
 	.count {
 		margin: 0 0 0 auto;
+		font-variant-numeric: tabular-nums;
 		font-size: 0.8125rem;
 		color: var(--muted);
 	}
@@ -532,6 +553,10 @@
 	}
 	/* Ordinateur : la liste reste à l'écran pendant la lecture. */
 	@media (min-width: 861px) {
+		.page {
+			gap: 16px;
+			padding-top: 24px;
+		}
 		.cols {
 			transition: grid-template-columns 0.35s var(--ease-out);
 		}
@@ -557,6 +582,17 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
+	@media (min-width: 1200px) and (max-width: 1500px) {
+		.tabs {
+			column-gap: 12px;
+		}
+		.tabs :global(.pill button) {
+			padding-inline: 14px;
+		}
+		.tabs :global(.underline button) {
+			padding-inline: 11px;
+		}
+	}
 	@media print {
 		.page {
 			display: none;
@@ -568,12 +604,12 @@
 			gap: 14px;
 			padding-top: 14px;
 		}
-		.page-head {
+		header {
+			display: flex;
 			align-items: baseline;
 			justify-content: space-between;
 			gap: 12px;
 		}
-		.eyebrow,
 		.count {
 			display: none;
 		}
@@ -586,18 +622,21 @@
 			font-size: 0.8125rem;
 			color: var(--sub);
 		}
-		.head,
-		.mine,
-		.find {
+		.head {
+			flex-flow: column;
+			align-items: stretch;
 			gap: 10px;
 		}
-		.mine:not(:has(> :global(:not(.bare)))) {
-			display: flex;
+		.mine > :global(:is(section, p)) {
+			order: 1;
+			flex: none;
 		}
 		.find {
-			order: -1;
+			flex: none;
 		}
 		.tabs {
+			flex-flow: column;
+			align-items: stretch;
 			gap: 8px;
 		}
 		.cols {
