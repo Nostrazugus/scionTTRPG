@@ -1,5 +1,5 @@
 <script module lang="ts">
-	/** Dernier personnage ouvert à chaque table, sur cet appareil. */
+	/** Dernière fiche ouverte à chaque table, sur cet appareil. */
 	const KEY = 'scion-dernier-personnage';
 	function readLast(): Record<string, string> {
 		try {
@@ -116,8 +116,10 @@
 	const sent = $derived(myIds.reduce((n, c) => n + waiting(c), 0));
 	const badge = (id: string) => (id === route ? 0 : id === '/journal' ? news : id === '/fiche' ? sent : 0);
 	let last = $state.raw(readLast());
+	/** Le MJ garde la dernière fiche vue, quelle qu’elle soit ; un joueur revient toujours à la sienne. */
+	const kept = $derived(isMj ? listed : mine);
 	$effect(() => {
-		if (!mine.some((c) => c.id === char) || last[tableId] === char) return;
+		if (!kept.some((c) => c.id === char) || last[tableId] === char) return;
 		last = { ...last, [tableId]: char };
 		try {
 			localStorage.setItem(KEY, JSON.stringify(last));
@@ -126,7 +128,7 @@
 		}
 	});
 	/** Celui de la fiche ouverte, sinon le dernier ouvert à cette table. */
-	const current = $derived(listed.find((c) => c.id === char) ?? mine.find((c) => c.id === last[tableId]) ?? mine.find((c) => (c.status ?? 'actif') === 'actif') ?? mine[0]);
+	const current = $derived(listed.find((c) => c.id === char) ?? kept.find((c) => c.id === last[tableId]) ?? mine.find((c) => (c.status ?? 'actif') === 'actif') ?? mine[0]);
 	const who = $derived(current ? characterName(current) : '');
 
 	/* ---------- Adresses ---------- */
@@ -235,7 +237,7 @@
 		{:else if !isMj}<p class="none">Tu n’as pas encore de personnage à cette table. <a href={tableHref(table.code)}>Crée-le depuis la Table.</a></p>{/if}
 		{#if others.length}
 			<h2>{isMj ? 'Les personnages des joueurs' : 'Le reste du groupe'}</h2>
-			<ul>{#each others as c (c.id)}{@render item(sheetHref(table.code, c.id), characterName(c), `${owner(c)} · lecture seule`, c.id === char, initial(characterName(c)))}{/each}</ul>
+			<ul>{#each others as c (c.id)}{@render item(sheetHref(table.code, c.id), characterName(c), `${owner(c)} · lecture seule`, c.id === current?.id, initial(characterName(c)))}{/each}</ul>
 		{:else if isMj && !mine.length}<p class="none">Aucun personnage à cette table pour l’instant.</p>{/if}
 	{/if}
 {/snippet}
