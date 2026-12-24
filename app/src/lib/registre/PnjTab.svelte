@@ -8,7 +8,6 @@
 	import PjSheet from './PjSheet.svelte';
 	import PnjCombat from './PnjCombat.svelte';
 	import PnjForm from './PnjForm.svelte';
-	import Remove from './Remove.svelte';
 	import RevealTo from './RevealTo.svelte';
 	import Rich from './Rich.svelte';
 	import Split from './Split.svelte';
@@ -65,8 +64,7 @@
 	{:else if p}
 		{#key p.id}
 			{#if editing}
-				<PnjForm {c} {p} ondone={() => onedit(false)} />
-				<Remove label="Supprimer le PNJ" warn="Les liens qui mènent à lui partent aussi." onremove={() => c.remove('pnj', p.id)} />
+				<PnjForm {c} {p} onremove={() => c.remove('pnj', p.id)} ondone={() => onedit(false)} />
 			{:else}
 				<section class="card">
 					<div class="top">
@@ -107,8 +105,8 @@
 				<div class="two"><Links {c} id={p.id} /><MjNotes {c} e={p} onwrite={(patch) => Object.assign(p, patch)} /></div>
 			{/if}
 		{/key}
-	{:else}
-		<p class="info">Choisis un PNJ dans la liste, ou crée le premier.</p>
+	{:else if items.length}
+		<p class="info">Choisis un PNJ dans la liste.</p>
 	{/if}
 </Split>
 

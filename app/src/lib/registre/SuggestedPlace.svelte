@@ -16,7 +16,7 @@
 		busy = true;
 		error = '';
 		await job().catch((e: Error) => {
-			error = e.message;
+			error = `Non enregistré : ${e.message}.`;
 			void c.readSuggestions();
 		});
 		busy = false;

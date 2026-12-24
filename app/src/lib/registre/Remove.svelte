@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Suppression en deux clics, avec ce qu'elle entraîne. */
-	let { label, warn = '', onremove }: { label: string; warn?: string; onremove: () => void } = $props();
+	let { label, what = '', warn = '', onremove }: { label: string; /** Complète le bouton pour un lecteur d'écran. */ what?: string; warn?: string; onremove: () => void } = $props();
 	let asking = $state(false);
 </script>
 
@@ -11,7 +11,7 @@
 		{#if warn}<span class="sub">{warn}</span>{/if}
 	</div>
 {:else}
-	<button type="button" class="btn quiet" onclick={() => (asking = true)}>{label}</button>
+	<button type="button" class="btn quiet" aria-label={what && `${label} ${what}`} onclick={() => (asking = true)}>{label}</button>
 {/if}
 
 <style>

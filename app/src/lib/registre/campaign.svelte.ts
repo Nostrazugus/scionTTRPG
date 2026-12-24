@@ -9,6 +9,7 @@ import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supa
 import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
 import { removing } from '#lib/undoing.svelte.ts';
 import { RANG_LABELS } from '#lib/fiche/types.ts';
+import { GroupQuest } from './groupe.svelte.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
 	bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, BLANK,
@@ -67,6 +68,8 @@ export class Campaign {
 	/** PNJ à faire entrer dans l'initiative. */
 	waiting = $state<Waiting[]>([]);
 	readonly initiative: LiveTrack;
+	/** La quête que montre la Table. */
+	readonly group = new GroupQuest(this);
 	/** Aller à un onglet, ou à un élément. */
 	readonly go: (view: string, id?: string, edit?: boolean) => void;
 	/** Ouvrir la fenêtre d'initiative. */
@@ -116,7 +119,7 @@ export class Campaign {
 			this.#dates = await sheetDates(this.characters.map((c) => c.id));
 			this.missing = '';
 		} catch (e) {
-			this.missing = `Fiches des joueurs indisponibles : ${(e as Error).message}`;
+			this.missing = `Fiches des joueurs indisponibles : ${(e as Error).message}.`;
 		}
 	}
 	async readReveals() {
@@ -154,14 +157,17 @@ export class Campaign {
 			void this.reload();
 			void this.readSuggestions();
 			void this.editor.refresh();
+			if (this.group.id) void this.group.push();
 		};
 		const timer = setInterval(() => void look(), POLL);
 		const stop = watchSuggestions(this.table.id, () => void this.readSuggestions());
 		document.addEventListener('visibilitychange', back);
+		addEventListener('online', back);
 		return () => {
 			clearInterval(timer);
 			stop();
 			document.removeEventListener('visibilitychange', back);
+			removeEventListener('online', back);
 		};
 	}
 	nameOf = (id: string) => this.members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
@@ -184,7 +190,7 @@ export class Campaign {
 			...this.pjs.map((p): Item => ({ kind: 'pj', id: p.id, title: p.name, sub: [RANG_LABELS[p.sheet.rangTier ?? ''], p.player].filter(Boolean).join(' · '), text: this.#pjText(p), hidden: false })),
 			...entity('pnj', (e) => [e.type !== 'À préciser' && e.type, e.attitude !== 'Inconnue' && e.attitude, (e.etat === 'Décédé' || e.etat === 'Disparu') && e.etat]),
 			...entity('lieux', (e) => [e.type, e.zone]),
-			...entity('quetes', (e) => [e.type, e.statut]),
+			...entity('quetes', (e) => [e.type, e.statut, d.meta.v2.groupe?.quete === e.id && 'sur la Table']),
 			...entity('seances', (e) => [dateText(e.date), isComing(e) && 'à venir']),
 			...entity('scenes', (e) => {
 				const s = d.seances.find((x) => x.scenes?.includes(e.id));

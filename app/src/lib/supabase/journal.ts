@@ -1,4 +1,5 @@
 import { supabase } from './client.ts';
+import { french, missing, type Refusal } from './failure.ts';
 import { removeImages } from './images.ts';
 
 export type Kind = 'recit' | 'intime' | 'lettre' | 'note';
@@ -90,12 +91,10 @@ export interface Suggestion {
 	place: { source: string } | null;
 }
 
-type Failure = { code?: string; message: string };
 /** Table, colonne ou lien inconnus : le script du Journal n'est pas passé. */
 export class MissingScript extends Error {}
-const failure = (e: Failure) =>
-	['PGRST200', 'PGRST202', 'PGRST204', 'PGRST205', '42703', '42P01'].includes(e.code ?? '') ? new MissingScript('le script Supabase du Journal n’a pas encore été lancé') : new Error(e.message);
-function changed(res: { error: Failure | null; data: unknown[] | null }, what: string) {
+const failure = (e: Refusal) => (missing(e) ? new MissingScript('le script Supabase du Journal n’a pas encore été lancé') : new Error(french(e)));
+function changed(res: { error: Refusal | null; data: unknown[] | null }, what: string) {
 	if (res.error) throw failure(res.error);
 	if (!res.data?.length) throw new Error(`la base a refusé ${what}`);
 }

@@ -50,11 +50,13 @@
 	import { FAMILIES, visibleFamilies } from '#lib/fiche/sections.ts';
 	import { levels, parentage, RANG_LABELS, type CharacterRow, type FicheData } from '#lib/fiche/types.ts';
 	import { getCharacter, getOwnerName } from '#lib/supabase/characters.ts';
+	import { connected } from '#lib/supabase/failure.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import { getCharacterTable, type TableRow } from '#lib/supabase/tables.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { setRemover } from '#lib/undoing.svelte.ts';
 	import DiceIcon from '#lib/ui/DiceIcon.svelte';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import { goto as navigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -98,7 +100,7 @@
 			return true;
 		};
 		if (!navigator.onLine && copy()) return () => (left = true);
-		getCharacter(id)
+		connected(() => getCharacter(id))
 			.then((row) => {
 				if (left) return;
 				if (!row) return void (status = 'missing');
@@ -270,9 +272,9 @@
 
 {#if status !== 'ready' || !editor || !data}
 	<div class="page">
-		<p class="info" aria-busy={status === 'loading'}>
-			{#if status === 'loading'}Chargement de la fiche…{:else if status === 'error'}Impossible de charger la fiche : {error}{:else}Ce personnage est introuvable, ou tu n'y as pas accès.{/if}
-		</p>
+		{#if status === 'loading'}<p class="info" aria-busy="true">Chargement de la fiche…</p>
+		{:else if status === 'error'}<LoadError what="Impossible de charger la fiche" {error} retry={() => retry++} />
+		{:else}<p class="info">Ce personnage est introuvable, ou tu n’y as pas accès.</p>{/if}
 	</div>
 {:else}
 	{const locked = $derived(!editor.editable)}

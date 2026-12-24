@@ -4,10 +4,10 @@
 	import Stepper from '#lib/fiche/Stepper.svelte';
 	import { listSends, sendTo, watchSends, type Send } from '#lib/supabase/sends.ts';
 	import Chooser from './Chooser.svelte';
+	import EditHead from './EditHead.svelte';
 	import Links from './Links.svelte';
 	import Listing from './Listing.svelte';
 	import MjNotes from './MjNotes.svelte';
-	import Remove from './Remove.svelte';
 	import Rich from './Rich.svelte';
 	import Split from './Split.svelte';
 	import Tags from './Tags.svelte';
@@ -79,7 +79,7 @@
 		{#key s.id}
 			<section class="card">
 				{#if editing}
-					<div class="head"><h2>Séance</h2><button type="button" class="btn primary" onclick={() => onedit(false)}>Terminé</button></div>
+					<EditHead title="Séance" what="la séance" warn="Ses scènes restent dans l’onglet Scènes." onremove={() => c.remove('seances', s.id)} ondone={() => onedit(false)} />
 					<div class="small"><Txt label="Numéro" bind:value={s.numero} num /><Txt label="Date" bind:value={s.date} type="date" /></div>
 					<Txt label="Titre" bind:value={s.titre} />
 					<Tags e={s} />
@@ -170,8 +170,8 @@
 									{const x = $derived(s.xp.solo[p.id])}
 									<tr>
 										<th scope="row">{p.name}{#if sent(p.id)}<span class="sub">déjà envoyée : {sent(p.id)}</span>{/if}</th>
-										<td><input type="checkbox" checked={!!x.ct} aria-label="{p.name} : Acte à court terme" onchange={(e) => mark(p.id, { ct: e.currentTarget.checked })} /></td>
-										<td><input type="checkbox" checked={!!x.lt} aria-label="{p.name} : Acte à long terme" onchange={(e) => mark(p.id, { lt: e.currentTarget.checked })} /></td>
+										<td><label class="hit"><input type="checkbox" checked={!!x.ct} aria-label="{p.name} : Acte à court terme" onchange={(e) => mark(p.id, { ct: e.currentTarget.checked })} /></label></td>
+										<td><label class="hit"><input type="checkbox" checked={!!x.lt} aria-label="{p.name} : Acte à long terme" onchange={(e) => mark(p.id, { lt: e.currentTarget.checked })} /></label></td>
 										<td class="sub">{xpGroup(s)}</td>
 										<td><input class="plain" type="number" value={num(x.autre) || ''} placeholder="0" aria-label="{p.name} : autre XP" oninput={(e) => mark(p.id, { autre: num(e.currentTarget.value) })} /></td>
 										<td class="total">{xpFor(s, p.id)}</td>
@@ -189,11 +189,10 @@
 					<p class="sub">Chaque joueur reçoit une alerte sur sa fiche et choisit de l’ajouter. Un envoi s’annule dans « Envoyer », tant que le joueur ne l’a pas vu.</p>
 				{:else}<p class="sub">Coche d’abord les présents.</p>{/if}
 			</section>
-			{#if editing}<Remove label="Supprimer la séance" warn="Ses scènes restent dans l’onglet Scènes." onremove={() => c.remove('seances', s.id)} />
-			{:else}<div class="two"><Links {c} id={s.id} /><MjNotes {c} e={s} onwrite={(patch) => Object.assign(s, patch)} /></div>{/if}
+			{#if !editing}<div class="two"><Links {c} id={s.id} /><MjNotes {c} e={s} onwrite={(patch) => Object.assign(s, patch)} /></div>{/if}
 		{/key}
-	{:else}
-		<p class="info">Choisis une séance dans la liste, ou crée la première.</p>
+	{:else if items.length}
+		<p class="info">Choisis une séance dans la liste.</p>
 	{/if}
 </Split>
 
@@ -252,6 +251,15 @@
 	}
 	td .plain {
 		width: 80px;
+	}
+	/* Autour de la case, assez de place pour le doigt. */
+	.hit {
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		margin: -10px 0 -10px -13px;
+		cursor: pointer;
 	}
 	.total {
 		font: 400 1.5rem/1 var(--disp);

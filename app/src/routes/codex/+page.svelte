@@ -17,17 +17,19 @@
 	import PrintSheet from '#lib/codex/PrintSheet.svelte';
 	import SearchBar from '#lib/codex/SearchBar.svelte';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
+	import LoadError from '#lib/ui/LoadError.svelte';
 
 	let codex = $state.raw<Codex | null>(null);
 	let error = $state('');
 
-	$effect(() => {
-		auth.init();
+	function read() {
+		error = '';
 		loadScionData().then(
 			(d) => (codex = buildCodex(d)),
 			(e: Error) => (error = e.message)
 		);
-	});
+	}
+	read();
 
 	/* ---------- Joueur connecté : favoris, personnage, réglages de sa table ---------- */
 	const me = $derived(auth.ready ? (auth.user?.id ?? '') : null);
@@ -232,7 +234,7 @@
 	</header>
 
 	{#if error}
-		<p class="info">Impossible de charger le Codex : {error}. Vérifie ta connexion, puis recharge la page.</p>
+		<LoadError what="Impossible de charger le Codex" {error} retry={read} />
 	{:else if !codex || !tab || !group}
 		<p class="info" aria-busy="true">Ouverture du Codex…</p>
 	{:else}

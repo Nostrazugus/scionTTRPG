@@ -14,9 +14,11 @@
 	import Reveals from '#lib/journal/Reveals.svelte';
 	import { Writing } from '#lib/journal/writing.svelte.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { connected } from '#lib/supabase/failure.ts';
 	import { MissingScript } from '#lib/supabase/journal.ts';
 	import { getTableByCode } from '#lib/supabase/tables.ts';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { complain, say } from '#lib/ui/toasts.svelte.ts';
 
 	const code = $derived(page.url.searchParams.get('table') ?? '');
@@ -29,12 +31,14 @@
 	let j = $state.raw<Journal | null>(null);
 	let status = $state<'loading' | 'ready' | 'missing' | 'refused' | 'script' | 'error'>('loading');
 	let error = $state('');
+	let retry = $state(0);
 	$effect(() => {
 		const [from, user] = [code, me];
+		void retry;
 		if (!user) return;
 		status = 'loading';
 		let left = false;
-		(async () => {
+		connected(async () => {
 			const table = from ? await getTableByCode(from) : null;
 			if (left) return;
 			if (!table) return void (status = 'missing');
@@ -42,7 +46,7 @@
 			if (left) return;
 			j = opened;
 			status = opened ? 'ready' : 'refused';
-		})().catch((e: Error) => {
+		}).catch((e: Error) => {
 			if (left) return;
 			error = e.message;
 			status = e instanceof MissingScript ? 'script' : 'error';
@@ -133,7 +137,8 @@
 		<p class="info" aria-busy="true">Ouverture du Journal…</p>
 	{:else if status !== 'ready' || !j}
 		<a class="back" href={back}>← Retour</a>
-		<p class="info">{status in MESSAGES ? MESSAGES[status as keyof typeof MESSAGES] : `Impossible d’ouvrir le Journal : ${error}`}</p>
+		{#if status in MESSAGES}<p class="info">{MESSAGES[status as keyof typeof MESSAGES]}</p>
+		{:else}<LoadError what="Impossible d’ouvrir le Journal" {error} retry={() => retry++} />{/if}
 	{:else}
 		{#if writing}
 			{#key writing}<Editor w={writing} {codex} onclose={written} />{/key}
@@ -149,7 +154,7 @@
 				<button type="button" class="btn primary" onclick={() => write()}>Nouvel article</button>
 			</header>
 			<AnimatedTabs items={tabs} value={view} label="Parties du Journal" variant="underline" idPrefix="journal" onchange={(t) => go(t)} />
-			{#if j.stale}<p class="info" role="alert">Mise à jour impossible : {j.stale} <button type="button" class="go" onclick={() => j?.reload()}>Réessayer</button></p>{/if}
+			{#if j.stale}<p class="info" role="alert">Mise à jour impossible : {j.stale}. <button type="button" class="go" onclick={() => j?.reload()}>Réessayer</button></p>{/if}
 			<div class="body" role="tabpanel" id="journal-panel" aria-labelledby="journal-{view}" bind:this={body}>
 				{#if view === 'articles'}
 					<div class={['split', { open: asked }]}>

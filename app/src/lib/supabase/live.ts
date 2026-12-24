@@ -11,6 +11,8 @@ interface LiveHandlers {
 	ontable?: (row: Record<string, unknown>) => void;
 	/** La quête ou ses étapes ont changé : on relit. */
 	onquest?: () => void;
+	/** Un joueur ou un personnage a changé, est arrivé ou parti : on relit. */
+	onpeople?: () => void;
 	/** Qui est sur la page de la table en ce moment. */
 	onpresence?: (users: OnlineUser[]) => void;
 }
@@ -18,6 +20,8 @@ interface LiveHandlers {
 export interface LiveTable {
 	/** Prévenir les autres de relire la quête. */
 	pingQuest: () => void;
+	/** Prévenir les autres de relire les personnages. */
+	pingPeople: () => void;
 	stop: () => void;
 }
 
@@ -37,6 +41,7 @@ export function watchTable(tableId: string, me: OnlineUser, h: LiveHandlers): Li
 		// Une étape cachée de nouveau ou supprimée n'est pas annoncée aux joueurs par la base
 		// (ils n'ont plus le droit de la lire) : un simple signal, sans contenu, leur fait relire la quête.
 		.on('broadcast', { event: 'quest' }, () => h.onquest?.())
+		.on('broadcast', { event: 'people' }, () => h.onpeople?.())
 		.on('presence', { event: 'sync' }, () => {
 			const state = channel.presenceState<OnlineUser>();
 			const seen = new Map<string, OnlineUser>();
@@ -46,8 +51,10 @@ export function watchTable(tableId: string, me: OnlineUser, h: LiveHandlers): Li
 		.subscribe((status) => {
 			if (status === 'SUBSCRIBED') channel.track(me);
 		});
+	const ping = (event: string) => void channel.send({ type: 'broadcast', event, payload: {} });
 	return {
-		pingQuest: () => void channel.send({ type: 'broadcast', event: 'quest', payload: {} }),
+		pingQuest: () => ping('quest'),
+		pingPeople: () => ping('people'),
 		stop: () => void supabase.removeChannel(channel)
 	};
 }

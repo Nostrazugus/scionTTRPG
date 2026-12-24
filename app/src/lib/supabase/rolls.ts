@@ -1,6 +1,7 @@
 import type { Audience } from '#lib/fiche/dice.svelte.ts';
 import type { Die, Setup } from '#lib/fiche/dice.ts';
 import { supabase } from './client.ts';
+import { failure } from './failure.ts';
 
 /** Un jet partagé avec la table. */
 export interface Roll {
@@ -40,7 +41,7 @@ export async function listRolls(tableId: string): Promise<Roll[]> {
 		.gte('created_at', new Date(Date.now() - SESSION_MS).toISOString())
 		.order('created_at', { ascending: false })
 		.limit(100);
-	if (error) throw new Error(error.message);
+	if (error) throw failure(error);
 	return ((data ?? []) as Row[]).map(toRoll);
 }
 
@@ -48,20 +49,20 @@ export async function sendRoll(tableId: string, r: Roll) {
 	const { error } = await supabase
 		.from('table_rolls')
 		.insert({ id: r.id, table_id: tableId, character_name: r.character.slice(0, 200), title: r.title, label: r.label, audience: r.audience, dice: r.dice, setup: r.setup, ...(r.audience === 'choix' ? { viewers: r.viewers } : {}) });
-	if (error) throw new Error(error.message);
+	if (error) throw failure(error);
 }
 
 /** Réservé au MJ de la table : la base refuse les autres. */
 export async function deleteRoll(id: string) {
 	const { data, error } = await supabase.from('table_rolls').delete().eq('id', id).select('id');
-	if (error) throw new Error(error.message);
+	if (error) throw failure(error);
 	if (!data?.length) throw new Error('la base a refusé la suppression');
 }
 
 /** Réservé au MJ : reporte le Momentum d'un jet dans la réserve de la table, une seule fois. */
 export async function applyMomentum(id: string, delta: number) {
 	const { error } = await supabase.rpc('scion_apply_momentum', { roll: id, delta });
-	if (error) throw new Error(error.message);
+	if (error) throw failure(error);
 }
 
 /** Jets des autres en direct. `onready` est appelé à chaque (re)connexion, pour rattraper ce qui a été manqué. */

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Bloc from '#lib/fiche/Bloc.svelte';
 	import type { JournalPreview, Member } from '#lib/supabase/tables.ts';
 	import { relativeTime } from '#lib/time.ts';
 
@@ -8,15 +9,14 @@
 		const name = members.find((m) => m.user_id === e.author_id)?.display_name ?? 'Joueur';
 		return e.signed_as ? `${e.signed_as} (${name})` : name;
 	}
+	const news = $derived(entries.reduce((n, e) => n + Number(e.isNew) + e.newComments, 0));
+	const resume = $derived(entries.length ? [{ label: 'Dernier article', value: entries[0].title || 'Sans titre' }, ...(news ? [{ value: `${news} ${news > 1 ? 'nouveautés' : 'nouveauté'}`, color: 'var(--acc)' }] : [])] : []);
 </script>
 
-<section class="journal surface">
-	<header>
-		<h2>Journal</h2>
-		<a class="btn" {href}>Ouvrir le Journal</a>
-	</header>
+<Bloc id="table-journal" title="Journal" resume={[resume]} empty="Aucun article pour l’instant">
+	{#snippet aside()}<a class="btn" {href}>Ouvrir le Journal</a>{/snippet}
 	{#if entries.length === 0}
-		<p class="info">Aucun article pour l'instant.</p>
+		<p class="info">Aucun article pour l’instant.</p>
 	{:else}
 		<ul>
 			{#each entries as e (e.id)}
@@ -37,26 +37,9 @@
 			{/each}
 		</ul>
 	{/if}
-</section>
+</Bloc>
 
 <style>
-	.journal {
-		padding: 24px 28px;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-	}
-	h2 {
-		font-size: 1.75rem;
-		color: var(--acc2);
-	}
 	ul {
 		list-style: none;
 		margin: 0;

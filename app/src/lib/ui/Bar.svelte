@@ -12,6 +12,7 @@
 
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { online } from 'svelte/reactivity/window';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -32,6 +33,7 @@
 	const route = $derived(page.route.id);
 	const param = (name: string) => page.url.searchParams.get(name) ?? '';
 	const asked = $derived(route === '/table' ? param('code') : param('table'));
+	const off = $derived(online.current === false);
 	const char = $derived(route === '/fiche' || route === '/codex' ? param('char') : '');
 
 	/* ---------- Tables ---------- */
@@ -267,7 +269,7 @@
 			<button type="button" class="pick wide" popovertarget="menu-personnage"><span><small>Personnage</small><span class="name">{who || 'Choisir une fiche'}</span></span><i aria-hidden="true">⌄</i></button>
 			<button type="button" class="now" aria-haspopup="dialog" aria-label="Changer de personnage ou de table : {who || auth.displayName}, {table.name}" onclick={openSheet}>
 				<span class="letter">{initial(who || auth.displayName)}</span>
-				<span><span class="name">{who || (isMj ? `${auth.displayName}, MJ` : 'Choisir une fiche')} <i aria-hidden="true">⌄</i></span><small>{table.name}</small></span>
+				<span><span class="name">{who || (isMj ? `${auth.displayName}, MJ` : 'Choisir une fiche')} <i aria-hidden="true">⌄</i></span><small class={{ off }}>{off ? 'Hors ligne' : table.name}</small></span>
 			</button>
 		{/if}
 	</div>
@@ -284,6 +286,7 @@
 		{/each}
 	</nav>
 	<div class="side end">
+		{#if off}<span class={['off', 'chip', { wide: table }]} role="status" title="Pas de connexion : ce que tu vois peut dater.">Hors ligne</span>{/if}
 		{#if table}
 			{const spoken = $derived(`Momentum ${table.momentum ?? 0}, Dés Collatéraux ${table.collateraux ?? 0}`)}
 			{#if isMj && !table.archived}<button type="button" class="pools" popovertarget="menu-reserves" aria-label="{spoken}. Modifier">{@render pools(table)}</button>
@@ -437,6 +440,18 @@
 		font-size: 0.75rem;
 		font-weight: 600;
 		line-height: 1.5;
+	}
+	.off,
+	.now .off {
+		color: #e07a77;
+		font-weight: 600;
+	}
+	.chip {
+		padding: 4px 12px;
+		border: 1px solid currentColor;
+		border-radius: 999px;
+		font-size: 0.8125rem;
+		white-space: nowrap;
 	}
 	.pools {
 		display: flex;

@@ -3,13 +3,14 @@
 	import { codexOption } from '#lib/fiche/powers.ts';
 	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
 	import { ARCHETYPES } from './archetypes.ts';
+	import EditHead from './EditHead.svelte';
 	import Images from './Images.svelte';
 	import Tags from './Tags.svelte';
 	import Txt from './Txt.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { applyArchetype, ATTITUDES, ETATS, TYPES_PNJ, type Pnj } from './registre.ts';
 
-	let { c, p, ondone }: { c: Campaign; p: Pnj; ondone: () => void } = $props();
+	let { c, p, onremove, ondone }: { c: Campaign; p: Pnj; onremove: () => void; ondone: () => void } = $props();
 	const pantheons = $derived((c.lists.pantheons ?? []).map((x) => String(x.nom)));
 	const archetype = $derived(ARCHETYPES.find((a) => a.nom === p.antArch));
 	/** Il a déjà des chiffres : on ne les remplace pas sans demander. */
@@ -34,7 +35,7 @@
 {/snippet}
 
 <section class="card">
-	<div class="head"><h2>Identité</h2><button type="button" class="btn primary" onclick={ondone}>Terminé</button></div>
+	<EditHead title="Identité" what="le PNJ" warn="Les liens qui mènent à lui partent aussi." {onremove} {ondone} />
 	<div class="two"><Txt label="Nom" bind:value={p.nom} /><Txt label="Rôle ou titre" bind:value={p.role} /></div>
 	<div class="small">
 		<Txt label="Nature" bind:value={p.type} options={TYPES_PNJ} />

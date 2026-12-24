@@ -1,5 +1,6 @@
 import { supabase } from '#lib/supabase/client.ts';
 import { complain } from '#lib/ui/toasts.svelte.ts';
+import { keepStyle } from './style.ts';
 import { DEFAULT_THEME, LEGACY_THEME_MAP, getTheme, type ThemeId } from './themes.ts';
 
 const STORAGE_KEY = 'scion:theme';
@@ -79,6 +80,7 @@ class ThemeState {
 		root.style.setProperty('--disp', theme.display);
 		root.style.colorScheme = theme.light ? 'light' : 'dark';
 		root.dataset.theme = theme.id;
+		keepStyle();
 		loadDisplayFont(theme.fontFamilyParam);
 	}
 }

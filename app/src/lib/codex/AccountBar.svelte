@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sentence } from '#lib/supabase/failure.ts';
 	import { listMembers, type Member } from '#lib/supabase/tables.ts';
 	import { relativeTime } from '#lib/time.ts';
 	import { account, KIND_LABELS } from './account.svelte.ts';
@@ -38,7 +39,7 @@
 		try {
 			await fn();
 		} catch (e) {
-			error = (e as Error).message;
+			error = sentence((e as Error).message);
 		}
 	}
 </script>

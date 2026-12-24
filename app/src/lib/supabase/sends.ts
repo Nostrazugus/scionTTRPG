@@ -1,4 +1,7 @@
 import { supabase } from './client.ts';
+import { failure } from './failure.ts';
+
+const SCRIPT = 'des envois';
 
 /** Ce que le MJ envoie à un personnage. `seance` : celle du registre qui rapporte cette XP. */
 export type Sent = { kind: 'condition'; name: string; effet: string; resolution: string } | { kind: 'xp'; amount: number; label: string; seance?: string };
@@ -22,8 +25,6 @@ interface Row {
 }
 const toSend = (r: Row): Send => ({ id: r.id, character: r.character_id, status: r.status, at: r.created_at, content: r.content });
 
-/** Le tableau n'existe pas encore en base (PGRST205 : table inconnue). */
-const failure = (e: { code?: string; message: string }) => new Error(e.code === 'PGRST205' ? 'le script Supabase des envois n’a pas encore été lancé' : e.message);
 
 /** Envois d'une table (pour le MJ) ou d'un personnage (pour son joueur), du plus récent au plus ancien. */
 export type Scope = { table: string } | { character: string };
@@ -37,27 +38,27 @@ export async function listSends(scope: Scope): Promise<Send[]> {
 		.eq(column, value)
 		.order('created_at', { ascending: false })
 		.limit(200);
-	if (error) throw failure(error);
+	if (error) throw failure(error, SCRIPT);
 	return ((data ?? []) as Row[]).map(toSend);
 }
 
 /** Réservé au MJ de la table. */
 export async function sendTo(tableId: string, items: { character: string; content: Sent }[]) {
 	const { error } = await supabase.from('character_sends').insert(items.map((i) => ({ table_id: tableId, character_id: i.character, content: i.content })));
-	if (error) throw failure(error);
+	if (error) throw failure(error, SCRIPT);
 }
 
 /** Réservé au MJ, tant que la fiche ne l'a pas reçu. */
 export async function cancelSend(id: string) {
 	const { data, error } = await supabase.from('character_sends').delete().eq('id', id).eq('status', 'envoye').select('id');
-	if (error) throw failure(error);
+	if (error) throw failure(error, SCRIPT);
 	if (!data?.length) throw new Error('trop tard, le joueur l’a déjà reçu');
 }
 
 /** Réservé au joueur du personnage. */
 export async function markSend(id: string, status: SendStatus) {
 	const { data, error } = await supabase.from('character_sends').update({ status }).eq('id', id).select('id');
-	if (error) throw failure(error);
+	if (error) throw failure(error, SCRIPT);
 	if (!data?.length) throw new Error('la base a refusé la modification');
 }
 

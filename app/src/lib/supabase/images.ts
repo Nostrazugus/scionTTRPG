@@ -1,4 +1,5 @@
 import { supabase } from './client.ts';
+import { french, type Refusal } from './failure.ts';
 
 /**
  * Images privées, en JPEG : `registre/<table>/…` pour le MJ, `personnages/<personnage>/…` pour qui peut lire la fiche,
@@ -19,7 +20,7 @@ export const journalFolder = (tableId: string, userId: string) => `journal/${tab
 export const portraitFolder = (characterId: string) => `personnages/${characterId}`;
 
 /** « Bucket not found » : l'espace des images n'existe pas encore. */
-const failure = (e: { message: string }) => new Error(/bucket not found/i.test(e.message) ? 'le script Supabase des images n’a pas encore été lancé' : e.message);
+const failure = (e: Refusal) => new Error(/bucket not found/i.test(e.message) ? 'le script Supabase des images n’a pas encore été lancé' : french(e));
 
 function draw(image: HTMLImageElement, width: number, height: number, from: { x: number; y: number; w: number; h: number }): Promise<Blob> {
 	const canvas = document.createElement('canvas');

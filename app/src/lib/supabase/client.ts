@@ -8,5 +8,21 @@ const SUPABASE_ANON_KEY =
 /** Où supabase-js garde la connexion dans ce navigateur. */
 export const SESSION_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 
+/** Une lecture qui échoue en route est retentée deux fois. Sans réseau, l'échec est immédiat : la page le dit tout de suite. */
+async function steady(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+	const reading = !init?.method || init.method === 'GET' || init.method === 'HEAD';
+	for (let pause = 400; ; pause *= 3) {
+		const last = !reading || pause > 1200;
+		try {
+			const res = await fetch(input, init);
+			// 503, 520 : le serveur se relève.
+			if (last || (res.status !== 503 && res.status !== 520)) return res;
+		} catch (e) {
+			if (last || !navigator.onLine) throw e;
+		}
+		await new Promise((ok) => setTimeout(ok, pause));
+	}
+}
+
 /** Client Supabase unique, partagé par toutes les pages. */
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: steady }, db: { retry: false } });

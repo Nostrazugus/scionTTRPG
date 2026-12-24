@@ -70,10 +70,12 @@ export class Journal {
 		const back = () => document.visibilityState === 'visible' && soon();
 		const stop = watchJournal(this.table.id, soon);
 		document.addEventListener('visibilitychange', back);
+		addEventListener('online', soon);
 		return () => {
 			clearTimeout(timer);
 			stop();
 			document.removeEventListener('visibilitychange', back);
+			removeEventListener('online', soon);
 		};
 	}
 

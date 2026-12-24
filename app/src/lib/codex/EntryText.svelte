@@ -33,7 +33,7 @@
 			editing = false;
 			message = sent;
 		} catch (err) {
-			message = `Non enregistré : ${(err as Error).message}`;
+			message = `Non enregistré : ${(err as Error).message}.`;
 		}
 		busy = false;
 	}

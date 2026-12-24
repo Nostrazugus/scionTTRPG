@@ -30,13 +30,13 @@
 {/if}
 {#if deeds(s).length}
 	<div class="two">
-		{#each deeds(s) as a, i (i)}<div class="stack"><h3>{a.kind}{#if STATES[a.state]}<span class="sub"> · {STATES[a.state]}</span>{/if}</h3><p class="sub">{a.text}</p></div>{/each}
+		{#each deeds(s) as a, i (i)}<div class="stack"><h3>{a.kind}{#if STATES[a.state]}<span class="sub">{` · ${STATES[a.state]}`}</span>{/if}</h3><p class="sub">{a.text}</p></div>{/each}
 	</div>
 {/if}
 <details>
 	<summary>Attributs et Compétences</summary>
 	<div class="traits">{#each attributes(s) as a (a.name)}<div><span>{a.name}</span>{@render pips(a.dots)}</div>{/each}</div>
-	<div class="traits">{#each skills(s) as a (a.name)}<div><span>{a.name}{#if a.spec}<span class="sub"> ({a.spec})</span>{/if}</span>{@render pips(a.dots)}</div>{/each}</div>
+	<div class="traits">{#each skills(s) as a (a.name)}<div><span>{a.name}{#if a.spec}<span class="sub">{` (${a.spec})`}</span>{/if}</span>{@render pips(a.dots)}</div>{/each}</div>
 </details>
 {#if vocations.length || spheres.length || privileges(s).length}
 	<details>

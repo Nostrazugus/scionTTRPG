@@ -4,9 +4,11 @@
 	import { place } from './registre.ts';
 
 	/** Une épingle par lieu. Un clic sur la carte propose d'y créer ou d'y placer un lieu. */
-	let { c, selected, onhide }: { c: Campaign; selected: string; onhide: () => void } = $props();
+	let { c, selected, onhide }: { c: Campaign; selected: string; onhide?: () => void } = $props();
 
 	const places = $derived(c.data.lieux.map((l) => ({ id: l.id, name: l.nom.trim() || 'Sans nom', hidden: l.cache, at: place(l) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')));
+	/** Le lieu ouvert, s'il attend encore sa place. */
+	const unplaced = $derived(places.find((p) => p.id === selected && !p.at));
 	const pins: Pin[] = $derived(places.flatMap((p) => (p.at ? [{ id: p.id, name: p.name, at: p.at, look: p.hidden ? 'hidden' : '' }] : [])));
 
 	let map: PinMap | undefined = $state();
@@ -15,9 +17,10 @@
 	let kept = $state(false);
 	const round = (v: number) => v.toFixed(6);
 
-	function put(id: string, at: { lat: number; lng: number }) {
+	function put(id: string, at: Spot) {
 		const l = c.get('lieux', id);
 		if (l) Object.assign(l, { lat: round(at.lat), lng: round(at.lng) });
+		spot = null;
 	}
 	function create() {
 		const at = spot!;
@@ -39,15 +42,16 @@
 		<div class="row">
 			<button type="button" class="btn quiet" onclick={() => map?.home()}>Recentrer</button>
 			<button type="button" class="btn quiet" onclick={keepView}>{kept ? 'Vue gardée ✓' : 'Garder cette vue au départ'}</button>
-			<button type="button" class="btn quiet" onclick={onhide}>Masquer la carte</button>
+			{#if onhide}<button type="button" class="btn quiet" onclick={onhide}>Masquer la carte</button>{/if}
 		</div>
 	</div>
 	<PinMap bind:this={map} label="Carte des lieux" {pins} {selected} {spot} start={c.v2.carte ?? undefined} onpick={(id) => c.go('lieux', id)} onmove={put} onspot={(at) => (spot = at)} />
 	{#if spot}
 		<div class="row" role="status">
-			<button type="button" class="btn primary" onclick={create}>Créer un lieu ici</button>
+			{#if unplaced}<button type="button" class="btn primary" onclick={() => put(unplaced.id, spot!)}>Placer « {unplaced.name} » ici</button>{/if}
+			<button type="button" class={['btn', { primary: !unplaced }]} onclick={create}>Créer un lieu ici</button>
 			{#if places.length}
-				<select class="btn" aria-label="Placer ici un lieu existant" value="" onchange={(e) => { put(e.currentTarget.value, spot!); spot = null; }}>
+				<select class="btn" aria-label="Placer ici un lieu existant" value="" onchange={(e) => put(e.currentTarget.value, spot!)}>
 					<option value="">Placer ici un lieu existant…</option>
 					{#each places as p (p.id)}<option value={p.id}>{p.name}{p.at ? ' (déjà placé)' : ''}</option>{/each}
 				</select>
@@ -55,11 +59,20 @@
 			<button type="button" class="btn quiet" onclick={() => (spot = null)}>Annuler</button>
 		</div>
 	{:else}
-		<p class="sub">Clique sur la carte pour créer ou placer un lieu. Une épingle s’ouvre d’un clic et se déplace en la glissant.</p>
+		<p class="sub">{unplaced ? `« ${unplaced.name} » n’est pas encore sur la carte : clique à sa place.` : 'Clique sur la carte pour créer ou placer un lieu. Une épingle s’ouvre d’un clic et se déplace en la glissant.'}</p>
 	{/if}
 </section>
 
 <style>
+	/* Sur téléphone, la carte d'abord, ses boutons ensuite. */
+	@media (max-width: 760px) {
+		.head {
+			display: contents;
+		}
+		.head .row {
+			order: 1;
+		}
+	}
 	select {
 		max-width: 100%;
 		min-width: 0;

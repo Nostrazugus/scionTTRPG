@@ -1,3 +1,5 @@
+import { sentence } from '#lib/supabase/failure.ts';
+
 export interface Toast {
 	id: number;
 	text: string;
@@ -57,4 +59,4 @@ class Toasts {
 }
 export const toasts = new Toasts();
 export const say = (text: string) => toasts.say(text);
-export const complain = (text: string) => toasts.say(text, true);
+export const complain = (text: string) => toasts.say(sentence(text), true);

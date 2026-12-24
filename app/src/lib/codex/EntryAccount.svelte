@@ -14,7 +14,7 @@
 		try {
 			await account.toggle('codex_hidden', entry);
 		} catch (e) {
-			error = `Non modifié : ${(e as Error).message}`;
+			error = `Non modifié : ${(e as Error).message}.`;
 		}
 	}
 </script>

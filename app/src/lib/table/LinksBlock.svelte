@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Bloc from '#lib/fiche/Bloc.svelte';
+	import { plural } from '#lib/fiche/dice.ts';
 	import { characterName } from '#lib/fiche/types.ts';
 	import type { TableCharacter } from '#lib/supabase/tables.ts';
 
@@ -8,7 +10,7 @@
 	}
 	let { characters }: Props = $props();
 
-	/** Une ligne de l'onglet Contacts de la fiche. */
+	/** Un contact de la fiche (Combat & Lore, puis Lore). */
 	interface Contact {
 		nom?: string;
 		lienType?: string;
@@ -36,13 +38,13 @@
 			}))
 			.filter((g) => g.links.length)
 	);
+	const count = $derived(groups.reduce((n, g) => n + g.links.length, 0));
 </script>
 
-<section class="links surface" aria-labelledby="links-title">
-	<h2 id="links-title">Liens des personnages</h2>
+<Bloc id="table-liens" title="Liens des personnages" resume={[count ? [{ value: plural(count, 'lien') }, { value: groups.map((g) => g.name).join(', ') }] : []]} empty="Aucun lien pour l’instant">
 	<p class="faint">Visible par toi seul, en tant que MJ.</p>
 	{#if groups.length === 0}
-		<p class="faint">Aucun lien pour l’instant. Ils viennent de l’onglet Contacts des fiches.</p>
+		<p class="faint">Aucun lien pour l’instant. Ils viennent des fiches : Combat &amp; Lore, puis Lore.</p>
 	{:else}
 		<div class="groups">
 			{#each groups as g (g.id)}
@@ -61,19 +63,9 @@
 			{/each}
 		</div>
 	{/if}
-</section>
+</Bloc>
 
 <style>
-	.links {
-		padding: 22px 24px;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-	h2 {
-		font-size: 1.75rem;
-		color: var(--acc2);
-	}
 	ul {
 		margin: 0;
 		padding: 0;
