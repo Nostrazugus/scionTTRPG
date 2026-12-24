@@ -232,7 +232,7 @@
 <style>
 	.page {
 		margin: 0 auto;
-		padding: clamp(20px, 3vw, 40px) clamp(16px, 4vw, 48px) 96px;
+		padding: clamp(20px, 3vw, 40px) var(--page-pad) 96px;
 		gap: 20px;
 	}
 	header {

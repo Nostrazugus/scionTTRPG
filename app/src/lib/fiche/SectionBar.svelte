@@ -60,9 +60,9 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		max-width: 1280px;
+		max-width: var(--page-w);
 		margin: 0 auto;
-		padding: 6px clamp(12px, 5vw, 72px);
+		padding: 6px var(--page-pad);
 	}
 	.pick {
 		position: relative;

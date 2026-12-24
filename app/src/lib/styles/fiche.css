@@ -131,6 +131,26 @@
 	padding-top: 16px;
 	border-top: 1px solid var(--line);
 }
+/* Grand écran : les pouvoirs se rangent sur deux colonnes, leurs descriptions gardent une longueur de ligne lisible. */
+@media (min-width: 1500px) {
+	.sheet .card:has(> .entry ~ .entry) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+		gap: 16px 40px;
+	}
+	.sheet .card:has(> .entry ~ .entry) > :not(.entry) {
+		grid-column: 1 / -1;
+		justify-self: stretch;
+	}
+	.sheet .card:has(> .entry ~ .entry) > .btn {
+		justify-self: start;
+	}
+	.sheet .card:has(> .entry ~ .entry) > .entry {
+		padding-top: 16px;
+		border-top: 1px solid var(--line);
+	}
+}
 .sheet h3 {
 	font-size: 1.25rem;
 	line-height: 1.35;
