@@ -274,7 +274,7 @@
 		color: var(--sub);
 	}
 	.error {
-		color: #e07a77;
+		color: var(--bad);
 	}
 	ul {
 		margin: 0;
@@ -312,7 +312,7 @@
 		color: var(--acc);
 	}
 	.state.fini {
-		color: #6fc48d;
+		color: var(--good);
 	}
 	.link {
 		min-height: 44px;

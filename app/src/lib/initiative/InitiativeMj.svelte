@@ -225,7 +225,7 @@
 	li b {
 		font: 400 1.375rem var(--disp);
 		font-variant-numeric: lining-nums;
-		color: #e07a77;
+		color: var(--bad);
 	}
 	.link {
 		min-height: 44px;

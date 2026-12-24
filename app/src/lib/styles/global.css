@@ -13,6 +13,10 @@
 	--text2: #e8e0cc;
 	--chip: #211e2b;
 	--onacc: #1a1408;
+	--good: #6fc48d;
+	--bad: #e07a77;
+	--rare: #b9a0ee;
+	--cool: #8bb8e6;
 	--disp: 'Fraunces', Georgia, serif;
 	--body: 'Inter', system-ui, sans-serif;
 	--radius: 20px;
@@ -34,6 +38,17 @@
 @media (max-width: 860px) {
 	:root:has(.bar.stay) {
 		--bar-h: 60px;
+	}
+}
+/* Téléphone à l'horizontale : une seule barre, en haut, avec les pages dedans. */
+@media (max-width: 860px) and (max-height: 480px) and (orientation: landscape) {
+	:root,
+	:root:has(.bar.stay) {
+		--bar-h: 52px;
+		--nav-h: 0px;
+	}
+	.connecte .attente::after {
+		display: none;
 	}
 }
 @media print {
@@ -107,6 +122,11 @@ body {
 		background: var(--panel);
 		border-top: 1px solid var(--line);
 	}
+}
+
+/* Un repère pour les lecteurs d'écran, sans effet sur la mise en page. */
+main {
+	display: contents;
 }
 
 h1,

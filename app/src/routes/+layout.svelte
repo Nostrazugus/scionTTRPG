@@ -53,7 +53,9 @@
 
 <!-- Hors du contrôle d'accès : la barre ne se recharge pas entre le Codex et les autres pages. -->
 {#if open || auth.user}<Bar />{/if}
-<AuthGate {open}>
-	{@render children()}
-</AuthGate>
+<main>
+	<AuthGate {open}>
+		{@render children()}
+	</AuthGate>
+</main>
 <Toasts high={page.route.id === '/fiche' || page.route.id === '/registre'} />

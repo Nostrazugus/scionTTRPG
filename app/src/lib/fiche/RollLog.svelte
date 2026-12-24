@@ -85,11 +85,11 @@
 		margin-top: 10px;
 	}
 	.success {
-		--c: #6fc48d;
+		--c: var(--good);
 	}
 	.failure,
 	.critical {
-		--c: #e07a77;
+		--c: var(--bad);
 	}
 	.roll > summary {
 		display: flex;

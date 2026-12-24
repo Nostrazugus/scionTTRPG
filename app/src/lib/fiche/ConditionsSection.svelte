@@ -163,7 +163,7 @@
 	}
 	.sante {
 		font-size: 0.875rem;
-		color: #e07a77;
+		color: var(--bad);
 	}
 	.top {
 		display: flex;

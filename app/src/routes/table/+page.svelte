@@ -580,8 +580,8 @@
 		height: 8px;
 		margin-right: 6px;
 		border-radius: 50%;
-		background: #5fd38d;
-		box-shadow: 0 0 0 3px color-mix(in srgb, #5fd38d 30%, transparent);
+		background: var(--good);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 30%, transparent);
 	}
 	.pinned {
 		padding: 18px 24px;

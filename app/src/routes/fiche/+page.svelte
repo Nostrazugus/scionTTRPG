@@ -324,7 +324,7 @@
 
 		<nav class="nav" aria-label="Sections de la fiche" bind:this={tabs}>
 			<AnimatedTabs items={withBadge(families, 'personnage')} value={family.id} label="Familles de sections" idPrefix="famille" onchange={onFamily} />
-			<AnimatedTabs items={withBadge(family.sections, 'conditions')} value={section.id} onchange={goto} label="Sections de {family.label}" variant="underline" idPrefix="section" />
+			<AnimatedTabs items={withBadge(family.sections, 'conditions')} value={section.id} onchange={goto} label="Sections de {family.label}" variant="underline" idPrefix="section" panel="section-panel" />
 			<div class="folds">
 				{#if FOLDABLE.has(section.id)}
 					<button type="button" onclick={() => (folds.all = folds.all === false)}>{folds.all === false ? 'Déplier' : 'Replier'} les descriptions</button>

@@ -42,11 +42,11 @@
 		color: var(--c);
 	}
 	.success {
-		--c: #6fc48d;
+		--c: var(--good);
 	}
 	.failure,
 	.critical {
-		--c: #e07a77;
+		--c: var(--bad);
 	}
 	.verdict {
 		font: 400 1.5rem var(--disp);

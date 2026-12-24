@@ -19,8 +19,8 @@
 	const STATS = [['initiative', 'Initiative'], ['mouvement', 'Mouvement'], ['defense', 'Défense']] as const;
 	const LEVELS = [
 		['legendTotal', 'legendSpent', 'Légende', 'var(--acc)'],
-		['mythosTotal', 'mythosSpent', 'Conscience', '#b9a0ee'],
-		['heritageTotal', 'heritageSpent', 'Héritage', '#8bb8e6']
+		['mythosTotal', 'mythosSpent', 'Conscience', 'var(--rare)'],
+		['heritageTotal', 'heritageSpent', 'Héritage', 'var(--cool)']
 	] as const;
 	const levels = $derived(LEVELS.filter(([total], i) => d[total] && (!i || (i === 1 ? d.conscienceMythos : d.heritierDraconique))));
 	const active = $derived(d.conditions.filter((c) => c.check));
@@ -89,15 +89,15 @@
 			{#each levels as [total, spent, l, color] (l)}
 				<Stepper label={l} note="Disponible sur {d[total]}" value={d[total] - d[spent]} max={d[total]} {color} onpick={(v) => (d[spent] = d[total] - v)} />
 			{/each}
-			{#if divineDiceOpen(d)}<Stepper label="Dés Divins" value={d.desDivins} max={10} color="#6fc48d" onpick={(v) => (d.desDivins = v)} />{/if}
+			{#if divineDiceOpen(d)}<Stepper label="Dés Divins" value={d.desDivins} max={10} color="var(--good)" onpick={(v) => (d.desDivins = v)} />{/if}
 			{#if table}
 				<dl class="stats two">
 					<div><dt>Momentum</dt><dd style="color: var(--acc)">{table.momentum ?? 0}</dd></div>
-					<div><dt>Dés Collatéraux</dt><dd style={table.collateraux ? 'color: #e07a77' : undefined}>{table.collateraux ?? 0}</dd></div>
+					<div><dt>Dés Collatéraux</dt><dd style={table.collateraux ? 'color: var(--bad)' : undefined}>{table.collateraux ?? 0}</dd></div>
 				</dl>
 			{:else}
 				<Stepper label="Momentum" value={d.momentum} max={10} color="var(--acc)" onpick={(v) => (d.momentum = v)} />
-				<Stepper label="Dés Collatéraux" value={d.desCollateraux} max={10} color="#e07a77" onpick={(v) => (d.desCollateraux = v)} />
+				<Stepper label="Dés Collatéraux" value={d.desCollateraux} max={10} color="var(--bad)" onpick={(v) => (d.desCollateraux = v)} />
 			{/if}
 		</Bloc>
 	</div>
@@ -175,7 +175,7 @@
 		border-color: #cf5b58;
 	}
 	.wound {
-		color: #e07a77;
+		color: var(--bad);
 	}
 	.stats {
 		margin: 0;

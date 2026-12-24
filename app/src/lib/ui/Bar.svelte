@@ -24,6 +24,7 @@
 	import { listSends, watchSends, type Send } from '#lib/supabase/sends.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import Counters from '#lib/table/Counters.svelte';
+	import { install } from './install.svelte.ts';
 	import { pageMenu } from './pageMenu.svelte.ts';
 	import TextSizes from './TextSizes.svelte';
 	import ThemeList from './ThemeList.svelte';
@@ -310,7 +311,10 @@
 	</div>
 	<div popover class="menu" id="menu-theme" {onbeforetoggle}><h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /></div>
 	<div popover class="menu small" id="menu-compte" {onbeforetoggle}>{@render user()}</div>
-	<div popover class="menu" id="menu-plus" {onbeforetoggle}>{#if pageMenu.items}<h2>{pageMenu.title}</h2><div class="own">{@render pageMenu.items()}</div><hr />{/if}<h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes /><hr />{@render user()}</div>
+	<div popover class="menu" id="menu-plus" {onbeforetoggle}>{#if pageMenu.items}<h2>{pageMenu.title}</h2><div class="own">{@render pageMenu.items()}</div><hr />{/if}<h2>Thème</h2><ThemeList /><h2>Taille du texte</h2><TextSizes />
+		{#if install.ready}<h2>Sur ton téléphone</h2><button type="button" class="btn install" onclick={() => install.run()}>Installer Scion</button>
+		{:else if install.byHand}<h2>Sur ton téléphone</h2><p class="none">Pour l’icône et le plein écran : bouton Partager de Safari, puis « Sur l’écran d’accueil ».</p>{/if}
+		<hr />{@render user()}</div>
 
 	<!-- Un clic sur le fond, hors du volet, le ferme. -->
 	<dialog bind:this={sheet} aria-labelledby="changer" onclick={(e) => e.target === sheet && sheet?.close()}>
@@ -444,7 +448,7 @@
 	}
 	.off,
 	.now .off {
-		color: #e07a77;
+		color: var(--bad);
 		font-weight: 600;
 	}
 	.chip {
@@ -491,7 +495,7 @@
 		color: var(--acc);
 	}
 	.pools .collat b {
-		color: #e07a77;
+		color: var(--bad);
 	}
 	.round,
 	.account,
@@ -528,7 +532,7 @@
 		height: 40px;
 		border-radius: 12px;
 		background: var(--line);
-		color: var(--acc2);
+		color: var(--text);
 		font-size: 0.875rem;
 	}
 	.account .letter {
@@ -747,6 +751,37 @@
 			top: 3px;
 			left: calc(50% + 6px);
 			font-size: 0.6875rem;
+		}
+	}
+	/* Téléphone à l'horizontale : les pages reviennent dans la barre du haut, la seule. */
+	@media (max-width: 860px) and (max-height: 480px) and (orientation: landscape) {
+		.bar {
+			position: sticky;
+			height: 52px;
+		}
+		.now {
+			max-width: 180px;
+		}
+		nav {
+			position: static;
+			height: auto;
+			padding: 0;
+			border: 0;
+			background: none;
+		}
+		nav :is(a, button) {
+			flex: none;
+			height: 52px;
+			min-width: 58px;
+			padding: 0 6px;
+			gap: 1px;
+		}
+		nav svg {
+			width: 20px;
+			height: 20px;
+		}
+		nav .on {
+			box-shadow: inset 0 -2px var(--acc);
 		}
 	}
 	@media print {

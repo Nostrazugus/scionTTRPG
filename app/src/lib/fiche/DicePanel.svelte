@@ -167,7 +167,7 @@
 				{#if last.setup.divine === last.setup.pool}<p class="line">Jet entièrement divin : ta réserve de Dés Divins retombe à zéro</p>{/if}
 				{#if result.state === 'success'}
 					{#if last.setup.complications}
-						<Stepper label="Complications rachetées" note={paid < last.setup.complications ? `${last.setup.complications - paid} encore à subir` : 'Toutes rachetées'} value={paid} max={Math.min(last.setup.complications, result.left)} color="#6fc48d" onpick={(v) => (paid = v)} />
+						<Stepper label="Complications rachetées" note={paid < last.setup.complications ? `${last.setup.complications - paid} encore à subir` : 'Toutes rachetées'} value={paid} max={Math.min(last.setup.complications, result.left)} color="var(--good)" onpick={(v) => (paid = v)} />
 					{/if}
 					<p class="line"><b>{result.left - paid}</b> succès {last.setup.complications ? 'encore' : ''} à dépenser en Cascades</p>
 				{:else}
@@ -186,8 +186,8 @@
 	{#if active === null && !last}
 		<div class="settings">
 			<Stepper label="Difficulté" min={1} value={difficulty} onpick={(v) => (difficulty = v)} />
-			<Stepper label="Améliorations" note="Ajoutées s’il y a au moins un succès" value={enhancements} color="#6fc48d" onpick={(v) => (enhancements = v)} />
-			<Stepper label="Complications" value={complications} color="#e07a77" onpick={(v) => (complications = v)} />
+			<Stepper label="Améliorations" note="Ajoutées s’il y a au moins un succès" value={enhancements} color="var(--good)" onpick={(v) => (enhancements = v)} />
+			<Stepper label="Complications" value={complications} color="var(--bad)" onpick={(v) => (complications = v)} />
 			<Stepper label="Momentum dépensé" note="{reserve} en réserve, un dé de plus chacun" value={spent} max={reserve} color="var(--acc)" onpick={(v) => (momentum = v)} />
 			<details class="limits">
 				<summary><span>Seuils</span> <span class={{ changed: goal !== usual || again !== AGAIN.normal }}>{thresholds(goal, again)}</span></summary>
@@ -480,10 +480,10 @@
 		color: var(--c);
 	}
 	.catastrophique {
-		--c: #6fc48d;
+		--c: var(--good);
 	}
 	.mortel {
-		--c: #e07a77;
+		--c: var(--bad);
 	}
 	.holy {
 		font-size: 0.9375rem;
@@ -492,7 +492,7 @@
 	}
 	.holy b {
 		font-weight: 600;
-		color: #6fc48d;
+		color: var(--good);
 	}
 	.duo {
 		display: grid;

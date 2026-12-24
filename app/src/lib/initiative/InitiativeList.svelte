@@ -58,7 +58,7 @@
 			border-color 0.3s;
 	}
 	.pnj {
-		--c: #e07a77;
+		--c: var(--bad);
 	}
 	.now {
 		border-color: var(--c);

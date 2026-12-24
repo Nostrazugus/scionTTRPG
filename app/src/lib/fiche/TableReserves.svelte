@@ -5,7 +5,7 @@
 	let { table }: { table: TableRow } = $props();
 	const rows = $derived([
 		{ label: 'Momentum', name: 'Momentum', value: table.momentum ?? 0, color: 'var(--acc)' },
-		{ label: 'Collatéraux', name: 'Dés Collatéraux', value: table.collateraux ?? 0, color: '#e07a77' }
+		{ label: 'Collatéraux', name: 'Dés Collatéraux', value: table.collateraux ?? 0, color: 'var(--bad)' }
 	]);
 </script>
 

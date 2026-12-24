@@ -60,19 +60,19 @@
 	}
 	.bad {
 		border-color: #cf5b58;
-		color: #e07a77;
+		color: var(--bad);
 	}
 	/* Même vert que l'Ichor Divin. */
 	.divine {
 		border-color: #55ad74;
-		color: #6fc48d;
+		color: var(--good);
 	}
 	.divine.hit {
 		background: #55ad74;
 		color: #0f0e14;
 	}
 	.divine.bad {
-		color: #e07a77;
+		color: var(--bad);
 	}
 	i {
 		position: absolute;

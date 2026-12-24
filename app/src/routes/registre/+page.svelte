@@ -210,7 +210,7 @@
 				{/if}
 			</Strip>
 		</div>
-		<div class="tabs"><AnimatedTabs items={tabs} value={view} label="Parties du registre" variant="underline" idPrefix="registre" onchange={(t) => go(t)} /></div>
+		<div class="tabs"><AnimatedTabs items={tabs} value={view} label="Parties du registre" variant="underline" idPrefix="registre" panel="registre-panel" onchange={(t) => go(t)} /></div>
 		{#if c.missing}<p class="info" role="alert">{c.missing} <button type="button" class="go" onclick={() => c?.reload()}>Réessayer</button></p>{/if}
 
 		<div class="body" role="tabpanel" id="registre-panel" aria-labelledby="registre-{view}" bind:this={body}>

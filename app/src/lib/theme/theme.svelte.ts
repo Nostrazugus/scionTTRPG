@@ -81,6 +81,7 @@ class ThemeState {
 		root.style.setProperty('--read', theme.reading);
 		root.style.colorScheme = theme.light ? 'light' : 'dark';
 		root.dataset.theme = theme.id;
+		document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.colors.panel);
 		keepStyle();
 		loadDisplayFont(theme.fontFamilyParam);
 		if (theme.reading === LETTER[0]) loadLetterFont();

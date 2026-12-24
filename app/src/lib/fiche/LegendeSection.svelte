@@ -26,8 +26,8 @@
 	const GAIN_COST: [string, string][] = [['Gain', 'Gains'], ['Dépense', 'Dépenses']];
 	const RESOURCES: { key: Resource; label: string; rows: string; color: string; text: string; groups: [string, string][] }[] = [
 		{ key: 'momentum', label: 'Momentum', rows: 'momentum', color: 'var(--acc)', text: 'var(--acc)', groups: [['Usage', 'Usages'], ['Gain', 'Gains']] },
-		{ key: 'desCollateraux', label: 'Dés Collatéraux', rows: 'collateraux', color: '#cf5b58', text: '#e07a77', groups: [['Gain', 'Gains'], ['Cascade', 'Cascades']] },
-		{ key: 'desDivins', label: 'Dés Divins', rows: 'desdivins', color: '#55ad74', text: '#6fc48d', groups: [['Gain', 'Gains'], ['Usage', 'Usages'], ['Cascade', 'Cascades'], ['Résultat', 'Résultats']] }
+		{ key: 'desCollateraux', label: 'Dés Collatéraux', rows: 'collateraux', color: '#cf5b58', text: 'var(--bad)', groups: [['Gain', 'Gains'], ['Cascade', 'Cascades']] },
+		{ key: 'desDivins', label: 'Dés Divins', rows: 'desdivins', color: '#55ad74', text: 'var(--good)', groups: [['Gain', 'Gains'], ['Usage', 'Usages'], ['Cascade', 'Cascades'], ['Résultat', 'Résultats']] }
 	];
 	const resources = $derived(RESOURCES.filter((r) => r.key !== 'desDivins' || divineDiceOpen(d)));
 	const held = (key: Resource) => !!table && key !== 'desDivins';
@@ -46,8 +46,8 @@
 	}));
 
 	const text = (key: string) => String(d[key] ?? '');
-	const GREEN = '#6fc48d';
-	const RED = '#e07a77';
+	const GREEN = 'var(--good)';
+	const RED = 'var(--bad)';
 	const deedFact = (label: string, desc: string, key: string): Fact[] => {
 		const state = deedState(d[key]);
 		if (!state && !text(desc)) return [];

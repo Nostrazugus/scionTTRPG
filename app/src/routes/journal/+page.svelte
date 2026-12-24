@@ -165,7 +165,7 @@
 				<button type="button" class="btn quiet" onclick={() => (exporting = true)}>Exporter</button>
 				<button type="button" class="btn primary" onclick={() => write()}>Nouvel article</button>
 			</header>
-			<AnimatedTabs items={tabs} value={view} label="Parties du Journal" variant="underline" idPrefix="journal" onchange={(t) => go(t)} />
+			<AnimatedTabs items={tabs} value={view} label="Parties du Journal" variant="underline" idPrefix="journal" panel="journal-panel" onchange={(t) => go(t)} />
 			{#if j.stale}<p class="info" role="alert">Mise à jour impossible : {j.stale}. <button type="button" class="go" onclick={() => j?.reload()}>Réessayer</button></p>{/if}
 			<div class="body" role="tabpanel" id="journal-panel" aria-labelledby="journal-{view}" bind:this={body}>
 				{#if view === 'articles'}

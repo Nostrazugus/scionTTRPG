@@ -75,7 +75,7 @@
 {/snippet}
 
 {#if renewing}
-	<main class="gate">
+	<div class="gate">
 		<form class="card" onsubmit={renew}>
 			<p class="eyebrow">Scion</p>
 			<h1>Choisis un nouveau mot de passe</h1>
@@ -85,7 +85,7 @@
 			<button type="submit" class="primary" disabled={busy}>Enregistrer</button>
 			<button type="button" class="link" onclick={() => (auth.renewing = false)}>Garder l’ancien</button>
 		</form>
-	</main>
+	</div>
 {:else if open}
 	{@render children()}
 {:else if !auth.ready}
@@ -93,7 +93,7 @@
 {:else if auth.user}
 	{@render children()}
 {:else}
-	<main class="gate">
+	<div class="gate">
 		<form class="card" onsubmit={submit} novalidate>
 			<p class="eyebrow">{invite ? 'Invitation' : 'Scion'}</p>
 			<h1>{TITLES[mode]}</h1>
@@ -116,7 +116,7 @@
 			{#if mode === 'signin'}<button type="button" class="link" onclick={() => go('signup')}>Pas encore de compte ? Créer un compte</button>
 			{:else}<button type="button" class="link" onclick={() => go('signin')}>{mode === 'signup' ? 'Déjà un compte ? Se connecter' : 'Retour à la connexion'}</button>{/if}
 		</form>
-	</main>
+	</div>
 {/if}
 
 <style>

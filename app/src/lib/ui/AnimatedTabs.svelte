@@ -15,10 +15,12 @@
 		label: string;
 		variant?: 'pill' | 'underline';
 		idPrefix?: string;
+		/** Identifiant de ce que les onglets commandent. */
+		panel?: string;
 		onchange?: (id: string) => void;
 	}
 
-	let { items, value = $bindable(), label, variant = 'pill', idPrefix = 'tab', onchange }: Props = $props();
+	let { items, value = $bindable(), label, variant = 'pill', idPrefix = 'tab', panel, onchange }: Props = $props();
 
 	let buttons: HTMLButtonElement[] = $state([]);
 	let list: HTMLDivElement | undefined = $state();
@@ -80,7 +82,7 @@
 			role="tab"
 			id="{idPrefix}-{item.id}"
 			aria-selected={item.id === value}
-			aria-controls="{idPrefix}-panel"
+			aria-controls={panel}
 			tabindex={item.id === value ? 0 : -1}
 			class={{ active: item.id === value }}
 			bind:this={buttons[i]}
