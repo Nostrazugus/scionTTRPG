@@ -60,8 +60,6 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		max-width: var(--page-w);
-		margin: 0 auto;
 		padding: 6px var(--page-pad);
 	}
 	.pick {
