@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { outcome, rollDice, signed, threshold, thresholds, traitValue, momentumDelta } from '../src/lib/fiche/dice.ts';
+import { outcome, rollDice, poolText, signed, specialtiesOf, threshold, thresholds, traitValue, momentumDelta } from '../src/lib/fiche/dice.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
 
 const setup = (more = {}) => ({ pool: 4, threshold: 8, again: 10, divine: 0, difficulty: 2, enhancements: 0, complications: 0, momentum: 0, specialty: false, ...more });
@@ -66,4 +66,23 @@ test('le Momentum d’un jet : la Consolation moins ce qui a été dépensé, ja
 	assert.equal(momentumDelta({ label: 'Culture', dice: dice(1, 3), setup }), 2);
 	assert.equal(momentumDelta({ label: 'Culture', dice: dice(9, 3), setup }), -1);
 	assert.equal(momentumDelta({ label: '', dice: dice(1, 3), setup }), 0);
+});
+
+test('réserve : les dés bonus et leur origine sont dits, les anciens jets restent lisibles', () => {
+	assert.equal(poolText('Athlétisme + Force', setup({ pool: 8, bonus: 2, bonusFrom: 'Relique', momentum: 1 })), 'Athlétisme + Force + 2 dés bonus (Relique) + 1 Momentum = 8');
+	assert.equal(poolText('Culture', setup({ bonus: 1, bonusFrom: '' })), 'Culture + 1 dé bonus = 4');
+	assert.equal(poolText('Culture', setup()), 'Culture = 4');
+	assert.equal(poolText('', setup()), '4 dés');
+});
+
+test('Spécialités : toutes celles de la fiche, celle de la Compétence du jet d’abord', () => {
+	const d = prepareSheet({ comp: { athletisme: { spec: 'Escalade' }, culture: { spec: ' Runes ' }, occulte: { spec: 'Runes' } } } as never);
+	assert.deepEqual(specialtiesOf(d, []).map((s) => s.name), ['Escalade', 'Runes']);
+	assert.deepEqual(specialtiesOf(d, [{ kind: 'comp', key: 'culture' }, null]).map((s) => [s.name, s.comps.length]), [['Runes', 2], ['Escalade', 1]]);
+});
+
+test('anciens favoris : la case Spécialité devient celle de leur Compétence', () => {
+	const slots = [{ kind: 'comp', key: 'culture' }, { kind: 'attr', key: 'force' }];
+	const d = prepareSheet({ comp: { culture: { spec: 'Runes' } }, jetsFavoris: [{ id: 'a', title: 'A', slots, specialty: true }, { id: 'b', slots, specialty: false }, { id: 'c', slots, specialty: 'Autre', bonus: 2 }] } as never);
+	assert.deepEqual(d.jetsFavoris.map((f) => [f.specialty, f.bonus, f.bonusFrom]), [['Runes', 0, ''], ['', 0, ''], ['Autre', 2, '']]);
 });

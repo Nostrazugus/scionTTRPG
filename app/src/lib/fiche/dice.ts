@@ -23,8 +23,15 @@ export interface Setup {
 	complications: number;
 	/** Momentum dépensé : un dé de plus chacun. */
 	momentum: number;
-	/** La Spécialité s'applique au jet : elle ne compte que pour la Consolation. */
+	/** Une Spécialité s'applique au jet : +1 en Consolation. Son Amélioration est déjà comptée dans `enhancements`. */
 	specialty: boolean;
+	/* Absents des jets plus anciens. */
+	specialtyName?: string;
+	/** Dés ajoutés par un pouvoir, déjà comptés dans `pool`, et leur origine. */
+	bonus?: number;
+	bonusFrom?: string;
+	/** Exploit d'Échelle signalé par le joueur : sans effet sur le résultat. */
+	scale?: boolean;
 }
 export interface Outcome {
 	/** Dés qui sont des succès. */
@@ -95,6 +102,17 @@ export function outcome(dice: Die[], s: Setup): Outcome {
  */
 export const momentumDelta = (r: { label: string; dice: Die[]; setup: Setup }) => (r.label ? outcome(r.dice, r.setup).gain - r.setup.momentum : 0);
 
+/** Spécialités écrites sur la fiche, avec leurs Compétences ; celles des Compétences du jet d'abord. */
+export function specialtiesOf(d: Sheet, slots: (Trait | null)[]): { name: string; comps: string[] }[] {
+	const used = (key: string) => slots.some((t) => t?.kind === 'comp' && t.key === key);
+	const found = new Map<string, string[]>();
+	for (const { key } of TRAITS.comp.toSorted((a, b) => Number(used(b.key)) - Number(used(a.key)))) {
+		const name = d.comp[key].spec?.trim();
+		if (name) found.set(name, [...(found.get(name) ?? []), traitName({ kind: 'comp', key })]);
+	}
+	return [...found].map(([name, comps]) => ({ name, comps }));
+}
+
 /* Textes communs au lanceur et au fil des jets. */
 export const VERDICTS: Record<Outcome['state'], string> = { success: 'Réussi', failure: 'Échoué', critical: 'Échec critique' };
 export const SPECIALS = { catastrophique: ['Succès Catastrophique', 'Le résultat dépasse ce que tu espérais, à la façon de tes Sphères.'], mortel: ['Échec Mortel', 'En plus de l’échec, quelque chose lié à tes Sphères part en vrille.'] };
@@ -102,3 +120,7 @@ export const plural = (n: number, word: string) => `${n} ${word}${Math.abs(n) > 
 export const signed = (n: number) => String(n).replace('-', '−');
 export const againText = (n: number) => (n >= AGAIN.never ? 'jamais' : n === 10 ? '10' : `${n}+`);
 export const thresholds = (goal: number, again: number) => `succès sur ${goal === 10 ? '10' : `${goal}+`}, ${again >= AGAIN.never ? 'sans relance' : `relance sur ${againText(again)}`}`;
+
+/** « Athlétisme + Force + 2 dés bonus (Relique) = 7 ». */
+export const poolText = (label: string, s: Setup) =>
+	label ? `${label}${s.bonus ? ` + ${plural(s.bonus, 'dé')} bonus` : ''}${s.bonus && s.bonusFrom ? ` (${s.bonusFrom})` : ''}${s.momentum ? ` + ${s.momentum} Momentum` : ''} = ${s.pool}` : plural(s.pool, 'dé');

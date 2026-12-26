@@ -206,7 +206,7 @@ export interface XpGain {
 	label: string;
 	montant: number;
 }
-/** Un jet gardé pour être relancé d'un toucher. */
+/** Un jet gardé avec ses réglages, à rouvrir ou à relancer d'un toucher. */
 export interface Favorite {
 	id: string;
 	title: string;
@@ -217,7 +217,11 @@ export interface Favorite {
 	/** Seuils changés par un pouvoir ; vide, ceux du Rang et de la règle. */
 	goal: number | null;
 	again: number;
-	specialty: boolean;
+	/** Nom de la Spécialité ; vide, aucune. */
+	specialty: string;
+	/** Dés bonus, et leur origine. */
+	bonus: number;
+	bonusFrom: string;
 }
 export type Resource = 'momentum' | 'desCollateraux' | 'desDivins';
 export type AxisKey = 'vertuAxisDivin' | 'vertuAxisTitan' | 'vertuAxisMythos' | 'rememorationAxis';
@@ -365,8 +369,10 @@ export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: s
 	out.xpDepenses = complete<XpExpense>(d.xpDepenses, () => ({ id: newId('xp'), date: '', nature: '', detail: '', cout: 0 }));
 	out.xpGains = complete<XpGain>(d.xpGains, () => ({ id: newId('xp'), date: '', label: '', montant: 0 }));
 	const known = (t: unknown) => isObject(t) && (t.kind === 'attr' ? String(t.key) in ATTR_NAMES : t.kind === 'comp' && COMPETENCES.some(([k]) => k === t.key));
-	out.jetsFavoris = complete<Favorite>(d.jetsFavoris, () => ({ id: newId('jet'), title: '', slots: [], difficulty: 1, enhancements: 0, goal: null, again: 10, specialty: false }))
+	out.jetsFavoris = complete<Favorite>(d.jetsFavoris, () => ({ id: newId('jet'), title: '', slots: [], difficulty: 1, enhancements: 0, goal: null, again: 10, specialty: '', bonus: 0, bonusFrom: '' }))
 		.map((f) => ({ ...f, slots: [0, 1].map((i) => (Array.isArray(f.slots) && known(f.slots[i]) ? f.slots[i] : null)) }))
+		// Anciens favoris : une simple case, pour la Spécialité de la Compétence choisie.
+		.map((f) => ({ ...f, specialty: typeof f.specialty === 'string' ? f.specialty : (f.specialty && f.slots.map((t) => (t?.kind === 'comp' ? out.comp[t.key].spec?.trim() : '')).find(Boolean)) || '' }))
 		.filter((f) => f.slots.some(Boolean));
 	out.pouvoirsSeance = (Array.isArray(d.pouvoirsSeance) ? d.pouvoirsSeance : []).filter((x) => typeof x === 'string');
 	out.echelles = complete<Echelle>(d.echelles, () => ({ id: newId('ech'), type: '', niveau: '' }));

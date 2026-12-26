@@ -3,9 +3,10 @@
 	import { fly } from 'svelte/transition';
 	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { TableRow } from '#lib/supabase/tables.ts';
+	import Choice from './Choice.svelte';
 	import FloatPanel from '#lib/ui/FloatPanel.svelte';
 	import DiceScore from './DiceScore.svelte';
-	import { AGAIN, againText, outcome, plural, rollDice, SPECIALS, threshold, thresholds, TRAITS, traitName, traitValue, type Trait } from './dice.ts';
+	import { AGAIN, againText, outcome, plural, rollDice, SPECIALS, specialtiesOf, threshold, thresholds, TRAITS, traitName, traitValue, type Trait } from './dice.ts';
 	import { tray, type Audience } from './dice.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import RemoveButton from './RemoveButton.svelte';
@@ -31,7 +32,7 @@
 	let ownGoal = $state<number | null>(null);
 	let again = $state(AGAIN.normal);
 	const goal = $derived(ownGoal ?? usual);
-	const specialties = $derived(tray.slots.flatMap((t) => (t?.kind === 'comp' && d.comp[t.key].spec ? [d.comp[t.key].spec] : [])));
+	const specialties = $derived(specialtiesOf(d, tray.slots));
 
 	/* Réglages du jet. */
 	let title = $state('');
@@ -39,17 +40,25 @@
 	let enhancements = $state(0);
 	let complications = $state(0);
 	let momentum = $state(0);
-	let specialty = $state(false);
+	/** Nom de la Spécialité utilisée ; `ownSpecialty` : écrite par le joueur, hors de sa fiche. */
+	let specialty = $state('');
+	let ownSpecialty = $state(false);
+	let bonus = $state(0);
+	let bonusFrom = $state('');
+	let scale = $state(false);
+	const special = $derived(specialty.trim());
 	const reserve = $derived(table ? (table.momentum ?? 0) : d.momentum);
 	const spent = $derived(Math.min(momentum, reserve));
-	const pool = $derived(base + spent);
+	const pool = $derived(base + bonus + spent);
 	/** La réserve de Dés Divins part toute seule dans le jet, sans dépasser le nombre de dés. */
 	const divine = $derived(divineDiceOpen(d) ? Math.min(d.desDivins, pool) : 0);
 	function reset() {
 		title = '';
 		difficulty = 1;
-		enhancements = complications = momentum = 0;
-		specialty = false;
+		enhancements = complications = momentum = bonus = 0;
+		specialty = bonusFrom = '';
+		ownSpecialty = scale = false;
+		opened = '';
 		ownGoal = null;
 		again = AGAIN.normal;
 		tray.clear();
@@ -73,36 +82,70 @@
 	});
 
 	/* Jets favoris, gardés sur la fiche. */
-	const sameSlots = (f: Favorite) => f.slots.every((t, i) => (t ? same(tray.slots[i], t) : !tray.slots[i]));
-	const kept = $derived(d.jetsFavoris.find((f) => f.title === title.trim() && sameSlots(f)));
-	const sum = (f: Favorite) => f.slots.reduce((n, t) => n + (t ? traitValue(d, t) : 0), 0);
+	/** Favori ouvert dans le lanceur. */
+	let opened = $state('');
+	const current = $derived<Omit<Favorite, 'id'>>({ title: title.trim(), slots: $state.snapshot(tray.slots), difficulty, enhancements, goal: ownGoal, again, specialty: special, bonus, bonusFrom: bonus ? bonusFrom.trim() : '' });
+	const matches = (f: Favorite) =>
+		f.slots.every((t, i) => (t ? same(tray.slots[i], t) : !tray.slots[i])) &&
+		(['title', 'difficulty', 'enhancements', 'goal', 'again', 'specialty', 'bonus', 'bonusFrom'] as const).every((k) => f[k] === current[k]);
+	const editing = $derived(d.jetsFavoris.find((f) => f.id === opened));
+	/** Le favori identique au jet réglé ; à égalité, celui qui est ouvert. */
+	const kept = $derived(editing && matches(editing) ? editing : d.jetsFavoris.find(matches));
+	const sum = (f: Favorite) => f.slots.reduce((n, t) => n + (t ? traitValue(d, t) : 0), f.bonus);
 	const traitsOf = (f: Favorite) => f.slots.filter((t) => t !== null).map(traitName).join(' + ');
+	const extrasOf = (f: Favorite) =>
+		[`Difficulté ${f.difficulty}`, f.bonus && `${plural(f.bonus, 'dé')} bonus`, f.enhancements && plural(f.enhancements, 'Amélioration'), f.specialty].filter(Boolean).join(' · ');
 	function keep() {
-		if (kept) d.jetsFavoris = d.jetsFavoris.filter((f) => f.id !== kept.id);
-		else d.jetsFavoris.push({ id: newId('jet'), title: title.trim(), slots: $state.snapshot(tray.slots), difficulty, enhancements, goal: ownGoal, again, specialty });
+		if (kept) return void (d.jetsFavoris = d.jetsFavoris.filter((f) => f.id !== kept.id));
+		opened = newId('jet');
+		d.jetsFavoris.push({ id: opened, ...current });
 	}
-	/** Un favori part tout de suite, avec les réglages gardés avec lui. */
-	async function replay(f: Favorite) {
+	function save() {
+		if (editing) Object.assign(editing, current);
+	}
+	let titleField: HTMLElement | undefined = $state();
+	/** Remplit le lanceur avec les réglages du favori, sans lancer. */
+	async function openFavorite(f: Favorite) {
 		reset();
-		({ title, difficulty, enhancements, again, specialty } = f);
+		({ title, difficulty, enhancements, again, specialty, bonus, bonusFrom } = f);
 		ownGoal = f.goal;
+		opened = f.id;
 		f.slots.forEach((t, i) => t && tray.put(i as 0 | 1, { ...t }));
 		tray.active = null;
 		// Le changement de réserve efface d'abord le résultat précédent.
 		await tick();
+	}
+	async function edit(f: Favorite) {
+		await openFavorite(f);
+		titleField?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+	}
+	/** Le favori part tout de suite, tel qu'il est gardé. */
+	async function replay(f: Favorite) {
+		await openFavorite(f);
 		await launch();
+	}
+	const OTHER = '\0autre';
+	function pickSpecialty(v: string) {
+		ownSpecialty = v === OTHER;
+		specialty = ownSpecialty ? '' : v;
 	}
 
 	async function launch() {
 		if (!pool || rolling) return;
-		const setup = { pool, threshold: goal, again, divine, difficulty, enhancements, complications, momentum: spent, specialty: specialty && !!specialties.length };
+		const setup = {
+			pool, threshold: goal, again, divine, difficulty, complications, momentum: spent,
+			enhancements: enhancements + (special ? 1 : 0),
+			specialty: !!special, ...(special && { specialtyName: special }),
+			...(bonus && { bonus, bonusFrom: bonusFrom.trim() }), ...(scale && { scale })
+		};
 		const roll: Roll = {
 			id: crypto.randomUUID(), character: d.personnage || 'Sans nom', at: new Date().toISOString(), audience: tray.prefs.audience, viewers: [],
-			title: title.trim(), label: tray.slots.filter((t) => t !== null).map(traitName).join(' + '), dice: rollDice(pool, again, divine), setup
+			title: title.trim(), label: tray.slots.filter((t) => t !== null).map(traitName).join(' + ') || 'Jet libre', dice: rollDice(pool, again, divine), setup
 		};
 		last = roll;
 		paid = 0;
 		momentum = 0;
+		scale = false;
 		panel?.scrollTo({ top: 0 });
 		// Sans table, la réserve de la fiche suit toute seule ; sinon c'est le MJ qui la tient.
 		if (!table) d.momentum = Math.min(10, d.momentum - setup.momentum + outcome(roll.dice, setup).gain);
@@ -118,21 +161,22 @@
 </script>
 
 <FloatPanel title="Lanceur de dés" what="le lanceur" place={tray.prefs.place} onplace={(at) => tray.setPref('place', at)} onclose={() => (tray.open = false)} bind:panel>
-	<input class="title" type="text" maxlength="60" bind:value={title} placeholder="Titre du jet, facultatif" aria-label="Titre du jet" />
-
 	{#if d.jetsFavoris.length && !last}
 		<section class="favorites" aria-label="Jets favoris">
-			<p class="why">Jets favoris : un toucher les lance</p>
+			<p class="why">Jets favoris : touche un jet pour le régler avant de le lancer</p>
 			{#each d.jetsFavoris as f (f.id)}
 				<div>
-					<button type="button" class="again" disabled={rolling || !sum(f)} onclick={() => replay(f)}>
-						<span>{f.title || traitsOf(f)}<small>{f.title ? `${traitsOf(f)} · ` : ''}Difficulté {f.difficulty}{f.enhancements ? ` · ${plural(f.enhancements, 'Amélioration')}` : ''}</small></span><b>{sum(f)}</b>
+					<button type="button" class={['again', { on: f.id === opened }]} aria-pressed={f.id === opened} onclick={() => edit(f)}>
+						<span>{f.title || traitsOf(f)}<small>{f.title ? `${traitsOf(f)} · ` : ''}{extrasOf(f)}</small></span><b>{sum(f)}</b>
 					</button>
+					<button type="button" class="btn" aria-label="Lancer {f.title || traitsOf(f)}" disabled={rolling || !sum(f)} onclick={() => replay(f)}>Lancer</button>
 					<RemoveButton what="le jet favori {f.title || traitsOf(f)}" onremove={() => (d.jetsFavoris = d.jetsFavoris.filter((x) => x.id !== f.id))} />
 				</div>
 			{/each}
 		</section>
 	{/if}
+
+	<input class="title" bind:this={titleField} type="text" maxlength="60" bind:value={title} placeholder="Titre du jet, facultatif" aria-label="Titre du jet" />
 
 	<div class="slots">
 		{#each tray.slots as t, i (i)}
@@ -161,6 +205,7 @@
 		<section class="result" aria-live="polite" aria-busy={rolling}>
 			<DiceScore roll={last} {rolling} />
 			{#if !rolling}
+				{#if last.setup.scale}<p class="line"><b>Exploit d’Échelle</b>, signalé avec ce jet</p>{/if}
 				{#if result.special}
 					<div class={['special', result.special]}><p>{SPECIALS[result.special][0]}</p><p class="why">{SPECIALS[result.special][1]}</p></div>
 				{/if}
@@ -185,6 +230,8 @@
 
 	{#if active === null && !last}
 		<div class="settings">
+			<Stepper label="Dés bonus" note="Donnés par un pouvoir, une Relique…" value={bonus} color="var(--acc2)" onpick={(v) => (bonus = v)} />
+			{#if bonus}<input class="field" type="text" maxlength="40" bind:value={bonusFrom} placeholder="D’où viennent-ils ? Facultatif" aria-label="Origine des dés bonus" />{/if}
 			<Stepper label="Difficulté" min={1} value={difficulty} onpick={(v) => (difficulty = v)} />
 			<Stepper label="Améliorations" note="Ajoutées s’il y a au moins un succès" value={enhancements} color="var(--good)" onpick={(v) => (enhancements = v)} />
 			<Stepper label="Complications" value={complications} color="var(--bad)" onpick={(v) => (complications = v)} />
@@ -197,16 +244,29 @@
 			{#if divine}
 				<p class="holy"><b>{plural(divine, 'Dé')} {divine > 1 ? 'Divins' : 'Divin'}</b> dans ce jet{divine === pool ? ' : il sera entièrement divin, ta réserve retombera à zéro' : ''}</p>
 			{/if}
-			{#if specialties.length}
-				<label class="check"><input type="checkbox" bind:checked={specialty} /> <span>Spécialité « {specialties.join(' », « ')} »<small>+1 Momentum si le jet échoue</small></span></label>
-			{/if}
+			<div class="specialty">
+				<span>Spécialité<small>+1 Amélioration, ou +1 Momentum si le jet échoue</small></span>
+				<Choice
+					label="Spécialité" placeholder="Aucune" value={ownSpecialty ? OTHER : specialty} onpick={pickSpecialty}
+					options={[...specialties.map((s) => ({ value: s.name, label: `${s.name} (${s.comps.join(', ')})` })), { value: OTHER, label: 'Autre…' }]}
+				/>
+				{#if ownSpecialty}<input class="field" type="text" maxlength="60" bind:value={specialty} placeholder="Quelle Spécialité ?" aria-label="Nom de la Spécialité" />{/if}
+			</div>
+			<label class="check"><input type="checkbox" bind:checked={scale} /> <span>Exploit d’Échelle<small>Signalé à côté du jet, sans changer les dés</small></span></label>
 		</div>
 		<div class="switch" role="radiogroup" aria-label="Qui voit ce jet">
 			{#each AUDIENCES as [id, text] (id)}
 				<button type="button" role="radio" aria-checked={tray.prefs.audience === id} onclick={() => tray.setPref('audience', id)}>{text}</button>
 			{/each}
 		</div>
-		{#if base}<button type="button" class={['btn', 'keep', { on: kept }]} aria-pressed={!!kept} onclick={keep}>{kept ? '★ Dans tes jets favoris' : '☆ Garder ce jet en favori'}</button>{/if}
+		{#if base && editing && !kept}
+			<div class="duo">
+				<button type="button" class="btn" onclick={save}>Enregistrer les changements</button>
+				<button type="button" class="btn" onclick={keep}>Garder comme nouveau favori</button>
+			</div>
+		{:else if base}
+			<button type="button" class={['btn', 'keep', { on: kept }]} aria-pressed={!!kept} onclick={keep}>{kept ? '★ Dans tes jets favoris' : '☆ Garder ce jet en favori'}</button>
+		{/if}
 		<button type="button" class="btn primary launch" disabled={!pool} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
 	{/if}
 
@@ -227,6 +287,7 @@
 		font-weight: 400;
 	}
 	.title {
+		scroll-margin-top: 16px;
 		width: 100%;
 		min-height: 48px;
 		padding: 0 14px;
@@ -240,7 +301,32 @@
 		font: 400 0.9375rem var(--body);
 		color: var(--muted);
 	}
-	.title:focus {
+	.field {
+		width: 100%;
+		min-height: 44px;
+		padding: 0 12px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--bg);
+		font: 400 1rem var(--body);
+		color: var(--text);
+	}
+	.field::placeholder {
+		color: var(--muted);
+	}
+	.specialty {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-size: 0.9375rem;
+		color: var(--text2);
+	}
+	.specialty small {
+		display: block;
+		margin-top: 2px;
+		color: var(--sub);
+	}
+	:is(.title, .field):focus {
 		border-color: var(--acc);
 		outline: none;
 	}
@@ -271,12 +357,8 @@
 		overflow-wrap: anywhere;
 		cursor: pointer;
 	}
-	.again:hover {
+	.again:is(:hover, .on) {
 		border-color: var(--acc);
-	}
-	.again:disabled {
-		opacity: 0.45;
-		cursor: default;
 	}
 	.again small {
 		display: block;

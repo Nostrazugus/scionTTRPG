@@ -1,6 +1,6 @@
 <script lang="ts">
 	import DiceFaces from './DiceFaces.svelte';
-	import { momentumDelta, outcome, plural, signed, SPECIALS, thresholds, VERDICTS } from './dice.ts';
+	import { momentumDelta, outcome, plural, poolText, signed, SPECIALS, thresholds, VERDICTS } from './dice.ts';
 	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { RollFeed } from './rolls.svelte.ts';
 
@@ -40,7 +40,7 @@
 	<div class="one">
 	<details class="roll">
 		<summary>
-			<span class="who">{r.character}{#if r.title}<em>{r.title}</em>{/if}<small>{r.label ? `${r.label}${r.setup.momentum ? ` + ${r.setup.momentum} Momentum` : ''} = ${r.setup.pool}` : plural(r.setup.pool, 'dé')} · {hour(r.at)}{audience(r)}</small></span>
+			<span class="who">{r.character}{#if r.title}<em>{r.title}</em>{/if}<small>{poolText(r.label, r.setup)} · {hour(r.at)}{audience(r)}</small>{#if r.setup.specialtyName}<small>Spécialité « {r.setup.specialtyName} »</small>{/if}{#if r.setup.scale}<small class="scale">Exploit d’Échelle</small>{/if}</span>
 			<b class={o.state}>{signed(o.total)}<small>{o.special ? SPECIALS[o.special][0] : VERDICTS[o.state]}</small></b>
 		</summary>
 		<DiceFaces dice={r.dice} threshold={r.setup.threshold} small />
@@ -134,6 +134,9 @@
 		display: block;
 		margin-top: 2px;
 		color: var(--sub);
+	}
+	.who .scale {
+		color: var(--acc2);
 	}
 	.roll b {
 		display: grid;
