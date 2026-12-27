@@ -1,5 +1,15 @@
 import type { Codex, Entry, Tab } from './catalog.ts';
 
+/** L'entrée que désigne la fin d'une adresse ; abîmée (« %E9 »), elle est rendue telle quelle. */
+export function fromHash(hash: string): string {
+	const id = hash.replace(/^#/, '');
+	try {
+		return decodeURIComponent(id);
+	} catch {
+		return id;
+	}
+}
+
 /** Termes de règles et entrées cités dans un texte : ce qui devient cliquable. */
 
 export interface Mark {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import '#lib/styles/fiche.css';
 	import '#lib/styles/registre.css';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
@@ -117,7 +118,7 @@
 		let opened: Campaign | null = null;
 		let left = false;
 		connected(async () => {
-			const table = from ? await getTableByCode(latestCode(from)) : null;
+			const table = from ? await getTableByCode(untrack(() => latestCode(from))) : null;
 			if (left) return;
 			if (!table) return void (status = 'missing');
 			// La base refuse aussi : le registre n'est lisible que par le MJ.

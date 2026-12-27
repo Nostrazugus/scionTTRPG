@@ -4,7 +4,8 @@ import {
 	deleteArticle, getPinned, lastVisit, listArticles, listDrafts, listReveals, listSuggestions, markVisit, react, removeOldImages, watchJournal,
 	type Article, type Draft, type Reveal, type Suggestion
 } from '#lib/supabase/journal.ts';
-import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+import { merged, stale } from '#lib/table/people.ts';
+import { characterMarks, listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 
 /** Tout ce que le Journal d'une table montre, tenu à jour en direct. */
 export class Journal {
@@ -51,7 +52,16 @@ export class Journal {
 		this.pinned = pinned;
 		if (document.visibilityState === 'visible') markVisit(this.table.id);
 	}
+	/** Joueurs et personnages arrivés, partis ou changés. Au mieux : sans eux, le Journal continue. */
+	async #people() {
+		const [who, marks] = await Promise.all([listMembers(this.table.id), characterMarks(this.table.id)]);
+		const changed = stale(this.characters, marks);
+		const read = changed.length ? await listTableCharacters(this.table.id, changed) : [];
+		this.members = who;
+		if (read.length || this.characters.length > marks.length) this.characters = merged(this.characters, marks, read);
+	}
 	reload = async () => {
+		void this.#people().catch(() => {});
 		try {
 			await this.#read();
 			this.stale = '';
