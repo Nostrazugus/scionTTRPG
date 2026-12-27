@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCodex, slug } from '../src/lib/codex/catalog.ts';
 import { ownedEntries } from '../src/lib/codex/owned.ts';
+import { sphereItems } from '../src/lib/fiche/powers.ts';
+import { prepareSheet } from '../src/lib/fiche/sheet.ts';
 
 const { meta, ...lists } = JSON.parse(readFileSync(new URL('../static/data/scion-data.json', import.meta.url), 'utf8'));
 const codex = buildCodex({ meta, lists });
@@ -60,14 +62,25 @@ test('un Don que la fiche ne montre pas n’est pas coché', () => {
 	assert.ok(ownedEntries(codex, { spheres: [{ name: sphere }], sphereDons } as never).has(don.id), 'Sphère reprise');
 });
 
-test('les Dons de chaque Sphère de Panthéon sont cochés, comme sur la fiche', () => {
-	const names = new Set(lists.pantheons.map((p: { nom: string }) => p.nom));
-	for (const s of lists.spheres.filter((x: { pantheon?: string }) => names.has(x.pantheon))) {
-		const don = of('dons').find((e) => sphereOf(e) === s.nom);
-		if (!don) continue;
-		const lineage = s.pantheon === 'Mythos' ? { conscienceMythos: true } : { ichorDivin: true, divinitePantheon: s.pantheon };
-		assert.ok(ownedEntries(codex, { ...lineage, sphereDons: { [s.nom]: [{ nom: don.name }] } } as never).has(don.id), s.nom);
+test('chaque Panthéon donne sa Sphère, la même sur la fiche et dans le Codex, avec ses Dons', () => {
+	// Laissés de côté par Hugues : Teros ; la Sphère du Conseil du Progrès manque dans le Google Sheet.
+	const skipped = ['Teros (Atlantide)', 'Council of Progress (Conseil du Progrès)'];
+	for (const { nom } of lists.pantheons.filter((p: { nom: string }) => !skipped.includes(p.nom))) {
+		const lineage = nom === 'Mythos' ? { conscienceMythos: true } : { ichorDivin: true, divinitePantheon: nom };
+		const [item] = sphereItems(prepareSheet(lineage), lists);
+		assert.ok(item, `${nom} : aucune Sphère sur la fiche`);
+		const don = of('dons').find((e) => sphereOf(e) === item.name);
+		const owned = ownedEntries(codex, { ...lineage, sphereDons: { [item.name]: [{ nom: don?.name }] } } as never);
+		assert.ok([...owned].some((id) => id.startsWith('spheres/') && codex.entries.get(id)!.name === item.name), `${nom} : Sphère non cochée`);
+		assert.ok(!don || owned.has(don.id), `${nom} : Don non coché`);
 	}
+});
+
+test('la Sphère partagée par les Loa et les Òrìshà renvoie aux deux Panthéons', () => {
+	const sphere = of('spheres').find((e) => e.name === 'Cheval/Gún')!;
+	const both = ['Loa', 'Òrìshà'].map((n) => of('pantheons').find((e) => e.name === n)!.id);
+	assert.deepEqual(sphere.subParts.map((x) => x.to), both);
+	for (const id of both) assert.ok(codex.entries.get(id)!.sections.some((x) => x.links?.some((l) => l.to === sphere.id)), id);
 });
 
 test('un Royaume apporte son Don et son Talent, un Guide les Talents de sa Vocation', () => {

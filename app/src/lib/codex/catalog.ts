@@ -219,6 +219,9 @@ export function slug(v: string): string {
 	return v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
+/** Une Sphère peut servir à plusieurs Panthéons : « Loa / Òrìshà » en nomme deux. */
+export const pantheonsOf = (v: unknown): string[] => s(v).split(' / ').map((x) => x.trim()).filter(Boolean);
+
 /* ---------- Construction ---------- */
 
 export function buildCodex(data: ScionData): Codex {
@@ -240,7 +243,7 @@ export function buildCodex(data: ScionData): Codex {
 			const levels = new Map<Entry, number>();
 			for (const r of rows) {
 				const row = 'competenceTalentueuse' in r && typeof r.competenceTalentueuse === 'boolean' ? { ...r, talentueuse: r.competenceTalentueuse ? 'Oui' : '' } : r;
-				const subParts: Link[] = (spec.subText ? [spec.subText(row)] : (spec.sub ?? []).map((f) => filled(row[f]))).filter(Boolean).map((label) => ({ label }));
+				const subParts: Link[] = (spec.id === 'spheres' && row.pantheon ? pantheonsOf(row.pantheon) : spec.subText ? [spec.subText(row)] : (spec.sub ?? []).map((f) => filled(row[f]))).filter(Boolean).map((label) => ({ label }));
 				const sub = subParts.map((x) => x.label).join(' · ');
 				// Deux entrées du même nom : leur adresse est précisée (« critique-empoignade »), pas numérotée au hasard.
 				let id = `${spec.id}/${slug(nameOf(row))}`;
@@ -261,6 +264,8 @@ export function buildCodex(data: ScionData): Codex {
 				tab.entries.push(entry);
 				entries.set(id, entry);
 				if (!byName.has(`${spec.id}/${entry.name}`)) byName.set(`${spec.id}/${entry.name}`, entry);
+				// « Cheval/Gún » : chacun de ses Panthéons ne la cite que par son propre nom.
+				if (spec.id === 'spheres' && row.pantheon) for (const part of entry.name.split('/')) if (!byName.has(`spheres/${part}`)) byName.set(`spheres/${part}`, entry);
 				sources.push({ entry, row, links: spec.links ?? [], spec });
 			}
 			if (!spec.keepOrder) tab.entries.sort((a, b) => alpha(a.group, b.group) || (spec.id === 'dons' ? levels.get(a)! - levels.get(b)! : 0) || alpha(a.name, b.name));
@@ -280,7 +285,7 @@ export function buildCodex(data: ScionData): Codex {
 	for (const { entry, row, links, spec } of sources) {
 		const linkSections: Section[] = [];
 		for (const [field, label, target] of links) {
-			const values = (Array.isArray(row[field]) ? list(row[field]) : [s(row[field])]).filter(Boolean);
+			const values = (Array.isArray(row[field]) ? list(row[field]) : field === 'pantheon' ? pantheonsOf(row[field]) : [s(row[field])]).filter(Boolean);
 			if (!values.length) continue;
 			const found: Link[] = values.map((v) => {
 				const hit = byName.get(`${target}/${v}`) ?? byName.get(`${target}/${base(v)}`);
@@ -294,8 +299,10 @@ export function buildCodex(data: ScionData): Codex {
 			if (field === spec.name) {
 				if (found[0].to) entry.subParts.push({ label: `Voir ${/^[ÉE]/.test(label) ? 'l’' : 'la '}${label}`, to: found[0].to });
 			} else if (spec.sub?.includes(field)) {
-				const part = entry.subParts.find((x) => x.label === values[0]);
-				if (part) part.to = found[0].to;
+				for (const link of found) {
+					const part = entry.subParts.find((x) => x.label === link.label);
+					if (part) part.to = link.to;
+				}
 			} else linkSections.push({ label, links: found });
 		}
 		entry.sections = [...linkSections, ...entry.sections];
