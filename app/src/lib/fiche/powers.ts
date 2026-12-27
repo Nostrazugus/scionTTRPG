@@ -1,3 +1,4 @@
+import { pantheonsOf } from '#lib/codex/catalog.ts';
 import type { ScionData } from '#lib/data/scion-data.ts';
 import { newId, type Sheet, type SpherePower } from './sheet.ts';
 
@@ -71,7 +72,7 @@ export function sphereItems(d: Sheet, lists: Lists): SphereItem[] {
 		[d.conscienceMythos, 'Mythos', 'Panthéon Mythos']
 	];
 	for (const [on, pantheon, label] of lineages) {
-		const s = on && pantheon ? lists.spheres?.find((x) => x.pantheon === pantheon) : undefined;
+		const s = on && pantheon ? lists.spheres?.find((x) => pantheonsOf(x.pantheon).includes(pantheon)) : undefined;
 		if (s && !has(str(s.nom)))
 			items.push({ key: `p-${s.nom}`, name: str(s.nom), kind: 'locked', index: -1, sources: [{ label: `${label} · ${pantheon}`, theme: str(s.theme), section: '' }] });
 	}

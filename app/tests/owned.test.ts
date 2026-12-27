@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCodex, slug } from '../src/lib/codex/catalog.ts';
 import { ownedEntries } from '../src/lib/codex/owned.ts';
+import { sphereItems } from '../src/lib/fiche/powers.ts';
+import { prepareSheet } from '../src/lib/fiche/sheet.ts';
 
 const { meta, ...lists } = JSON.parse(readFileSync(new URL('../static/data/scion-data.json', import.meta.url), 'utf8'));
 const codex = buildCodex({ meta, lists });
@@ -52,7 +54,7 @@ test('deux entrées du même nom sont départagées par leur Sphère ou leur Mag
 });
 
 test('un Don que la fiche ne montre pas n’est pas coché', () => {
-	const don = of('dons').find((e) => e.name === 'Commander la Terre Solide')!;
+	const don = of('dons')[0];
 	const sphere = sphereOf(don);
 	const sphereDons = { [sphere]: [{ nom: don.name }] };
 	assert.equal(ownedEntries(codex, { spheres: [], sphereDons } as never).size, 0, 'Sphère quittée');
@@ -60,13 +62,33 @@ test('un Don que la fiche ne montre pas n’est pas coché', () => {
 	assert.ok(ownedEntries(codex, { spheres: [{ name: sphere }], sphereDons } as never).has(don.id), 'Sphère reprise');
 });
 
-test('les Dons de chaque Sphère de Panthéon sont cochés, comme sur la fiche', () => {
-	const names = new Set(lists.pantheons.map((p: { nom: string }) => p.nom));
-	for (const s of lists.spheres.filter((x: { pantheon?: string }) => names.has(x.pantheon))) {
-		const don = of('dons').find((e) => sphereOf(e) === s.nom);
-		if (!don) continue;
-		const lineage = s.pantheon === 'Mythos' ? { conscienceMythos: true } : { ichorDivin: true, divinitePantheon: s.pantheon };
-		assert.ok(ownedEntries(codex, { ...lineage, sphereDons: { [s.nom]: [{ nom: don.name }] } } as never).has(don.id), s.nom);
+test('chaque Panthéon donne sa Sphère, la même sur la fiche et dans le Codex, avec ses Dons', (t) => {
+	// Le Google Sheet est relu à chaque mise en ligne : un Panthéon ajouté sans sa Sphère est noté dans le journal du test, sans bloquer le site.
+	// Laissés de côté par Hugues : Teros ; la Sphère du Conseil du Progrès manque dans le Google Sheet.
+	const skipped = ['Teros (Atlantide)', 'Council of Progress (Conseil du Progrès)'];
+	for (const { nom } of lists.pantheons.filter((p: { nom: string }) => !skipped.includes(p.nom))) {
+		const lineage = nom === 'Mythos' ? { conscienceMythos: true } : { ichorDivin: true, divinitePantheon: nom };
+		const [item] = sphereItems(prepareSheet(lineage), lists);
+		if (!item) {
+			t.diagnostic(`${nom} : aucune Sphère dans l’onglet « Sphères »`);
+			continue;
+		}
+		const don = of('dons').find((e) => sphereOf(e) === item.name);
+		const owned = ownedEntries(codex, { ...lineage, sphereDons: { [item.name]: [{ nom: don?.name }] } } as never);
+		assert.ok([...owned].some((id) => id.startsWith('spheres/') && codex.entries.get(id)!.name === item.name), `${nom} : Sphère non cochée`);
+		assert.ok(!don || owned.has(don.id), `${nom} : Don non coché`);
+	}
+});
+
+test('une Sphère partagée par deux Panthéons revient à chacun et renvoie aux deux', () => {
+	const shared = { pantheons: [{ nom: 'Loa', sphere: 'Cheval' }, { nom: 'Òrìshà', sphere: 'Gún' }], spheres: [{ nom: 'Cheval/Gún', pantheon: 'Loa / Òrìshà' }] };
+	const small = buildCodex({ meta, lists: shared } as never);
+	const sphere = small.entries.get('spheres/cheval-gun')!;
+	assert.deepEqual(sphere.subParts.map((x) => x.to), ['pantheons/loa', 'pantheons/orisha']);
+	for (const { nom } of shared.pantheons) {
+		const lineage = { ichorDivin: true, divinitePantheon: nom };
+		assert.deepEqual([...ownedEntries(small, lineage as never)], [sphere.id], nom);
+		assert.deepEqual(sphereItems(prepareSheet(lineage), shared).map((i) => i.name), ['Cheval/Gún'], nom);
 	}
 });
 
