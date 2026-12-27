@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { buildCodex } from '../src/lib/codex/catalog.ts';
 import type { ScionData } from '../src/lib/data/scion-data.ts';
-import { chapters, filterArticles, sessionDate, timeline } from '../src/lib/journal/journal.ts';
+import { chapters, filterArticles, lastSession, sessionDate, timeline } from '../src/lib/journal/journal.ts';
 import { bare, blocks, dropCap, linkMention, makeMentions } from '../src/lib/journal/text.ts';
 import { placeMentions } from '../src/lib/journal/places.ts';
 import type { Article, Reveal } from '../src/lib/supabase/journal.ts';
@@ -26,6 +26,12 @@ test('lettrine : premier paragraphe assez long, commençant par une lettre', () 
 	assert.equal(dropCap(blocks('Court.')), false);
 	assert.equal(dropCap(blocks('« ' + 'a'.repeat(300))), false);
 	assert.equal(dropCap(blocks('## T\n' + 'a'.repeat(300))), false);
+});
+
+test('nouvel article : la dernière séance racontée est proposée', () => {
+	assert.deepEqual(lastSession([]), { session_number: null, session_date: null });
+	const list = [article({ session_number: 4, session_date: '2026-12-10' }), article({ session_number: 3, session_date: '2026-12-03' }), article({})];
+	assert.deepEqual(lastSession(list), { session_number: 4, session_date: '2026-12-10' });
 });
 
 test('séances : date la plus fréquente, frise, filtres et livre', () => {

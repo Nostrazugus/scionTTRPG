@@ -32,6 +32,11 @@ export function sessionDate(articles: Article[], number: number | null): string 
 	for (const a of articles) if (a.session_number === number && a.session_date) count.set(a.session_date, (count.get(a.session_date) ?? 0) + 1);
 	return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
+/** Numéro et date de la dernière séance racontée. */
+export function lastSession(articles: Article[]): { session_number: number | null; session_date: string | null } {
+	const number = articles.reduce<number | null>((n, a) => (a.session_number !== null && a.session_number > (n ?? 0) ? a.session_number : n), null);
+	return { session_number: number, session_date: sessionDate(articles, number) };
+}
 /**
  * La frise : une séance après l'autre, la dernière en haut, ses articles du plus récent au plus ancien.
  * Les articles sans séance passent devant quand l'un d'eux est le plus récent de tous.

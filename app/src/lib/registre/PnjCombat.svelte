@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Health from './Health.svelte';
+	import Pools from './Pools.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { combatText, copies, plain, type Pnj } from './registre.ts';
 
@@ -15,7 +16,7 @@
 		const at = (n: string) => [c.lists[list], c.lists.talents].flatMap((l) => l ?? []).find((r) => plain(r.nom) === plain(n));
 		return at(name) ?? at(name.replace(/\s*\([^)]*\)\s*$/, ''));
 	};
-	const FIGURES = [['antPrim', 'Primaire'], ['antSec', 'Secondaire'], ['antDes', 'Désespoir'], ['antDef', 'Défense'], ['antInit', 'Initiative']] as const;
+	const FIGURES = [['antDef', 'Défense'], ['antInit', 'Initiative']] as const;
 	const text = (v: unknown) => (typeof v === 'string' && v !== '—' ? v : '');
 </script>
 
@@ -46,7 +47,7 @@
 		</div>
 	</div>
 	<p class="sub">{[p.antArch, copies(p) > 1 && `${copies(p)} exemplaires`, p.antLeg && `Légende ${p.antLeg}`, p.antDrive && `« ${p.antDrive} »`].filter(Boolean).join(' · ')}</p>
-	<div class="small">{#each FIGURES as [key, label] (key)}{#if p[key]}<div class="stat">{label} <b>{p[key]}</b></div>{/if}{/each}</div>
+	<div class="small"><Pools {c} {p} />{#each FIGURES as [key, label] (key)}{#if p[key]}<div class="stat">{label} <b>{p[key]}</b></div>{/if}{/each}</div>
 	{#if p.antPrimUse || p.antSecUse}<p class="sub">{[p.antPrimUse && `Primaire : ${p.antPrimUse}.`, p.antSecUse && `Secondaire : ${p.antSecUse}.`].filter(Boolean).join(' ')}</p>{/if}
 	<Health {p} title locked={c.archived} />
 	{#if p.antDegs.some(Boolean) && !c.archived}<button type="button" class="btn quiet heal" onclick={() => (p.antDegs = [])}>Tout soigner</button>{/if}

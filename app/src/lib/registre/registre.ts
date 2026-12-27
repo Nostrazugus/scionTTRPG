@@ -431,6 +431,10 @@ export const momentumMax = (pjs: number) => Math.max(2, 2 * pjs);
 /* ---------- Combat d'un PNJ ---------- */
 export const copies = (p: Pnj) => Math.max(1, Math.min(30, Math.floor(num(p.antNombre))));
 export const health = (p: Pnj) => Math.max(0, Math.min(60, Math.floor(num(p.antSante))));
+/** Réserves de dés d'un PNJ. */
+export const POOLS = [['antPrim', 'Primaire'], ['antSec', 'Secondaire'], ['antDes', 'Désespoir']] as const;
+/** Nombre de dés écrit au début d'une réserve : « 9 », « 7 dés »… */
+export const poolSize = (v: string) => parseInt(v, 10) || 0;
 export const hasCombat = (p: Pnj) => !!(p.antArch || p.antDrive || p.antPrim || p.antSec || p.antDes || p.antSante || p.antDef || p.antInit || p.antNotes || p.antQual.length || p.antEcl.length);
 /** Un clic coche jusqu'à cette case ; sur la dernière cochée, il la décoche. */
 export function hit(p: Pnj, copy: number, box: number) {

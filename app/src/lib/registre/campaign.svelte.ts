@@ -75,21 +75,24 @@ export class Campaign {
 	readonly go: (view: string, id?: string, edit?: boolean) => void;
 	/** Ouvrir la fenêtre d'initiative. */
 	readonly openInitiative: () => void;
+	/** Ouvrir le lanceur de dés, réglé pour un PNJ. */
+	readonly openDice: (name: string, pool: number) => void;
 
-	static async open(table: TableRow, me: string, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void): Promise<Campaign> {
+	static async open(table: TableRow, me: string, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void, openDice: Campaign['openDice']): Promise<Campaign> {
 		const first = await getRegistre(table.id);
-		const c = new Campaign(table, me, first, initiative, go, openInitiative);
+		const c = new Campaign(table, me, first, initiative, go, openInitiative, openDice);
 		// Sans le Journal, le registre s'ouvre quand même.
 		await Promise.all([c.reload(), c.readReveals().catch(() => {})]);
 		await c.readSuggestions();
 		return c;
 	}
-	private constructor(table: TableRow, me: string, first: Awaited<ReturnType<typeof getRegistre>>, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void) {
+	private constructor(table: TableRow, me: string, first: Awaited<ReturnType<typeof getRegistre>>, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void, openDice: Campaign['openDice']) {
 		this.table = table;
 		this.me = me;
 		this.initiative = initiative;
 		this.go = go;
 		this.openInitiative = openInitiative;
+		this.openDice = openDice;
 		this.editor = new AutoSaver<Registre, RawRegistre>(
 			{
 				key: `scion-v2-registre:${table.id}`,

@@ -2,6 +2,7 @@ import type { SaveState } from '#lib/autosave.svelte.ts';
 import { removeImages, uploadImage } from '#lib/supabase/images.ts';
 import { addArticle, addDraft, deleteDraft, linkPlaces, removeOldImages, suggestionEntry, updateArticle, updateDraft, type Article, type ArticleValues, type Draft, type DraftContent, type JournalImage, type Visibility } from '#lib/supabase/journal.ts';
 import { complain } from '#lib/ui/toasts.svelte.ts';
+import { lastSession } from './journal.ts';
 import type { Journal } from './live.svelte.ts';
 
 export const MAX_IMAGES = 4;
@@ -32,7 +33,8 @@ export class Writing {
 		this.draft = from.draft?.id ?? '';
 		const { entry } = from;
 		const values = entry && Object.fromEntries((Object.keys(BLANK) as (keyof DraftContent)[]).flatMap((k) => (k in entry ? [[k, entry[k as keyof ArticleValues]]] : [])));
-		this.content = structuredClone({ ...BLANK, ...(from.visibility && { visibility: from.visibility }), ...from.draft?.content, ...values });
+		// Un nouvel article parle d'ordinaire de la dernière séance racontée.
+		this.content = structuredClone({ ...BLANK, ...(!entry && !from.draft && lastSession(j.articles)), ...(from.visibility && { visibility: from.visibility }), ...from.draft?.content, ...values });
 		this.#linked = entry ? j.placesOf(entry.id).map((r) => r.id) : [];
 		if (entry) this.content.places = [...this.#linked];
 		else if (from.places) this.content.places = from.places;

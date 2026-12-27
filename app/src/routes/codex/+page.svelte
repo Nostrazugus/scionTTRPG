@@ -181,6 +181,21 @@
 	const total = $derived([...found.values()].reduce((n, l) => n + l.length, 0));
 	const hits = $derived((searching || personal) && codex ? [...codex.tabs.values()].filter((t) => found.get(t.id)?.length) : []);
 
+	/** Onglet quitté tout seul faute de résultat, et celui ouvert à sa place. */
+	let moved = { from: '', to: '' };
+	/* L'onglet ouvert n'a aucun résultat : le premier qui en a s'ouvre. Il se rouvre s'il en retrouve pendant la frappe. */
+	$effect(() => {
+		void [query, onlyFavorites, onlyMine, owned, { ...options }];
+		untrack(() => {
+			if (!tab || !hits.length) return;
+			const origin = tab.id === moved.to ? moved.from : '';
+			const to = origin && found.get(origin)?.length ? origin : list.length ? '' : hits[0].id;
+			if (!to) return;
+			moved = { from: to === origin ? '' : origin || tab.id, to };
+			void goto(`#${to}`, { replaceState: !chosen, reset: false });
+		});
+	});
+
 	/* ---------- Impression : l'entrée ouverte, ou une sélection ---------- */
 	let selection: Entry[] = $state.raw([]);
 	let printing: Entry[] | null = $state.raw(null);

@@ -141,7 +141,7 @@ const GROUPS: { id: string; label: string; tabs: TabSpec[] }[] = [
 				{ label: 'Échec Mortel', text: s(r.echecMortel) },
 				{ label: 'Cascades', items: ((r.cascades as Row[]) ?? []).map((c) => ({ title: s(c.nom), note: s(c.cout), text: s(c.description) })) }
 			] },
-			{ id: 'dons', label: 'Dons', rows: from('dons'), sub: ['sphere', 'niveau'], facts: [COST, ['duree', 'Durée'], ['cible', 'Cible'], ['distance', 'Distance'], ['action', 'Action'], ['chocVolonte', 'Choc de Volonté'], ['corrompu', 'Corrompu']], texts: [DESC], links: [['sphere', 'Sphère', 'spheres']], filters: [by('sphere', 'Sphère'), by('niveau', 'Niveau')], group: 'sphere' },
+			{ id: 'dons', label: 'Dons', rows: (l) => (l.dons ?? []).map((r) => (r.corrompu === 'Non' ? { ...r, corrompu: '' } : r)), sub: ['sphere', 'niveau'], facts: [COST, ['duree', 'Durée'], ['cible', 'Cible'], ['distance', 'Distance'], ['action', 'Action'], ['chocVolonte', 'Choc de Volonté'], ['corrompu', 'Corrompu']], texts: [DESC], links: [['sphere', 'Sphère', 'spheres']], filters: [by('sphere', 'Sphère'), by('niveau', 'Niveau')], group: 'sphere' },
 			{ id: 'miracles', label: 'Miracles', rows: from('miracles'), sub: ['type'], facts: [COST], texts: [['effet', '']], filters: [by('type', 'Type')], group: 'type' }
 		]
 	},

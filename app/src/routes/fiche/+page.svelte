@@ -8,7 +8,6 @@
 	import ConditionsSection from '#lib/fiche/ConditionsSection.svelte';
 	import IdentitySection from '#lib/fiche/IdentitySection.svelte';
 	import LegendeSection from '#lib/fiche/LegendeSection.svelte';
-	import TableReserves from '#lib/fiche/TableReserves.svelte';
 	import Checks from '#lib/fiche/Checks.svelte';
 	import { checks } from '#lib/fiche/checks.ts';
 	import CodexFloat from '#lib/codex/CodexFloat.svelte';
@@ -316,7 +315,6 @@
 				</div>
 			</div>
 			<div class="quick">
-				{#if table}<TableReserves {table} />{/if}
 				<button type="button" class="btn" onclick={toggleSession}>Mode séance</button>
 				{#if !locked}<button type="button" class="btn primary wide" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
 			</div>
@@ -396,7 +394,7 @@
 		{#if initiative?.track}<InitiativeTab track={initiative.track} mine={[editor.id]} open={fighting} onclick={openInitiative} />{/if}
 	</div>
 	{#if !locked}<button type="button" class={['roller', { session }]} aria-label="Lancer les dés" title="Lancer les dés" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}><DiceIcon /></button>{/if}
-	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} known={tableRead} onread={rereadTable} />{/key}{/if}
+	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {lists} {table} known={tableRead} onread={rereadTable} />{/key}{/if}
 	{#if fighting && initiative?.track}<InitiativePlayer track={initiative.track} mine={[editor.id]} right={beside} onclose={() => (fighting = false)} />{/if}
 	{#if codexFloat.open}<CodexFloat codex={codexLinks.codex} {data} table={tableCode} href={codexHref} right={beside + (fighting && initiative?.track ? 436 : 0)} />{/if}
 	{#snippet imported()}

@@ -38,7 +38,7 @@
 	const bullets = (v: unknown) => str(v).replace(/\s*•\s*/g, '\n• ').trim();
 </script>
 
-<div class="entry">
+<div class={['entry', { removable: head && onremove }]}>
 	<div class="row">
 		{#if head}<div class="choose">{@render head()}</div>{:else}<h3>{name}{#if tag}<span>{tag}</span>{/if}</h3>{/if}
 		{#if codex}<CodexLink tab={codex[0]} within={codex[1]} {name} />{/if}
@@ -148,5 +148,18 @@
 		white-space: pre-line;
 		text-align: justify;
 		hyphens: auto;
+	}
+	@media (max-width: 760px) {
+		details p {
+			text-align: left;
+			hyphens: manual;
+		}
+		/* Le nom et sa croix sur la même ligne ; le Codex et l'étoile dessous. */
+		.removable .choose {
+			flex-basis: calc(100% - 52px);
+		}
+		.removable .row > :global(:is(a, .star)) {
+			order: 1;
+		}
 	}
 </style>

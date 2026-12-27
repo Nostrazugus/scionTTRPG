@@ -1,15 +1,20 @@
 <script lang="ts">
 	import { back, next, position, taker } from '#lib/initiative/initiative.ts';
+	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
+	import RollLog from '#lib/fiche/RollLog.svelte';
+	import type { RollFeed } from '#lib/fiche/rolls.svelte.ts';
 	import Picture from '#lib/ui/Picture.svelte';
 	import Health from './Health.svelte';
+	import Pools from './Pools.svelte';
 	import Rich from './Rich.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { conditions, levelText, wounds } from './pj.ts';
 	import { newId, titleOf } from './registre.ts';
 
 	/** L'écran de la partie : combat, scène, groupe et notes. */
-	let { c, sheetHref }: { c: Campaign; sheetHref: (id: string) => string } = $props();
+	let { c, feed, sheetHref }: { c: Campaign; feed: RollFeed | null; sheetHref: (id: string) => string } = $props();
+	let help = $state(false);
 	const session = $derived(c.session);
 	const scenes = $derived((session?.scenes ?? []).flatMap((x) => c.get('scenes', x) ?? []));
 	const scene = $derived(c.get('scenes', c.v2.scene));
@@ -56,11 +61,15 @@
 								<span class="sub">{[s.side === 'pj' ? 'Joueur' : 'PNJ', npc?.antArch, def && `Défense ${def}`].filter(Boolean).join(' · ')}</span>
 								{#if npc}<Health p={npc} locked={c.archived} />{/if}
 							</div>
+							{#if npc}<div class="row pools"><Pools {c} p={npc} small /></div>{/if}
 							{#if s.id === track.current}<span class="chip gold">En cours</span>{/if}
 						</li>
 					{/each}
 				</ol>
-				{#if !c.archived}<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. Tension dépensée dans ce combat : {c.v2.depensee}.</p>{/if}
+				{#if !c.archived}
+					<p class="sub">Tension dépensée dans ce combat : {c.v2.depensee}. <button type="button" class="ask" aria-label="Comment marquer une blessure" aria-expanded={help} onclick={() => (help = !help)}>?</button></p>
+					{#if help}<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. Touche une réserve pour la lancer aux dés.</p>{/if}
+				{/if}
 			{:else}
 				<div class="head"><h2>Combat</h2>{#if !c.archived}<button type="button" class="btn" onclick={() => c.openInitiative()}>Préparer un combat</button>{/if}</div>
 				<p class="sub">Pas de combat en cours. Depuis une scène, « Lancer le combat avec eux » prépare ses PNJ d’un coup.</p>
@@ -119,6 +128,12 @@
 	</div>
 
 	<div class="col">
+		{#if feed}
+			<details class="card rolls" bind:open={() => !tray.prefs.sansJets, (open) => tray.setPref('sansJets', !open)}>
+				<summary><h2>Jets de la séance</h2></summary>
+				<div class="log"><RollLog {feed} removable={!c.archived} nameOf={c.nameOf} /></div>
+			</details>
+		{/if}
 		<section class="card">
 			<h2>Le groupe</h2>
 			<ul class="lines">
@@ -194,6 +209,7 @@
 	}
 	.fight li {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 14px;
 		padding: 12px 14px;
@@ -205,7 +221,19 @@
 		background: var(--chip);
 	}
 	.fight .stack {
-		flex: 1;
+		flex: 1 1 180px;
+	}
+	@media (max-width: 760px) {
+		.fight li {
+			gap: 10px 14px;
+		}
+		.fight .stack {
+			flex-basis: 90px;
+		}
+		.pools {
+			order: 1;
+			flex-basis: 100%;
+		}
 	}
 	.score {
 		min-width: 26px;
@@ -219,6 +247,35 @@
 	}
 	.name {
 		font-size: 1.125rem;
+	}
+	/* Replié, un simple titre ; ouvert, une longue séance défile à part. */
+	.rolls {
+		display: block;
+		padding-block: 10px;
+	}
+	.log {
+		max-height: 340px;
+		margin-right: -12px;
+		padding: 0 12px 8px 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: var(--line2) transparent;
+	}
+	/* Chaque jet se déplie sans la flèche du registre, comme dans le lanceur. */
+	.log :global(summary::before) {
+		content: none;
+	}
+	.ask {
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		border: 1px solid var(--line2);
+		border-radius: 50%;
+		background: none;
+		font-size: 0.875rem;
+		color: var(--sub);
+		cursor: pointer;
 	}
 	.start {
 		align-self: flex-start;

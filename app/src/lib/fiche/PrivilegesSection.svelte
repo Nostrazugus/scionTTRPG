@@ -360,6 +360,12 @@
 		hyphens: auto;
 		color: var(--text2);
 	}
+	@media (max-width: 760px) {
+		.rule {
+			text-align: left;
+			hyphens: manual;
+		}
+	}
 	.rule b {
 		margin-right: 6px;
 		font-weight: 500;

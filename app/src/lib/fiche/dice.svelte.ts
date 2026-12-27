@@ -17,9 +17,11 @@ interface Prefs {
 	placeCodex: Place;
 	/** Carte des lieux masquée dans le registre du MJ. */
 	sansCarte: boolean;
+	/** « Jets de la séance » replié dans « En direct ». */
+	sansJets: boolean;
 }
 function read(): Prefs {
-	const start: Prefs = { session: false, animated: true, audience: 'tous', place: null, placeMj: null, placeEnvois: null, placeInitiative: null, placeCodex: null, sansCarte: false };
+	const start: Prefs = { session: false, animated: true, audience: 'tous', place: null, placeMj: null, placeEnvois: null, placeInitiative: null, placeCodex: null, sansCarte: false, sansJets: false };
 	try {
 		return { ...start, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
 	} catch {
