@@ -36,16 +36,16 @@
 				{/each}
 			</ul>
 		{:else}<p class="sub">{empty}</p>{/if}
-		<Chooser {c} {kinds} label="Ajouter" without={s![key]} onpick={(x) => x && (s![key] = [...s![key], x])} />
+		{#if !c.archived}<Chooser {c} {kinds} label="Ajouter" without={s![key]} onpick={(x) => x && (s![key] = [...s![key], x])} />{/if}
 		{#if key === 'qui' && npcs.length && !c.archived}<button type="button" class="btn primary" onclick={() => c.enter(npcs)}>Lancer le combat avec eux</button>{/if}
 	</section>
-	{#snippet drop(x: string, name: string)}<button type="button" class="btn quiet" aria-label="Retirer {name}" onclick={() => (s![key] = without(s![key], x))}>Retirer</button>{/snippet}
+	{#snippet drop(x: string, name: string)}{#if !c.archived}<button type="button" class="btn quiet" aria-label="Retirer {name}" onclick={() => (s![key] = without(s![key], x))}>Retirer</button>{/if}{/snippet}
 {/snippet}
 
 <Split open={!!s} back="Les scènes" onback={() => c.go('scenes')}>
 	{#snippet list()}
 		<Listing
-			title="Scènes" {items} selected={id} action="Nouvelle" empty="Aucune scène. Crée la première." onaction={() => c.add('scenes')} onopen={(x) => c.go('scenes', x)}
+			title="Scènes" {items} selected={id} action={!c.archived && 'Nouvelle'} empty="Aucune scène.{c.archived ? '' : ' Crée la première.'}" onaction={() => c.add('scenes')} onopen={(x) => c.go('scenes', x)}
 			modes={[{ label: 'Toutes' }, { label: 'À venir', keep: (i) => !c.get('scenes', i.id)?.faite }, { label: 'Déroulées', keep: (i) => !!c.get('scenes', i.id)?.faite }, { label: 'Sans séance', keep: (i) => !inSession(i.id) }]}
 		/>
 	{/snippet}
@@ -69,7 +69,7 @@
 				{:else}
 					<div class="head">
 						<h2 class="title">{s.titre || 'Sans nom'}</h2>
-						<div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button><button type="button" class="btn" onclick={() => c.copy('scenes', s.id)}>Séparer la scène</button></div>
+						{#if !c.archived}<div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button><button type="button" class="btn" onclick={() => c.copy('scenes', s.id)}>Séparer la scène</button></div>{/if}
 					</div>
 					<div class="row">
 						{#each sessions as x (x.id)}<button type="button" class="chip" onclick={() => c.go('seances', x.id)}>{titleOf('seances', x)}</button>{/each}
@@ -79,8 +79,8 @@
 					</div>
 					<Rich {c} text={s.description} />
 				{/if}
-				<label class="check"><input type="checkbox" bind:checked={s.faite} /> Déroulée</label>
-				{#if !editing}<p class="sub">« Séparer la scène » en crée une copie que tu modifies à la main, pour une scène jouée en deux fois.</p>{/if}
+				<label class="check"><input type="checkbox" bind:checked={s.faite} disabled={c.archived} /> Déroulée</label>
+				{#if !editing && !c.archived}<p class="sub">« Séparer la scène » en crée une copie que tu modifies à la main, pour une scène jouée en deux fois.</p>{/if}
 			</section>
 			<Defis {c} e={s} />
 			<div class="two">

@@ -28,7 +28,7 @@
 </script>
 
 <section class="card">
-	<div class="head"><h2>Tables aléatoires</h2><button type="button" class="btn primary" onclick={add}>Nouvelle table</button></div>
+	<div class="head"><h2>Tables aléatoires</h2>{#if !c.archived}<button type="button" class="btn primary" onclick={add}>Nouvelle table</button>{/if}</div>
 	{#if tables.length}
 		<ul class="lines">
 			{#each tables as t (t.id)}
@@ -36,10 +36,10 @@
 				<li>
 					<div class="stack"><span>{t.nom.trim() || 'Table sans nom'}</span><span class="sub">{count} entrée{count > 1 ? 's' : ''}</span></div>
 					<div class="row">
-						<button type="button" class="btn quiet" aria-expanded={editing === t.id} aria-label="Modifier {t.nom || 'la table'}" onclick={() => (editing = editing === t.id ? '' : t.id)}>{editing === t.id ? 'Terminé' : 'Modifier'}</button>
+						{#if !c.archived}<button type="button" class="btn quiet" aria-expanded={editing === t.id} aria-label="Modifier {t.nom || 'la table'}" onclick={() => (editing = editing === t.id ? '' : t.id)}>{editing === t.id ? 'Terminé' : 'Modifier'}</button>{/if}
 						<button type="button" class="btn" disabled={!count} aria-label="Tirer dans {t.nom || 'la table'}" onclick={() => roll(t.id)}>Tirer</button>
 					</div>
-					{#if editing === t.id}
+					{#if editing === t.id && !c.archived}
 						<div class="edit stack">
 							<Txt label="Nom de la table" bind:value={t.nom} ph="Rumeurs de Montpellier" />
 							<Txt label="Entrées, une par ligne" bind:value={t.entrees} area />
@@ -51,7 +51,7 @@
 							<p class="drawn">{result.text}</p>
 							<div class="row">
 								<button type="button" class="btn quiet" onclick={() => roll(t.id)}>Tirer encore</button>
-								<button type="button" class="btn quiet" disabled={result.kept} onclick={keep}>{result.kept ? 'Gardé dans les notes de séance ✓' : 'Garder en note'}</button>
+								{#if !c.archived}<button type="button" class="btn quiet" disabled={result.kept} onclick={keep}>{result.kept ? 'Gardé dans les notes de séance ✓' : 'Garder en note'}</button>{/if}
 							</div>
 						</div>
 					{/if}
@@ -59,7 +59,7 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="sub">Aucune table. Crée-en une pour tes rumeurs, tes noms ou tes imprévus, et tire une entrée au hasard en pleine séance.</p>
+		<p class="sub">Aucune table.{c.archived ? '' : ' Crée-en une pour tes rumeurs, tes noms ou tes imprévus, et tire une entrée au hasard en pleine séance.'}</p>
 	{/if}
 </section>
 

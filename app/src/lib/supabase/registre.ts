@@ -41,10 +41,3 @@ export async function listArticles(tableId: string): Promise<Article[]> {
 	if (error) throw failure(error);
 	return (data ?? []) as Article[];
 }
-
-/** Date de dernière modification de chaque fiche : pour ne relire que lorsqu'il y a du nouveau. */
-export async function sheetDates(ids: string[]): Promise<string> {
-	const { data, error } = await supabase.from('characters').select('id, updated_at').in('id', ids).order('id');
-	if (error) throw failure(error);
-	return JSON.stringify(data);
-}

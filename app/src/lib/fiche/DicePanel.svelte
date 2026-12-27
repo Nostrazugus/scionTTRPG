@@ -16,7 +16,8 @@
 	import { divineDiceOpen } from './rules.ts';
 	import Stepper from './Stepper.svelte';
 
-	let { editor, table }: { editor: SheetEditor; table: TableRow | null } = $props();
+	/** `known` : on sait si la fiche est à une table ; sinon `onread` relit, et répond si la lecture a marché. */
+	let { editor, table, known, onread }: { editor: SheetEditor; table: TableRow | null; known: boolean; onread: () => Promise<boolean> } = $props();
 	const d = $derived(editor.data);
 
 	const TITLES = { comp: 'Compétences', attr: 'Attributs' };
@@ -69,6 +70,9 @@
 	let rolling = $state(false);
 	let paid = $state(0);
 	let failed = $state(false);
+	let reading = $state(false);
+	/** Jet parti sans savoir si la fiche est à une table. */
+	let unsure = $state(false);
 	let panel: HTMLElement | undefined = $state();
 	const result = $derived(last && outcome(last.dice, last.setup));
 	const tableId = $derived(table?.id);
@@ -131,7 +135,14 @@
 	}
 
 	async function launch() {
-		if (!pool || rolling) return;
+		if (!pool || rolling || reading) return;
+		// La réserve et l'envoi dépendent de la table : on la relit d'abord si elle n'a pas pu l'être.
+		let sure = known;
+		if (!sure) {
+			reading = true;
+			sure = await onread();
+			reading = false;
+		}
 		const setup = {
 			pool, threshold: goal, again, divine, difficulty, complications, momentum: spent,
 			enhancements: enhancements + (special ? 1 : 0),
@@ -143,19 +154,20 @@
 			title: title.trim(), label: tray.slots.filter((t) => t !== null).map(traitName).join(' + ') || 'Jet libre', dice: rollDice(pool, again, divine), setup
 		};
 		last = roll;
+		unsure = !sure;
 		paid = 0;
 		momentum = 0;
 		scale = false;
 		panel?.scrollTo({ top: 0 });
 		// Sans table, la réserve de la fiche suit toute seule ; sinon c'est le MJ qui la tient.
-		if (!table) d.momentum = Math.min(10, d.momentum - setup.momentum + outcome(roll.dice, setup).gain);
+		if (sure && !table) d.momentum = Math.min(10, d.momentum - setup.momentum + outcome(roll.dice, setup).gain);
 		if (divine === pool) d.desDivins = 0;
 		if (tray.prefs.animated && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			rolling = true;
 			await new Promise((r) => setTimeout(r, 900));
 			if (last === roll) rolling = false;
 		}
-		failed = false;
+		failed = !sure && last === roll;
 		await feed.send(roll).catch(() => (failed = last === roll));
 	}
 </script>
@@ -169,7 +181,7 @@
 					<button type="button" class={['again', { on: f.id === opened }]} aria-pressed={f.id === opened} onclick={() => edit(f)}>
 						<span>{f.title || traitsOf(f)}<small>{f.title ? `${traitsOf(f)} · ` : ''}{extrasOf(f)}</small></span><b>{sum(f)}</b>
 					</button>
-					<button type="button" class="btn" aria-label="Lancer {f.title || traitsOf(f)}" disabled={rolling || !sum(f)} onclick={() => replay(f)}>Lancer</button>
+					<button type="button" class="btn" aria-label="Lancer {f.title || traitsOf(f)}" disabled={rolling || reading || !sum(f)} onclick={() => replay(f)}>Lancer</button>
 					<RemoveButton what="le jet favori {f.title || traitsOf(f)}" onremove={() => (d.jetsFavoris = d.jetsFavoris.filter((x) => x.id !== f.id))} />
 				</div>
 			{/each}
@@ -216,10 +228,10 @@
 					{/if}
 					<p class="line"><b>{result.left - paid}</b> succès {last.setup.complications ? 'encore' : ''} à dépenser en Cascades</p>
 				{:else}
-					<p class="line">Consolation : <b>+{result.gain} Momentum</b>{table ? ', à ajouter par le MJ' : ', ajouté à ta réserve'}</p>
+					<p class="line">Consolation : <b>+{result.gain} Momentum</b>{unsure ? '' : table ? ', à ajouter par le MJ' : ', ajouté à ta réserve'}</p>
 				{/if}
 				{#if last.setup.momentum && table}<p class="line">{last.setup.momentum} Momentum dépensé{last.setup.momentum > 1 ? 's' : ''}, à retirer par le MJ</p>{/if}
-				{#if failed}<p class="line" role="alert">Ce jet n’a pas pu être envoyé à la table : toi seul le vois.</p>{/if}
+				{#if failed}<p class="line" role="alert">Ce jet n’a pas pu être envoyé à la table : toi seul le vois.{unsure ? ' Le Momentum n’a pas bougé.' : ''}</p>{/if}
 			{/if}
 			<div class="duo">
 				<button type="button" class="btn" disabled={rolling} onclick={() => (last = null)}>Même réserve</button>
@@ -267,7 +279,7 @@
 		{:else if base}
 			<button type="button" class={['btn', 'keep', { on: kept }]} aria-pressed={!!kept} onclick={keep}>{kept ? '★ Dans tes jets favoris' : '☆ Garder ce jet en favori'}</button>
 		{/if}
-		<button type="button" class="btn primary launch" disabled={!pool} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
+		<button type="button" class="btn primary launch" disabled={!pool || reading} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
 	{/if}
 
 	<details class="log" open>

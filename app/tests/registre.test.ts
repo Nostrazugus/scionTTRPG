@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyArchetype, BLANK, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nested, nextName, onTable, prepareRegistre, removeEntity, search, textOf, within, xpFor, xpGroup, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
+import { applyArchetype, BLANK, bySession, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nested, nextName, onTable, prepareRegistre, removeEntity, search, textOf, upcoming, within, xpFor, xpGroup, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
 import { ARCHETYPES } from '../src/lib/registre/archetypes.ts';
 import { conditions } from '../src/lib/registre/pj.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
@@ -86,7 +86,7 @@ test('recherche : sans accents, tous les mots, titres d’abord', () => {
 test('noms cités et séance à venir', () => {
 	assert.deepEqual(citations('Voir [[Skadi]].'), [{ text: 'Voir ', cited: false }, { text: 'Skadi', cited: true }, { text: '.', cited: false }]);
 	const s = (date: string, resume = ''): Seance => ({ ...BLANK.seances(), date, resume });
-	assert.deepEqual([s('2026-12-26'), s('2026-12-22'), s('2026-12-22', 'fini'), s('2026-12-12'), s('')].map((x) => isComing(x, '2026-12-22')), [true, true, false, false, false]);
+	assert.deepEqual([s('2026-12-26'), s('2026-12-22'), s('2026-12-22', 'fini'), s('2026-12-12'), s(''), s('', 'fini')].map((x) => isComing(x, '2026-12-22')), [true, true, false, false, true, false]);
 });
 test('fiche lue par le MJ : les Conditions actives, et elles seules', () => {
 	const d = prepareSheet({ conditions: [{ name: 'Hématome', check: true }, { name: 'Guérie', check: false }, { name: '', check: true }] }, 'Paul');
@@ -110,4 +110,22 @@ test('supprimer un lieu garde ceux qu’il contient ; supprimer la quête de la 
 });
 test('quête montrée sur la Table : titre, résumé et jalons, sans crochets', () => {
 	assert.deepEqual(onTable({ titre: 'Gleipnir', resume: 'Trouver [[Skadi]].', objectifs: [{ texte: 'Le col', fait: true }, { texte: ' ', fait: false }] }), { body: 'Gleipnir\n\nTrouver Skadi.', steps: [{ body: 'Le col', validated: true }] });
+});
+
+test('la séance proposée : la prochaine datée, sinon celle qui suit la dernière jouée', () => {
+	const s = (numero: string, date: string, resume = '') => ({ ...BLANK.seances(), id: numero, numero, date, resume });
+	const pick = (...list: Seance[]) => upcoming(list.sort(bySession), '2026-12-22')?.id;
+	assert.equal(pick(s('1', '2026-12-01', 'fini'), s('2', '2026-12-30'), s('3', '2027-01-06')), '2');
+	assert.equal(pick(s('1', '', 'fini'), s('2', ''), s('3', '')), '2');
+	assert.equal(pick(s('1', ''), s('2', '')), '2', 'rien de noté : la plus récente');
+	assert.equal(pick(s('1', ''), s('2', '2026-12-01', 'fini')), '2');
+	assert.equal(pick(), undefined);
+});
+
+test('supprimer une séance garde ses notes rapides, et celles déjà perdues reviennent', () => {
+	const note = (id: string, seance: string) => ({ id, at: '', texte: id, seance });
+	const r = prepareRegistre({ seances: [{ id: 'a' }, { id: 'b' }], meta: { v2: { rapides: [note('1', 'a'), note('2', 'b'), note('3', 'partie')] } } } as never);
+	assert.deepEqual(r.meta.v2.rapides.map((n) => n.seance), ['a', 'b', '']);
+	removeEntity(r, 'seances', 'a');
+	assert.deepEqual(r.meta.v2.rapides.map((n) => n.seance), ['', 'b', '']);
 });

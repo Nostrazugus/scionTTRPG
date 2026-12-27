@@ -43,9 +43,29 @@ test('Chemins : points verrouillés, meilleure priorité, points du joueur déca
 	assert.ok(competenceTaken(d, 'pantheon', 'comp1', 'Culture'));
 	assert.ok(competenceTaken(d, 'role', 'comp2', 'Culture'));
 	assert.ok(!competenceTaken(d, 'role', 'comp1', 'Culture'));
+	assert.deepEqual(d.comp.culture.reste, [3], 'le sixième point attend de côté');
 	d.chemins.role.comp1 = '';
 	applyChemins(d);
-	assert.deepEqual(d.comp.culture.v, [0, 1, 2, 0, 0]);
+	assert.deepEqual(d.comp.culture.v, [0, 1, 2, 3, 0], 'et revient');
+	assert.ok(!('reste' in d.comp.culture));
+});
+
+test('Chemins : un interrupteur éteint retire ses points et ses choix, rallumé il les rend', () => {
+	const d = prepareSheet({ ichorDivin: true });
+	d.comp.culture.v = [1, 1, 1, 0, 0];
+	d.chemins.pantheon = { ...d.chemins.pantheon, priorite: '1', comp1: 'Culture' };
+	d.chemins.role = { ...d.chemins.role, comp1: 'Culture' };
+	applyChemins(d);
+	assert.deepEqual(d.comp.culture.v, [0, 0, 0, 1, 1]);
+	assert.ok(competenceTaken(d, 'origine', 'comp1', 'Culture'));
+	d.ichorDivin = false;
+	applyChemins(d);
+	assert.deepEqual([d.comp.culture.v, d.comp.culture.cheminLocked.some(Boolean)], [[1, 1, 1, 0, 0], false]);
+	assert.ok(!competenceTaken(d, 'origine', 'comp1', 'Culture'));
+	assert.equal(d.chemins.pantheon.comp1, 'Culture');
+	d.ichorDivin = true;
+	applyChemins(d);
+	assert.deepEqual(d.comp.culture.v, [0, 0, 0, 1, 1]);
 });
 
 test('Approche, Rang et Talents Immortels', () => {

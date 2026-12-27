@@ -73,7 +73,7 @@
 	/* ---------- Déplacer ---------- */
 	const clientAt = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
 	function grab(e: PointerEvent, id: string) {
-		if (e.button) return;
+		if (e.button || c.archived) return;
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 		drag = { id, at: spots[id], from: clientAt(e), moved: false };
 	}
@@ -98,7 +98,7 @@
 	}
 	function nudge(e: KeyboardEvent, id: string) {
 		const by = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key];
-		if (!by) return;
+		if (!by || c.archived) return;
 		e.preventDefault();
 		const p = spots[id];
 		c.v2.toile = { ...c.v2.toile, ...Object.fromEntries(items.map((i) => [i.id, spots[i.id]])), [id]: { x: p.x + by[0], y: p.y + by[1] } };
@@ -168,10 +168,10 @@
 			<button type="button" class="btn quiet" aria-label="Réduire la toile" onclick={() => scale(1 / 1.25)}>−</button>
 			<button type="button" class="btn quiet" aria-label="Agrandir la toile" onclick={() => scale(1.25)}>+</button>
 			<button type="button" class="btn quiet" onclick={() => (wanted = Math.min(1, (width || 1000) / frame.w))}>Tout voir</button>
-			<button type="button" class="btn quiet" onclick={tidy}>Réorganiser</button>
+			{#if !c.archived}<button type="button" class="btn quiet" onclick={tidy}>Réorganiser</button>{/if}
 		</div>
 		<p class="sub">Une flèche : le lien va dans un seul sens. Deux pointes : il est réciproque. Deux flèches côte à côte : chacun voit l’autre à sa façon. Trait violet : Lien du Destin, le nombre donne sa puissance. Trait fin sans flèche : simple rattachement (lieu, quête). Pointillés : inconnu des PJ.</p>
-		<p class="sub">Cadre bleu : PJ. Rouge : PNJ. Vert : lieux. Or : quêtes. Un clic ouvre la fiche, un glisser déplace. Les liens s’ajoutent depuis chaque fiche.</p>
+		<p class="sub">Cadre bleu : PJ. Rouge : PNJ. Vert : lieux. Or : quêtes. Un clic ouvre la fiche{c.archived ? '.' : ', un glisser déplace. Les liens s’ajoutent depuis chaque fiche.'}</p>
 	{:else}
 		<p class="info">Rien à relier pour l’instant.</p>
 	{/if}

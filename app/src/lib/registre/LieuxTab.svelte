@@ -49,12 +49,12 @@
 
 <Split open={!!l || !!suggestion} back="Les lieux" onback={() => c.go('lieux')}>
 	{#snippet beside()}
-		{#if l}<button type="button" class="btn quiet" aria-expanded={peek} onclick={() => (peek = !peek)}>{peek ? 'Masquer la carte' : place(l) ? 'Voir sur la carte' : 'Placer sur la carte'}</button>{/if}
+		{#if l && (place(l) || !c.archived)}<button type="button" class="btn quiet" aria-expanded={peek} onclick={() => (peek = !peek)}>{peek ? 'Masquer la carte' : place(l) ? 'Voir sur la carte' : 'Placer sur la carte'}</button>{/if}
 	{/snippet}
 	{#snippet list()}
 		{#if phone.current && !l && !suggestion}{@render map()}{/if}
 		<Listing
-			title="Lieux" {items} selected={id} action="Nouveau" empty="Aucun lieu. Crée le premier." onaction={() => c.add('lieux')} onopen={(x) => c.go('lieux', x)}
+			title="Lieux" {items} selected={id} action={!c.archived && 'Nouveau'} empty="Aucun lieu.{c.archived ? '' : ' Crée le premier.'}" onaction={() => c.add('lieux')} onopen={(x) => c.go('lieux', x)}
 			picture={(x) => c.portrait(x)}
 			first={c.suggested.length ? suggested : undefined}
 			modes={[{ label: 'Tous', parent: (i) => c.get('lieux', i.id)?.dans }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }, { label: 'Zone', group: (i) => c.get('lieux', i.id)?.zone || 'Sans zone' }]}
@@ -95,7 +95,7 @@
 								{#if parent}<span class="sub">Fait partie de <button type="button" class="go" onclick={() => c.go('lieux', parent.id)}>{parent.nom || 'Sans nom'}</button></span>{/if}
 							</div>
 						</div>
-						<div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>{#if !c.archived}<RevealTo {c} kind="lieux" e={l} />{/if}</div>
+						{#if !c.archived}<div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button><RevealTo {c} kind="lieux" e={l} /></div>{/if}
 					</div>
 					<Rich {c} text={l.description} />
 					{#if [l.ambiance, l.mythique, l.champ, l.atmosphere].some((x) => x.trim())}
@@ -107,10 +107,10 @@
 						</div>
 					{/if}
 					<Images {c} kind="lieux" e={l} />
-					<div class="row">
+					{#if !c.archived}<div class="row">
 						<button type="button" class="btn quiet" onclick={() => c.copy('lieux', l.id)}>Copier</button>
 						{#if place(l)}<button type="button" class="btn quiet" onclick={() => remove(`la place de « ${l.nom || 'ce lieu'} » sur la carte`, () => (l.lat = l.lng = ''))}>Retirer de la carte</button>{/if}
-					</div>
+					</div>{/if}
 				</section>
 				{#if inside.length}
 					<section class="card">

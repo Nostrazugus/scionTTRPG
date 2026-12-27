@@ -22,9 +22,9 @@
 		items: Item[];
 		modes: Mode[];
 		selected?: string;
-		/** Le bouton en haut à droite. */
-		action: string;
-		onaction: () => void;
+		/** Le bouton en haut à droite ; aucun dans un registre en lecture seule. */
+		action?: string | false;
+		onaction?: () => void;
 		onopen: (id: string) => void;
 		empty: string;
 		/** Image de chaque élément, s'il en a une. */
@@ -56,7 +56,7 @@
 </script>
 
 <nav class="card list" aria-label={title} {@attach fill}>
-	<div class="head"><h2>{title}</h2><button type="button" class="btn primary" onclick={onaction}>{action}</button></div>
+	<div class="head"><h2>{title}</h2>{#if action}<button type="button" class="btn primary" onclick={onaction}>{action}</button>{/if}</div>
 	<div class="row" role="group" aria-label="Ranger la liste">
 		{#each modes as m, i (m.label)}<button type="button" class={['btn', i === mode ? 'on' : 'quiet']} aria-pressed={i === mode} onclick={() => (mode = i)}>{m.label}</button>{/each}
 	</div>

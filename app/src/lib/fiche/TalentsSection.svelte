@@ -17,7 +17,7 @@
 	let { editor, lists, ongoto }: Props = $props();
 	const d = $derived(editor.data);
 
-	const linked = $derived(linkedTalents(d));
+	const linked = $derived(linkedTalents(d, lists));
 	const own = $derived(linked.filter((t) => t.section !== 'royaumes'));
 	const royaumes = $derived(linked.filter((t) => t.section === 'royaumes'));
 	/** Une ligne par Vocation, Voie ou Domaine. */

@@ -13,7 +13,7 @@
 <section class="card">
 	<div class="head">
 		<h2>Défis Storypath</h2>
-		<button type="button" class="btn quiet" onclick={() => (open = e.defis.push(newDefi()) - 1)}>Ajouter un défi</button>
+		{#if !c.archived}<button type="button" class="btn quiet" onclick={() => (open = e.defis.push(newDefi()) - 1)}>Ajouter un défi</button>{/if}
 	</div>
 	<details>
 		<summary>Rappel des règles</summary>
@@ -23,7 +23,7 @@
 		<ul class="lines">
 			{#each e.defis as d, i (d)}
 				<li>
-					{#if open === i}
+					{#if open === i && !c.archived}
 						<div class="stack edit">
 							<div class="two"><Txt label="Titre" bind:value={d.titre} /><Txt label="Type d’action" bind:value={d.type} options={TYPES_DEFI} /></div>
 							<div class="two"><Txt label="Difficulté" bind:value={d.difficulte} ph="2" /><Txt label="Complication" bind:value={d.complication} ph="1 : la vision revient" /></div>
@@ -41,7 +41,7 @@
 						<span class="row">
 							{#if d.difficulte}<span class="chip">Difficulté {d.difficulte}</span>{/if}
 							{#if d.complication}<span class="chip">Complication {d.complication}</span>{/if}
-							<button type="button" class="btn quiet" aria-label="Modifier le défi {d.titre}" onclick={() => (open = i)}>Modifier</button>
+							{#if !c.archived}<button type="button" class="btn quiet" aria-label="Modifier le défi {d.titre}" onclick={() => (open = i)}>Modifier</button>{/if}
 						</span>
 					{/if}
 				</li>

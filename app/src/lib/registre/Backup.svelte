@@ -43,13 +43,13 @@
 
 <section class="card">
 	<h2>Sauvegarde</h2>
-	<p class="sub">Tous les textes du registre dans un fichier, à garder chez toi. Les images n’y sont pas. L’import demande une confirmation avant de remplacer quoi que ce soit.</p>
+	<p class="sub">Tous les textes du registre dans un fichier, à garder chez toi. Les images n’y sont pas.{c.archived ? '' : ' L’import demande une confirmation avant de remplacer quoi que ce soit.'}</p>
 	<div class="row">
 		<button type="button" class="btn" onclick={save}>Exporter</button>
-		<label class="btn quiet file">Importer <input type="file" accept=".json,application/json" onchange={choose} /></label>
+		{#if !c.archived}<label class="btn quiet file">Importer <input type="file" accept=".json,application/json" onchange={choose} /></label>{/if}
 	</div>
 	{#if error}<p role="alert">{error}</p>{/if}
-	{#if read}
+	{#if read && !c.archived}
 		<div class="ask stack" role="alertdialog" aria-label="Remplacer le registre">
 			<p><b>Remplacer tout le registre actuel par ce fichier ?</b></p>
 			<p class="sub">Dans le fichier{read.from ? ` (table « ${read.from} »)` : ''} : {counts(read.data)}.</p>
@@ -61,7 +61,7 @@
 			</div>
 		</div>
 	{/if}
-	{#if before}
+	{#if before && !c.archived}
 		<div class="ask row" role="status">
 			<span>Registre importé.</span>
 			<button type="button" class="btn quiet" onclick={() => { c.editor.data = before!; before = null; }}>Revenir au registre d’avant</button>

@@ -14,6 +14,8 @@ export interface Skill {
 	spec: string;
 	/** Points donnés par un Chemin : non modifiables. */
 	cheminLocked: boolean[];
+	/** Points du joueur poussés au-delà du cinquième par un Chemin : ils reviennent quand la place se libère. */
+	reste?: Dot[];
 }
 export interface Vocation {
 	level: number;
@@ -197,6 +199,8 @@ export interface XpExpense {
 	detail: string;
 	cout: number;
 	trait?: { kind: 'attr' | 'comp'; key: string };
+	/** Changement d'Approche : l'ancienne et la nouvelle. */
+	approche?: { de: string; vers: string };
 }
 /** De l'XP gagnée ; `label` : « Séance 12 ». */
 export interface XpGain {

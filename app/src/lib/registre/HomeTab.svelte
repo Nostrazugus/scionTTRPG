@@ -16,8 +16,8 @@
 <div class="home">
 	<div class="col">
 		<section class="card">
-			<div class="head"><h2>Campagne</h2><button type="button" class={['btn', editing ? 'primary' : 'quiet']} onclick={() => (editing = !editing)}>{editing ? 'Terminé' : 'Modifier'}</button></div>
-			{#if editing}
+			<div class="head"><h2>Campagne</h2>{#if !c.archived}<button type="button" class={['btn', editing ? 'primary' : 'quiet']} onclick={() => (editing = !editing)}>{editing ? 'Terminé' : 'Modifier'}</button>{/if}</div>
+			{#if editing && !c.archived}
 				<Txt label="Nom de la campagne" bind:value={meta.titre} ph={c.table.name} />
 				<Txt label="Présentation" bind:value={meta.pitch} area />
 				<Txt label="Prochaine séance : date, objectifs, rappels" bind:value={meta.prochaine} area />

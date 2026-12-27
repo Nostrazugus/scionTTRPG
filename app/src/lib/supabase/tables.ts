@@ -3,6 +3,7 @@ import { failure, type Refusal } from './failure.ts';
 import { keepOnly } from './images.ts';
 import { lastVisit } from './journal.ts';
 import type { CharacterRow } from '#lib/fiche/types.ts';
+import { sawTable } from '#lib/table/codes.svelte.ts';
 import type { Mark } from '#lib/table/people.ts';
 
 export interface TableRow {
@@ -25,24 +26,28 @@ export async function listMyTables(userId: string): Promise<TableRow[]> {
 		.select(`table_id, tables(${TABLE_COLS})`)
 		.eq('user_id', userId);
 	if (error) throw failure(error);
-	return ((data ?? []) as unknown as { tables: TableRow | null }[])
-		.map((r) => r.tables)
-		.filter((t): t is TableRow => !!t)
+	const tables = ((data ?? []) as unknown as { tables: TableRow | null }[]).map((r) => r.tables).filter((t): t is TableRow => !!t);
+	tables.forEach(sawTable);
+	return tables
 		// Les tables archivées passent en bas.
 		.sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || a.name.localeCompare(b.name, 'fr'));
 }
 
-export async function getTableByCode(code: string): Promise<TableRow | null> {
-	const { data, error } = await supabase.from('tables').select(TABLE_COLS).eq('code', code).maybeSingle();
+async function getTableBy(column: 'code' | 'id', value: string): Promise<TableRow | null> {
+	const { data, error } = await supabase.from('tables').select(TABLE_COLS).eq(column, value).maybeSingle();
 	if (error) throw failure(error);
+	sawTable(data as TableRow | null);
 	return (data as TableRow | null) ?? null;
 }
+export const getTableByCode = (code: string) => getTableBy('code', code);
+export const getTable = (id: string) => getTableBy('id', id);
 
 /** La table d'où vient la fiche (son code est dans l'adresse), sinon la première table en cours du personnage. */
 export async function getCharacterTable(characterId: string, code: string | null): Promise<TableRow | null> {
 	const { data, error } = await supabase.from('character_tables').select(`tables(${TABLE_COLS})`).eq('character_id', characterId);
 	if (error) throw failure(error);
 	const tables = ((data ?? []) as unknown as { tables: TableRow | null }[]).map((r) => r.tables).filter((t): t is TableRow => !!t);
+	tables.forEach(sawTable);
 	return (
 		tables.find((t) => t.code === code) ??
 		tables.filter((t) => !t.archived).sort((a, b) => a.name.localeCompare(b.name, 'fr'))[0] ??
@@ -224,6 +229,7 @@ export async function changeTableCode(tableId: string, code: string): Promise<st
 	const res = await supabase.from('tables').update({ code: clean }).eq('id', tableId).select('id');
 	if (res.error?.message.includes('duplicate')) throw new Error('Ce code est déjà pris, choisis-en un autre.');
 	ensureChanged(res, 'le changement de code');
+	sawTable({ id: tableId, code: clean });
 	return clean;
 }
 
@@ -378,15 +384,15 @@ export async function latestJournal(tableId: string, userId: string): Promise<Jo
 		.from('journal_entries')
 		.select('*, journal_comments(author_id, created_at)')
 		.eq('table_id', tableId)
+		// Les textes que le MJ prépare ne sont pas encore des articles.
+		.neq('visibility', 'cache')
 		.order('created_at', { ascending: false })
-		.limit(12);
+		.limit(3);
 	if (error) throw failure(error);
 	const since = lastVisit(tableId);
 	const after = (iso: string) => since !== null && new Date(iso).getTime() > since;
-	type Raw = Omit<JournalPreview, 'isNew' | 'newComments'> & { visibility?: string; journal_comments: { author_id: string; created_at: string }[] | null };
-	// Les textes que le MJ prépare ne sont pas encore des articles.
-	const shown = ((data ?? []) as Raw[]).filter((e) => e.visibility !== 'cache').slice(0, 3);
-	return shown.map(({ journal_comments, ...e }) => ({
+	type Raw = Omit<JournalPreview, 'isNew' | 'newComments'> & { journal_comments: { author_id: string; created_at: string }[] | null };
+	return ((data ?? []) as Raw[]).map(({ journal_comments, ...e }) => ({
 		...e,
 		isNew: e.author_id !== userId && after(e.created_at),
 		newComments: (journal_comments ?? []).filter((c) => c.author_id !== userId && after(c.created_at)).length

@@ -54,7 +54,8 @@
 {#if shown}
 	<Lightbox path={shown} name={e.nom || 'Sans nom'} onclose={() => (shown = '')}>
 		{#snippet actions()}
-			{#if asking}
+			{#if c.archived}<!-- Rien à changer. -->
+			{:else if asking}
 				<button type="button" class="btn primary" onclick={() => { c.dropImage(kind, e.id, shown); shown = ''; }}>Confirmer : supprimer</button>
 				<button type="button" class="btn quiet" onclick={() => (asking = false)}>Garder</button>
 			{:else}

@@ -39,7 +39,7 @@
 	{#if full}
 		<p class="alert" role="status">
 			Réserve de Momentum pleine : 1 XP de groupe.
-			{#if c.session}{const s = $derived(c.session)}<button type="button" class="go" onclick={() => (s.xp.groupe.pleine = Number(s.xp.groupe.pleine || 0) + 1)}>Noter dans « {titleOf('seances', s)} »</button>{Number(s.xp.groupe.pleine) ? ` (noté ${s.xp.groupe.pleine} fois)` : ''}{/if}
+			{#if c.session && !c.archived}{const s = $derived(c.session)}<button type="button" class="go" onclick={() => (s.xp.groupe.pleine = Number(s.xp.groupe.pleine || 0) + 1)}>Noter dans « {titleOf('seances', s)} »</button>{Number(s.xp.groupe.pleine) ? ` (noté ${s.xp.groupe.pleine} fois)` : ''}{/if}
 		</p>
 	{/if}
 	{#if counters.error}<p class="alert" role="alert">{counters.error}</p>{/if}

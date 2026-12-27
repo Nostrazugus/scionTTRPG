@@ -3,9 +3,10 @@
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
-	import { applyChemins, competenceTaken, openTalentSlots, type CompField } from './rules.ts';
+	import { openTalents } from './powers.ts';
+	import { applyChemins, competenceTaken, type CompField } from './rules.ts';
 	import { CHEMINS, COMPETENCES } from './sheet.ts';
-	import VocationField, { talentsOf } from './VocationField.svelte';
+	import VocationField from './VocationField.svelte';
 
 	interface Props {
 		editor: SheetEditor;
@@ -25,7 +26,7 @@
 
 <Bloc id="vocations" title="Vocations" empty="Aucune Vocation choisie"
 	help="Ta première Vocation doit être l’une de celles de ton parent. Chaque niveau donne un Talent ; un Talent Immortel compte pour deux niveaux."
-	resume={d.vocations.slice(0, 3).map((v) => (v.name ? [{ label: v.name, value: v.level, strong: true, color: 'var(--acc2)' }, ...list(openTalentSlots(v, (t) => talentsOf(lists, v.name).some((x) => x.nom === t && x.immortal)).map((i) => v.talents[i]))] : []))}
+	resume={d.vocations.slice(0, 3).map((v) => (v.name ? [{ label: v.name, value: v.level, strong: true, color: 'var(--acc2)' }, ...list(openTalents(v, lists))] : []))}
 >
 	<div class="blocks">
 		{#each { length: 3 }, i (i)}

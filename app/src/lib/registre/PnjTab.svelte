@@ -35,16 +35,16 @@
 	const names = (v: unknown) => (Array.isArray(v) ? v.join(', ') : '');
 </script>
 
-<Split open={!!p || creating} back="Les PNJ" onback={() => { creating = false; c.go('pnj'); }}>
+<Split open={!!p || (creating && !c.archived)} back="Les PNJ" onback={() => { creating = false; c.go('pnj'); }}>
 	{#snippet list()}
 		<Listing
-			title="PNJ" {items} selected={id} action="Nouveau" empty="Aucun PNJ. Crée le premier."
+			title="PNJ" {items} selected={id} action={!c.archived && 'Nouveau'} empty="Aucun PNJ.{c.archived ? '' : ' Crée le premier.'}"
 			onaction={() => (creating = true)} onopen={(x) => { creating = false; c.go('pnj', x); }}
 			picture={(x) => c.portrait(x)}
 			modes={[{ label: 'Tous' }, { label: 'Nature', group: by('type') }, { label: 'Attitude', group: by('attitude') }, { label: 'État', group: by('etat') }]}
 		/>
 	{/snippet}
-	{#if creating}
+	{#if creating && !c.archived}
 		<section class="card">
 			<div class="head"><h2>Partir de…</h2><button type="button" class="btn quiet" onclick={() => (creating = false)}>Annuler</button></div>
 			<div class="stack"><button type="button" class="btn" onclick={() => make()}>Une fiche vide</button><p class="sub">Un nom suffit pour commencer.</p></div>
@@ -83,10 +83,12 @@
 						</div>
 					</div>
 					<div class="row">
+						{#if !c.archived}
 						<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>
-						{#if !c.archived}<RevealTo {c} kind="pnj" e={p} />{/if}
+						<RevealTo {c} kind="pnj" e={p} />
 						<button type="button" class="btn quiet" onclick={() => c.copy('pnj', p.id)}>Copier</button>
 						<button type="button" class="btn quiet" onclick={() => c.copy('pnj', p.id, true)}>Dupliquer en variante</button>
+						{/if}
 					</div>
 					<Rich {c} text={p.description} />
 					<div class="two"><Rich {c} label="Motivations" text={p.motivations} /><Rich {c} label="Pouvoirs" text={p.pouvoirs} /></div>

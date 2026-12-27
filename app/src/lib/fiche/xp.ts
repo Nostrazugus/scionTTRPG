@@ -1,4 +1,5 @@
 import type { ScionData } from '#lib/data/scion-data.ts';
+import { localDay } from '../time.ts';
 import { setApproche } from './rules.ts';
 import { APPROCHES, ATTR_NAMES, COMPETENCES, newId, type Dot, type Sheet, type XpExpense, type XpGain } from './sheet.ts';
 
@@ -39,10 +40,9 @@ export const traitLevel = (d: Sheet, t: Raised) => {
 	return dots.filter((v, i) => v || locked[i]).length;
 };
 
-const day = (date: Date) => date.toISOString().slice(0, 10);
 /** `counted` : le joueur l'avait déjà mise dans son total, seule la ligne manque. */
 export function gain(d: Sheet, label: string, montant: number, counted = false, date = new Date(), id = newId('xp')) {
-	d.xpGains.push({ id, date: day(date), label, montant });
+	d.xpGains.push({ id, date: localDay(date), label, montant });
 	if (!counted) d.xpTotale += montant;
 }
 export function removeGain(d: Sheet, line: XpGain) {
@@ -51,7 +51,7 @@ export function removeGain(d: Sheet, line: XpGain) {
 }
 
 export function spend(d: Sheet, line: Omit<XpExpense, 'id' | 'date'>, date = new Date()) {
-	d.xpDepenses.push({ id: newId('xp'), date: day(date), ...line });
+	d.xpDepenses.push({ id: newId('xp'), date: localDay(date), ...line });
 	d.xpDepensee += line.cout;
 }
 /** Achète un point ; rend le message à montrer, ou rien si le trait est déjà au maximum. */
@@ -65,15 +65,29 @@ export function raise(d: Sheet, trait: Raised, cost: number): string {
 	return `${name} passe à ${from + 1}. ${cost} XP dépensés, il en reste ${xpLeft(d)}.`;
 }
 export function changeApproche(d: Sheet, key: string, cost: number) {
+	const approche = { de: d.approche, vers: key };
 	setApproche(d, key);
-	spend(d, { nature: 'Approche Favorite', detail: APPROCHES.find((a) => a.key === key)?.name ?? key, cout: cost });
+	spend(d, { nature: 'Approche Favorite', detail: APPROCHES.find((a) => a.key === key)?.name ?? key, cout: cost, approche });
 }
-/** Efface une dépense et rend son XP ; le dernier point « XP » du trait repart avec elle. */
+/** Efface une dépense et rend son XP ; le dernier point « XP » du trait, ou la nouvelle Approche, repart avec elle. */
 export function refund(d: Sheet, line: XpExpense) {
+	const after = d.xpDepenses.slice(d.xpDepenses.findIndex((x) => x.id === line.id) + 1);
 	d.xpDepenses = d.xpDepenses.filter((x) => x.id !== line.id);
 	d.xpDepensee = Math.max(0, d.xpDepensee - line.cout);
+	if (line.approche) {
+		const { de, vers } = line.approche;
+		// Un autre achat a suivi : c'est lui qui rendra l'Approche d'avant.
+		const next = after.find((x) => x.approche?.de === vers);
+		if (next) next.approche!.de = de;
+		// Sans Approche avant, redonner la même la retire.
+		else if (d.approche === vers) setApproche(d, de || vers);
+	}
 	if (!line.trait) return;
 	const { dots } = dotsOf(d, line.trait);
+	// Un point mis de côté par un Chemin est le dernier de la Compétence.
+	const aside = line.trait.kind === 'comp' ? d.comp[line.trait.key].reste : undefined;
+	const hidden = aside?.lastIndexOf(BOUGHT) ?? -1;
+	if (hidden >= 0) return void aside!.splice(hidden, 1);
 	const last = dots.lastIndexOf(BOUGHT);
 	if (last >= 0) dots[last] = 0;
 }

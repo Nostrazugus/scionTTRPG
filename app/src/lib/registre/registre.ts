@@ -1,3 +1,4 @@
+import { localDay } from '../time.ts';
 import type { Archetype } from './archetypes.ts';
 
 /**
@@ -280,6 +281,7 @@ export function prepareRegistre(source: RawRegistre | Registre | null): Registre
 	const v2 = isObject(meta.v2) ? meta.v2 : {};
 	const pools = isObject(raw.pools) ? raw.pools : {};
 	const pjNotes = isObject(raw.pjNotes) ? raw.pjNotes : {};
+	const played = new Set(objects(raw.seances).map((s) => s.id));
 	const all = <K extends EntityKind>(kind: K, list: unknown) => objects(list).map((e) => prepareEntity(kind, e));
 	return {
 		...raw,
@@ -289,7 +291,8 @@ export function prepareRegistre(source: RawRegistre | Registre | null): Registre
 			v2: {
 				...fill({ seance: '', scene: '', depensee: 0 }, v2),
 				scenes: all('scenes', v2.scenes),
-				rapides: objects(v2.rapides).map((n) => fill({ id: '', at: '', texte: '', seance: '' }, n)),
+				// Une séance supprimée ne garde pas ses notes avec elle.
+				rapides: objects(v2.rapides).map((n) => fill({ id: '', at: '', texte: '', seance: '' }, n)).map((n) => (played.has(n.seance) ? n : { ...n, seance: '' })),
 				tables: objects(v2.tables).map((t) => fill({ id: '', nom: '', entrees: '' }, t)),
 				toile: Object.fromEntries(Object.entries(isObject(v2.toile) ? v2.toile : {}).filter(([, p]) => isObject(p) && Number.isFinite(p.x) && Number.isFinite(p.y))) as Registre['meta']['v2']['toile'],
 				carte: isObject(v2.carte) && place(v2.carte) ? { ...place(v2.carte)!, zoom: num(v2.carte.zoom) || 11 } : null,
@@ -329,6 +332,8 @@ export function removeEntity(r: Registre, kind: EntityKind, id: string) {
 	const above = kind === 'lieux' ? (gone as Lieu).dans : '';
 	for (const l of r.lieux) if (l.dans === id) l.dans = above;
 	if (r.meta.v2.groupe?.quete === id) r.meta.v2.groupe = null;
+	// Ses notes rapides restent, à rattacher à une autre séance.
+	for (const n of r.meta.v2.rapides) if (n.seance === id) n.seance = '';
 	for (const s of r.seances) {
 		if (s.scenes?.includes(id)) s.scenes = without(s.scenes);
 		if (s.quetes?.includes(id)) s.quetes = without(s.quetes);
@@ -389,15 +394,20 @@ export const titleOf = (kind: EntityKind, e: Entities[EntityKind]): string => {
 	}
 	return ('nom' in e ? e.nom : e.titre).trim() || 'Sans nom';
 };
-export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const today = localDay;
 export function dateText(iso: string): string {
 	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
 	return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: +m[1] === new Date().getFullYear() ? undefined : 'numeric' }) : iso;
 }
 /** De la plus récente à la plus ancienne. */
 export const bySession = (a: Seance, b: Seance) => num(b.numero) - num(a.numero) || b.date.localeCompare(a.date);
-/** Pas encore jouée : prévue pour plus tard, ou aujourd'hui sans résumé. */
-export const isComing = (s: Seance, now = today()) => s.date > now || (s.date === now && !s.resume.trim());
+/** Pas encore jouée : prévue pour plus tard, ou sans résumé si c'est aujourd'hui ou sans date. */
+export const isComing = (s: Seance, now = today()) => s.date > now || ((!s.date || s.date === now) && !s.resume.trim());
+/** La prochaine datée ; sinon celle qui suit la dernière jouée, ou la plus récente. Reçoit les séances dans l'ordre de `bySession`. */
+export function upcoming(sessions: Seance[], now = today()): Seance | undefined {
+	const played = sessions.findIndex((s) => !isComing(s, now));
+	return sessions.findLast((s) => s.date && isComing(s, now)) ?? sessions[Math.max(0, played - 1)];
+}
 
 /** Ce que la Table montre d'une quête : son titre et son résumé, ses jalons comme étapes. Les [[Noms]] y sont de simples noms. */
 export const onTable = (q: Pick<Quete, 'titre' | 'resume' | 'objectifs'>) => ({

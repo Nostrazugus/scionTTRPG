@@ -1,6 +1,7 @@
 import { pantheonsOf } from '#lib/codex/catalog.ts';
 import type { ScionData } from '#lib/data/scion-data.ts';
-import { newId, type Sheet, type SpherePower } from './sheet.ts';
+import { openTalentSlots } from './rules.ts';
+import { newId, type Sheet, type SpherePower, type Vocation } from './sheet.ts';
 
 /** Ce que la fiche déduit pour les Pouvoirs : d'où viennent les Sphères, quel pouvoir est actif, les Dominions. */
 
@@ -162,13 +163,15 @@ export function themes(d: Sheet, lists: Lists): { theme: string; sources: { labe
 	return [...out].map(([theme, sources]) => ({ theme, sources }));
 }
 
+/** Un Talent Immortel de cette Vocation prend deux emplacements. */
+export const immortalOf = (lists: Lists, vocation: string) => (nom: string) => !!lists.talents?.some((t) => t.vocation === vocation && t.nom === nom && t.niveau === 'Immortel');
+/** Talents des emplacements ouverts d'une Vocation. */
+export const openTalents = (v: Vocation, lists: Lists) => (v.name ? openTalentSlots(v, immortalOf(lists, v.name)).map((i) => v.talents[i]).filter(Boolean) : []);
+
 /** Talents apportés par les Vocations (celles du personnage, puis celles de ses Guides) et par les Royaumes. */
-export function linkedTalents(d: Sheet): { nom: string; group: string; from: string; section: string; surnat: boolean }[] {
-	const own = d.vocations.flatMap((v) => (v.name ? v.talents.filter(Boolean).map((nom) => ({ nom, group: v.name, from: '', section: 'chemins-vocations', surnat: false })) : []));
-	const guides = rows(d.guides).flatMap((g, i) => {
-		const v = g.vocation as { name?: string; talents?: string[] } | undefined;
-		return (v?.name ? (v.talents ?? []) : []).filter(Boolean).map((nom) => ({ nom, group: v!.name!, from: numbered('Guide', i, g.nom), section: 'guides', surnat: false }));
-	});
+export function linkedTalents(d: Sheet, lists: Lists): { nom: string; group: string; from: string; section: string; surnat: boolean }[] {
+	const own = d.vocations.flatMap((v) => openTalents(v, lists).map((nom) => ({ nom, group: v.name, from: '', section: 'chemins-vocations', surnat: false })));
+	const guides = d.guides.flatMap((g, i) => openTalents(g.vocation, lists).map((nom) => ({ nom, group: g.vocation.name, from: numbered('Guide', i, g.nom), section: 'guides', surnat: false })));
 	const royaumes = rows(d.royaumes).flatMap((r, i) =>
 		r.talentType && r.talentGroupe && r.talentNom
 			? [{ nom: str(r.talentNom), group: str(r.talentGroupe), from: numbered('Royaume', i, r.nom), section: 'royaumes', surnat: r.talentType === 'voie' }]
@@ -203,7 +206,7 @@ export function allPowers(d: Sheet, lists: Lists): Power[] {
 		if (name && !out.has(key)) out.set(key, { key, name, note: [kind, group, str(row?.cout)].filter(Boolean).join(' · '), texts: texts.map(str).filter(Boolean) });
 	};
 	const find = (list: string, name: string, by?: string, group?: string) => lists[list]?.find((r) => r.nom === name && (!by || r[by] === group));
-	for (const t of [...linkedTalents(d), ...d.talentsSurnatAjoutes.map((t) => ({ nom: t.nom, group: t.voie, surnat: true }))])
+	for (const t of [...linkedTalents(d, lists), ...d.talentsSurnatAjoutes.map((t) => ({ nom: t.nom, group: t.voie, surnat: true }))])
 		add('Talent', t.group, t.nom, t.surnat ? find('talentsSurnat', t.nom, 'voie', t.group) : find('talents', t.nom, 'vocation', t.group));
 	const vocations = knownVocations(d);
 	for (const { nom } of d.heritierDraconique ? d.talentsEchelle : []) {

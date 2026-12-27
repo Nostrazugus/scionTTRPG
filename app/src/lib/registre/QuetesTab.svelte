@@ -33,7 +33,7 @@
 <Split open={!!q} back="Les quêtes" onback={() => c.go('quetes')}>
 	{#snippet list()}
 		<Listing
-			title="Quêtes" {items} selected={id} action="Nouvelle" empty="Aucune quête. Crée la première." onaction={() => c.add('quetes', { statut: 'Active' })} onopen={(x) => c.go('quetes', x)}
+			title="Quêtes" {items} selected={id} action={!c.archived && 'Nouvelle'} empty="Aucune quête.{c.archived ? '' : ' Crée la première.'}" onaction={() => c.add('quetes', { statut: 'Active' })} onopen={(x) => c.go('quetes', x)}
 			modes={[{ label: 'En cours', keep: (i) => rank(i) < 3 }, { label: 'Statut', group: (i) => c.get('quetes', i.id)?.statut || '—' }, { label: 'Type', group: (i) => c.get('quetes', i.id)?.type || '—' }]}
 		/>
 	{/snippet}
@@ -52,7 +52,7 @@
 				</section>
 			{:else}
 				<section class="card">
-					<div class="head"><h2 class="title">{q.titre || 'Sans nom'}</h2><div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>{#if !c.archived}<RevealTo {c} kind="quetes" e={q} />{/if}</div></div>
+					<div class="head"><h2 class="title">{q.titre || 'Sans nom'}</h2><div class="row">{#if !c.archived}<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button><RevealTo {c} kind="quetes" e={q} />{/if}</div></div>
 					<div class="row">
 						{#if shown}<span class="chip gold">Acte de groupe de la table</span>{/if}
 						<span class="chip">{q.type}</span>
@@ -72,17 +72,17 @@
 					<ul class="lines">
 						{#each q.objectifs as o, i (o)}
 							<li>
-								<input type="checkbox" bind:checked={o.fait} aria-label="{o.texte || 'Jalon'} : atteint" />
+								<input type="checkbox" bind:checked={o.fait} disabled={c.archived} aria-label="{o.texte || 'Jalon'} : atteint" />
 								{#if editing}<input class="plain step" type="text" bind:value={o.texte} aria-label="Jalon {i + 1}" /><RemoveButton what="ce jalon" onremove={() => q.objectifs.splice(i, 1)} />
 								{:else}<span class="step">{o.texte}</span>{/if}
 							</li>
 						{/each}
 					</ul>
 				{/if}
-				<form class="row" onsubmit={addStep}>
+				{#if !c.archived}<form class="row" onsubmit={addStep}>
 					<input class="plain step" type="text" bind:value={step} placeholder="Ajouter un jalon" aria-label="Nouveau jalon" autocomplete="off" />
 					<button class="btn quiet" disabled={!step.trim()}>Ajouter</button>
-				</form>
+				</form>{/if}
 				{#if !editing}<Rich {c} label="Récompenses" text={q.recompenses} />{/if}
 			</section>
 			<Defis {c} e={q} />

@@ -13,7 +13,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { online } from 'svelte/reactivity/window';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { account } from '#lib/codex/account.svelte.ts';
@@ -23,6 +23,7 @@
 	import { countPlayers, getCharacterTable, listMembers, listMyTables, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 	import { listSends, watchSends, type Send } from '#lib/supabase/sends.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
+	import { latestCode, renaming, stableCode } from '#lib/table/codes.svelte.ts';
 	import Counters from '#lib/table/Counters.svelte';
 	import { install } from './install.svelte.ts';
 	import { pageMenu } from './pageMenu.svelte.ts';
@@ -45,7 +46,7 @@
 	let guessed = $state('');
 	const table = $derived.by(() => {
 		if (route === '/') return undefined;
-		const by = (v: string) => (v ? tables.find((t) => t.code === v || t.id === v) : undefined);
+		const by = (v: string) => (v ? tables.find((t) => stableCode(t.code) === stableCode(v) || t.id === v) : undefined);
 		return by(asked) ?? (route === '/codex' ? by(account.tableId) : route === '/fiche' ? by(guessed) : undefined);
 	});
 	const tableId = $derived(table?.id ?? '');
@@ -62,14 +63,24 @@
 		if (me) readTables(me).catch(quiet);
 		else tables = [];
 	});
-	/** Momentum, Dés Collatéraux et nom de la table, en direct. */
+	/* Code changé par le MJ : l'adresse suit, pour rester bonne au prochain chargement. */
+	$effect(() => {
+		const now = latestCode(asked);
+		if (now === asked) return;
+		const url = new URL(untrack(() => page.url.href));
+		url.searchParams.set(route === '/table' ? 'code' : 'table', now);
+		renaming.now = true;
+		void goto(`${url.pathname}${url.search}${url.hash}`, { replaceState: true, reset: false }).finally(() => (renaming.now = false));
+	});
+	/** Réserves, nom, code, MJ et archivage de la table, en direct. */
 	const patch = (id: string, row: Partial<TableRow>) => (tables = tables.map((t) => (t.id === id ? { ...t, ...row } : t)));
 	$effect(() => {
 		if (!tableId) return;
 		const id = tableId;
 		return watchTableRow(id, (row) => {
-			const { momentum, collateraux, name } = row as Partial<TableRow>;
-			patch(id, { ...(momentum !== undefined && { momentum }), ...(collateraux !== undefined && { collateraux }), ...(name && { name }) });
+			const { momentum, collateraux, name, code, created_by, archived } = row as Partial<TableRow>;
+			const sent = { momentum, collateraux, name, code, created_by, archived };
+			patch(id, Object.fromEntries(Object.entries(sent).filter(([, v]) => v !== undefined && v !== null)));
 		});
 	});
 	$effect(() => {
@@ -206,6 +217,7 @@
 		else openSheet();
 	}
 	afterNavigate(() => {
+		if (renaming.now) return;
 		for (const m of bar?.querySelectorAll<HTMLElement>(':popover-open') ?? []) m.hidePopover();
 		sheet?.close();
 	});

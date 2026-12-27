@@ -6,10 +6,12 @@
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { latestCode, stableCode } from '#lib/table/codes.svelte.ts';
 	import {
 		changeTableCode,
 		characterMarks,
 		createCharacter,
+		getTable,
 		getTableByCode,
 		latestJournal,
 		leaveTable,
@@ -60,14 +62,14 @@
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
 	let error = $state('');
 
-	const code = $derived(page.url.searchParams.get('code') ?? '');
+	const code = $derived(stableCode(page.url.searchParams.get('code') ?? ''));
 	const me = $derived(auth.user?.id ?? '');
 	const isMj = $derived(!!table && table.created_by === me);
 	const archived = $derived(!!table?.archived);
 	const journalHref = $derived(table ? `${resolve('/journal')}?table=${encodeURIComponent(table.code)}` : '');
 
 	async function load(c: string) {
-		const t = await getTableByCode(c);
+		const t = await getTableByCode(latestCode(c));
 		if (c !== code) return;
 		if (!t) return void (status = 'missing');
 		table = t;
@@ -138,11 +140,17 @@
 	/** De retour sur la page, ou en ligne : tout ce qui a pu changer entre-temps. */
 	function catchUp() {
 		if (!table || status !== 'ready' || document.visibilityState !== 'visible') return;
-		const { id, code: c } = table;
+		const { id } = table;
 		void look();
 		void readJournal(id);
 		readQuest(id);
-		getTableByCode(c).then((t) => t && t.id === tableId && (table = t), () => {});
+		getTable(id).then((t) => t && t.id === tableId && follow(t), () => {});
+	}
+
+	/** La table telle que la base la connaît ; un champ de réglage que je n'ai pas touché suit. */
+	function follow(row: TableRow) {
+		if (codeValue === table!.code) codeValue = row.code;
+		table = row;
 	}
 
 	/* En direct : message épinglé, quête, nouveaux venus, et qui est là. */
@@ -153,8 +161,8 @@
 		const watch = watchTable(tableId, { user_id: me, name }, {
 			ontable: (row) => {
 				if (!table) return;
-				const { pinned_message, name: n, archived: a, created_by } = row as Partial<TableRow>;
-				table = { ...table, pinned_message: pinned_message ?? null, name: n ?? table.name, archived: a ?? table.archived, created_by: created_by ?? table.created_by };
+				const { pinned_message, name: n, code: k, archived: a, created_by } = row as Partial<TableRow>;
+				follow({ ...table, pinned_message: pinned_message ?? null, name: n ?? table.name, code: k ?? table.code, archived: a ?? table.archived, created_by: created_by ?? table.created_by });
 			},
 			onquest: () => readQuest(tableId),
 			onpeople: () => void look(),
@@ -261,7 +269,7 @@
 		act(async () => {
 			await updateTable(table!.id, { archived: next });
 			table = { ...table!, archived: next };
-		}, next ? 'Table archivée : elle passe en bas de « Mes tables », en lecture seule.' : 'Table de nouveau active.');
+		}, next ? 'Table archivée : elle passe en bas de « Mes tables ». La Table et le Registre sont en lecture seule, les fiches restent modifiables.' : 'Table de nouveau active.');
 	}
 	let confirmRemove = $state('');
 	function kick(m: Member) {
@@ -335,8 +343,7 @@
 		if (!codeValue.trim()) return;
 		act(async () => {
 			const clean = await changeTableCode(table!.id, codeValue);
-			table = { ...table!, code: clean };
-			await goto(`${resolve('/table')}?code=${encodeURIComponent(clean)}`, { replaceState: true });
+			table = { ...table!, code: codeValue = clean };
 		}, 'Code changé : l’ancien code et les anciennes invitations ne marchent plus.');
 	}
 </script>
@@ -424,7 +431,7 @@
 					</div>
 					<div class="archive">
 						<p class="label">Archiver</p>
-						<p class="faint">Une table archivée passe en bas de « Mes tables », en lecture seule. Rien n’est supprimé.</p>
+						<p class="faint">Une table archivée passe en bas de « Mes tables ». La Table et le Registre passent en lecture seule ; les fiches et le Journal restent modifiables. Rien n’est supprimé.</p>
 						<button type="button" class="btn" onclick={toggleArchive}>{archived ? 'Réactiver la table' : 'Archiver la table'}</button>
 					</div>
 				{/if}
@@ -438,7 +445,7 @@
 			{/if}
 			</section>
 		{/if}
-		{#if archived}<p class="info archived-note">Cette table est archivée : elle est en lecture seule{isMj ? '. Tu peux la réactiver dans les réglages' : ''}.</p>{/if}
+		{#if archived}<p class="info archived-note">Cette table est archivée : {isMj ? 'elle et son Registre sont' : 'elle est'} en lecture seule. Les fiches restent modifiables{isMj ? ', et tu peux la réactiver dans les réglages' : ''}.</p>{/if}
 		{#if table.pinned_message}
 			<aside class="pinned surface" aria-label="Message du MJ">
 				<p class="eyebrow">Message du MJ</p>

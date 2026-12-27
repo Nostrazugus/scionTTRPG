@@ -28,6 +28,7 @@
 	import { connected } from '#lib/supabase/failure.ts';
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import { getTableByCode, type TableRow } from '#lib/supabase/tables.ts';
+	import { latestCode, renaming, stableCode } from '#lib/table/codes.svelte.ts';
 	import MjDice from '#lib/table/MjDice.svelte';
 	import MjSends from '#lib/table/MjSends.svelte';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
@@ -55,7 +56,8 @@
 	/** Le nombre de lieux suggérés qui attendent, sur l'onglet Lieux. */
 	const tabs = $derived(TABS.map((t) => (t.id === 'lieux' && c?.suggested.length ? { ...t, badge: c.suggested.length } : t)));
 
-	const code = $derived(page.url.searchParams.get('table') ?? '');
+	const code = $derived(stableCode(page.url.searchParams.get('table') ?? ''));
+	const link = $derived(encodeURIComponent(latestCode(code)));
 	const wanted = $derived(page.url.searchParams.get('vue') ?? '');
 	const known = (v: string) => TABS.some((t) => t.id === v);
 	/** Sans onglet dans l'adresse : « En direct » pendant un combat, sinon le dernier utilisé. */
@@ -92,11 +94,12 @@
 	const left: Record<string, number> = {};
 	let before = '';
 	beforeNavigate(() => {
+		if (renaming.now) return;
 		before = id && view;
 		if (!id) left[view] = scrollY;
 	});
 	afterNavigate((nav) => {
-		if (nav.from?.route.id !== nav.to?.route.id) return;
+		if (renaming.now || nav.from?.route.id !== nav.to?.route.id) return;
 		if (!id && before === view && innerWidth <= 760) scrollTo(0, left[view] ?? 0);
 		else if ((body?.getBoundingClientRect().top ?? 0) < 0) body!.scrollIntoView();
 	});
@@ -114,7 +117,7 @@
 		let opened: Campaign | null = null;
 		let left = false;
 		connected(async () => {
-			const table = from ? await getTableByCode(from) : null;
+			const table = from ? await getTableByCode(latestCode(from)) : null;
 			if (left) return;
 			if (!table) return void (status = 'missing');
 			// La base refuse aussi : le registre n'est lisible que par le MJ.
@@ -147,8 +150,8 @@
 	$effect(() => {
 		if (!tableId) return;
 		return watchTableRow(tableId, (row) => {
-			const { momentum, collateraux, name, archived } = row as Partial<TableRow>;
-			if (c) c.table = { ...c.table, momentum: momentum ?? c.table.momentum, collateraux: collateraux ?? c.table.collateraux, name: name ?? c.table.name, archived: archived ?? c.table.archived };
+			const { momentum, collateraux, name, code, archived } = row as Partial<TableRow>;
+			if (c) c.table = { ...c.table, momentum: momentum ?? c.table.momentum, collateraux: collateraux ?? c.table.collateraux, name: name ?? c.table.name, code: code ?? c.table.code, archived: archived ?? c.table.archived };
 		});
 	});
 	const feed = $derived(tableId ? rollFeed(tableId) : null);
@@ -158,12 +161,14 @@
 	let body: HTMLElement | undefined = $state();
 	const wins = new Windows({ des: 420, envois: 480, initiative: 420 }, () => strip);
 
-	const journalHref = $derived(`${resolve('/journal')}?table=${encodeURIComponent(code)}`);
-	const sheetHref = (char: string) => `${resolve('/fiche')}?table=${encodeURIComponent(code)}&char=${encodeURIComponent(char)}`;
+	const journalHref = $derived(`${resolve('/journal')}?table=${link}`);
+	const sheetHref = (char: string) => `${resolve('/fiche')}?table=${link}&char=${encodeURIComponent(char)}`;
 	const people = $derived(c ? c.active.map((p) => ({ id: p.id, name: p.name, player: p.player })) : []);
 	function rollNpc(character: string, dice: Die[], setup: Setup) {
 		void feed?.send({ id: crypto.randomUUID(), character, title: 'Initiative', label: '', audience: 'mj', viewers: [], at: new Date().toISOString(), dice, setup }).catch(() => {});
 	}
+	/** L'élément affiché est en cours de modification. */
+	const open = $derived(!!id && editing === id && !c?.archived);
 	const onedit = (on: boolean) => (editing = on ? id : '');
 	const tools = $derived([
 		{ id: 'initiative' as const, label: `Initiative${c?.initiative.track ? ` · Round ${c.initiative.track.round}` : ''}` },
@@ -189,7 +194,7 @@
 	{#if status === 'loading'}
 		<p class="info" aria-busy="true">Ouverture du registre…</p>
 	{:else if status !== 'ready' || !c}
-		<a class="back" href={code ? `${resolve('/table')}?code=${encodeURIComponent(code)}` : resolve('/')}>← Retour</a>
+		<a class="back" href={code ? `${resolve('/table')}?code=${link}` : resolve('/')}>← Retour</a>
 		{#if status === 'refused'}<p class="info">Le registre est réservé au MJ de cette table.</p>
 		{:else if status === 'missing'}<p class="info">Cette table est introuvable.</p>
 		{:else}<LoadError what="Impossible d’ouvrir le registre" {error} retry={() => retry++} />{/if}
@@ -200,9 +205,10 @@
 				<h1>{c.data.meta.titre || c.table.name}</h1>
 			</div>
 			<label class="pick field"><span class="sr">Partie du registre</span><select value={view} onchange={(e) => go(e.currentTarget.value)}>{#each tabs as t (t.id)}<option value={t.id}>{t.label}{'badge' in t ? ` · ${t.badge} à voir` : ''}</option>{/each}</select></label>
-			<SavePill status={c.editor.status} />
+			{#if c.archived && !c.editor.unsaved}<p class="chip" role="status">Lecture seule</p>{:else}<SavePill status={c.editor.status} />{/if}
 			<Search {c} />
 		</header>
+		{#if c.archived}<p class="info">Cette table est archivée : le registre est en lecture seule. Tu peux la réactiver dans les réglages de la Table.</p>{/if}
 		<div bind:this={strip}>
 			<Strip {c}>
 				{#if !c.archived}
@@ -216,12 +222,12 @@
 		<div class="body" role="tabpanel" id="registre-panel" aria-labelledby="registre-{view}" bind:this={body}>
 			{#if view === 'accueil'}<HomeTab {c} {sheetHref} />
 			{:else if view === 'direct'}<DirectTab {c} {sheetHref} />
-			{:else if view === 'seances'}<SeancesTab {c} {id} {journalHref} editing={!!id && editing === id} {onedit} />
-			{:else if view === 'scenes'}<ScenesTab {c} {id} editing={!!id && editing === id} {onedit} />
-			{:else if view === 'quetes'}<QuetesTab {c} {id} editing={!!id && editing === id} {onedit} />
+			{:else if view === 'seances'}<SeancesTab {c} {id} {journalHref} editing={open} {onedit} />
+			{:else if view === 'scenes'}<ScenesTab {c} {id} editing={open} {onedit} />
+			{:else if view === 'quetes'}<QuetesTab {c} {id} editing={open} {onedit} />
 			{:else if view === 'pj'}<PjTab {c} {id} {sheetHref} {journalHref} />
-			{:else if view === 'pnj'}<PnjTab {c} {id} editing={!!id && editing === id} {onedit} />
-			{:else if view === 'lieux'}<LieuxTab {c} {id} editing={!!id && editing === id} {onedit} />
+			{:else if view === 'pnj'}<PnjTab {c} {id} editing={open} {onedit} />
+			{:else if view === 'lieux'}<LieuxTab {c} {id} editing={open} {onedit} />
 			{:else if view === 'toile'}<ToileTab {c} />
 			{:else}<OutilsTab {c} {id} />{/if}
 		</div>
