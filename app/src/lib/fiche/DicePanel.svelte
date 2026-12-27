@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { fly } from 'svelte/transition';
+	import type { ScionData } from '#lib/data/scion-data.ts';
 	import type { Roll } from '#lib/supabase/rolls.ts';
 	import type { TableRow } from '#lib/supabase/tables.ts';
 	import Choice from './Choice.svelte';
@@ -9,6 +10,7 @@
 	import { AGAIN, againText, outcome, plural, rollDice, SPECIALS, specialtiesOf, threshold, thresholds, TRAITS, traitName, traitValue, type Trait } from './dice.ts';
 	import { tray, type Audience } from './dice.svelte.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
+	import Reminder from './Reminder.svelte';
 	import RemoveButton from './RemoveButton.svelte';
 	import RollLog from './RollLog.svelte';
 	import { rollFeed } from './rolls.svelte.ts';
@@ -17,8 +19,11 @@
 	import Stepper from './Stepper.svelte';
 
 	/** `known` : on sait si la fiche est à une table ; sinon `onread` relit, et répond si la lecture a marché. */
-	let { editor, table, known, onread }: { editor: SheetEditor; table: TableRow | null; known: boolean; onread: () => Promise<boolean> } = $props();
+	let { editor, table, known, onread, lists }: { editor: SheetEditor; lists: ScionData['lists']; table: TableRow | null; known: boolean; onread: () => Promise<boolean> } = $props();
 	const d = $derived(editor.data);
+	/** Ses Cascades personnelles, à portée de main après une réussite. */
+	const cascades = $derived(d.cascades.filter((c) => c.nom));
+	const groupsOf = (l: ScionData['lists']) => [...new Set((l.cascadescombat ?? []).map((r) => String(r.category)))].map((c): [string, string] => [c, c]);
 
 	const TITLES = { comp: 'Compétences', attr: 'Attributs' };
 	const AUDIENCES: [Audience, string][] = [['tous', 'Pour tout le monde'], ['mj', 'Pour le MJ']];
@@ -154,6 +159,7 @@
 			title: title.trim(), label: tray.slots.filter((t) => t !== null).map(traitName).join(' + ') || 'Jet libre', dice: rollDice(pool, again, divine), setup
 		};
 		last = roll;
+		tray.active = null;
 		unsure = !sure;
 		paid = 0;
 		momentum = 0;
@@ -227,16 +233,23 @@
 						<Stepper label="Complications rachetées" note={paid < last.setup.complications ? `${last.setup.complications - paid} encore à subir` : 'Toutes rachetées'} value={paid} max={Math.min(last.setup.complications, result.left)} color="var(--good)" onpick={(v) => (paid = v)} />
 					{/if}
 					<p class="line"><b>{result.left - paid}</b> succès {last.setup.complications ? 'encore' : ''} à dépenser en Cascades</p>
+					{#if result.left - paid > 0}
+						<div class="cascades">
+							{#each cascades as c (c.id)}
+								<details>
+									<summary><span>{c.nom}</span><b>{c.cout}</b></summary>
+									<p class="why">{c.effet || 'Pas de description.'}</p>
+								</details>
+							{/each}
+							<Reminder label="Cascades de Combat du Codex" rows={lists.cascadescombat} groups={groupsOf(lists)} />
+						</div>
+					{/if}
 				{:else}
 					<p class="line">Consolation : <b>+{result.gain} Momentum</b>{unsure ? '' : table ? ', à ajouter par le MJ' : ', ajouté à ta réserve'}</p>
 				{/if}
 				{#if last.setup.momentum && table}<p class="line">{last.setup.momentum} Momentum dépensé{last.setup.momentum > 1 ? 's' : ''}, à retirer par le MJ</p>{/if}
 				{#if failed}<p class="line" role="alert">Ce jet n’a pas pu être envoyé à la table : toi seul le vois.{unsure ? ' Le Momentum n’a pas bougé.' : ''}</p>{/if}
 			{/if}
-			<div class="duo">
-				<button type="button" class="btn" disabled={rolling} onclick={() => (last = null)}>Même réserve</button>
-				<button type="button" class="btn" disabled={rolling} onclick={reset}>Nouveau jet</button>
-			</div>
 		</section>
 	{/if}
 
@@ -279,7 +292,6 @@
 		{:else if base}
 			<button type="button" class={['btn', 'keep', { on: kept }]} aria-pressed={!!kept} onclick={keep}>{kept ? '★ Dans tes jets favoris' : '☆ Garder ce jet en favori'}</button>
 		{/if}
-		<button type="button" class="btn primary launch" disabled={!pool || reading} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
 	{/if}
 
 	<details class="log" open>
@@ -288,6 +300,17 @@
 	</details>
 
 	<label class="check"><input type="checkbox" checked={tray.prefs.animated} onchange={(e) => tray.setPref('animated', e.currentTarget.checked)} /> <span>Animer les dés</span></label>
+
+	<div class="foot">
+		{#if last && active === null}
+			<div class="duo">
+				<button type="button" class="btn" disabled={rolling} onclick={() => (last = null)}>Même réserve</button>
+				<button type="button" class="btn" disabled={rolling} onclick={reset}>Nouveau jet</button>
+			</div>
+		{:else}
+			<button type="button" class="btn primary launch" disabled={!pool || reading} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
+		{/if}
+	</div>
 </FloatPanel>
 
 <style>
@@ -540,6 +563,7 @@
 		margin-top: 10px;
 	}
 	.launch {
+		width: 100%;
 		min-height: 56px;
 		gap: 10px;
 		font-size: 1.125rem;
@@ -562,6 +586,25 @@
 	.line b {
 		font-weight: 600;
 		color: var(--acc2);
+	}
+	.cascades details {
+		border-top: 1px solid var(--line);
+	}
+	.cascades summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		font-size: 0.9375rem;
+		color: var(--text);
+	}
+	.cascades summary b {
+		font-weight: 600;
+		color: var(--acc2);
+	}
+	.cascades .why {
+		margin: 0 0 12px;
+		white-space: pre-line;
 	}
 	.special {
 		padding: 10px 14px;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import { buildCodex } from '#lib/codex/catalog.ts';
 	import { loadScionData } from '#lib/data/scion-data.ts';
 	import Remove from '#lib/registre/Remove.svelte';
@@ -24,6 +25,8 @@
 		w.touch();
 	});
 
+	/** Sur téléphone, l'état de l'enregistrement laisse la ligne aux boutons. */
+	const phone = new MediaQuery('(max-width: 760px)');
 	let busy = $state(false);
 	let error = $state('');
 	let preview = $state(false);
@@ -116,7 +119,8 @@
 	/* ---------- Séance et signature ---------- */
 	const digits = (v: string) => (v.trim() && Number(v) > 0 ? Math.floor(Number(v)) : null);
 	/** La date suit le numéro tant qu'elle n'a pas été choisie à la main. */
-	let suggested = $state('');
+	// svelte-ignore state_referenced_locally
+	let suggested = $state(sessionDate(j.articles, d.session_number) ?? '');
 	function setSession(v: string) {
 		d.session_number = digits(v);
 		if (!d.session_date || d.session_date === suggested) {
@@ -163,20 +167,24 @@
 	const publishLabel = $derived(w.entry ? 'Enregistrer' : d.visibility === 'cache' ? 'Garder caché' : d.visibility === 'mj' ? 'Envoyer au MJ' : 'Publier');
 </script>
 
+{#snippet state()}{#if !w.entry}<SavePill status={w.status} />{:else if w.dirty}<span class="sub">Modifications non enregistrées</span>{/if}{/snippet}
 <header>
 	<div class="ident">
 		<p class="eyebrow">{w.entry ? 'Modifier' : d.visibility === 'cache' ? 'Texte caché' : 'Nouvel article'}</p>
 		<h1>{d.title || 'Raconter la séance'}</h1>
 	</div>
+	{#if phone.current && !leaving}{@render state()}{/if}
+	<div class="actions">
 	{#if leaving && w.dirty}
 		<button type="button" class="btn quiet" disabled={busy} onclick={close}>Abandonner mes changements</button>
 		<button type="button" class="btn quiet" onclick={() => (leaving = false)}>Continuer à écrire</button>
 	{:else}
-		{#if !w.entry}<SavePill status={w.status} />{:else if w.dirty}<span class="sub">Modifications non enregistrées</span>{/if}
+		{#if !phone.current}{@render state()}{/if}
 		<button type="button" class="btn quiet" aria-pressed={preview} onclick={() => (preview = !preview)}>{preview ? 'Revenir au texte' : 'Aperçu'}</button>
 		<button type="button" class="btn quiet" disabled={busy} onclick={() => (w.entry && w.dirty ? (leaving = true) : close())}>{w.entry ? 'Annuler' : 'Fermer'}</button>
 	{/if}
 	<button type="button" class="btn primary" disabled={busy || sending || !d.body.trim()} onclick={publish}>{publishLabel}</button>
+	</div>
 </header>
 {#if error || w.error}<p role="alert">{error || w.error}</p>{/if}
 {#if draft?.mj_note}<div class="card note"><h3>Réponse du MJ</h3><p class="prose">{draft.mj_note}</p></div>{/if}
@@ -272,15 +280,28 @@
 {#if suggesting}<SuggestPlace {j} onlink={(id) => d.suggested.push(id)} onclose={() => (suggesting = false)} />{/if}
 
 <style>
+	/* « Publier » reste à l'écran tout au long du texte. */
 	header {
+		position: sticky;
+		z-index: 6;
+		top: var(--bar-h);
+		display: flex;
+		align-items: center;
+		gap: 10px 20px;
+		margin-block: -12px;
+		padding-block: 12px;
+		background: var(--bg);
+	}
+	.ident {
+		flex: 1;
+		min-width: 0;
+	}
+	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: flex-end;
 		gap: 10px;
-	}
-	.ident {
-		flex: 1 1 260px;
-		min-width: 0;
 	}
 	h1 {
 		font-size: clamp(1.625rem, 4vw, 2.125rem);
@@ -369,6 +390,24 @@
 	.note {
 		border-color: var(--acc);
 		gap: 6px;
+	}
+	@media (max-width: 760px) {
+		/* Le titre défile avec la page, ses boutons restent. */
+		header {
+			display: contents;
+		}
+		.actions {
+			position: sticky;
+			z-index: 6;
+			top: var(--bar-h);
+			gap: 8px;
+			margin-block: -8px;
+			padding-block: 8px;
+			background: var(--bg);
+		}
+		.actions .btn {
+			padding-inline: 14px;
+		}
 	}
 	@media (max-width: 1000px) {
 		.cols {

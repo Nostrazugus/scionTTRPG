@@ -333,6 +333,7 @@
 	.term {
 		display: inline-flex;
 		align-items: center;
+		margin-block: 4px;
 		border-radius: 999px;
 		background: var(--acc);
 		color: var(--onacc);

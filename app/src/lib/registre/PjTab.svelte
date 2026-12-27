@@ -33,7 +33,7 @@
 <Split open={!!p} back="Les PJ" onback={() => c.go('pj')}>
 	{#snippet list()}
 		<Listing
-			title="PJ" items={c.of('pj')} selected={id} onopen={(x) => c.go('pj', x)} action={reloading ? 'Lecture…' : 'Recharger les fiches'} onaction={reload} empty="Aucun personnage à cette table."
+			title="PJ" items={c.of('pj')} selected={id} onopen={(x) => c.go('pj', x)} action={reloading ? 'Lecture…' : 'Recharger les fiches'} onaction={reload} icon={reloading ? '…' : '↻'} empty="Aucun personnage à cette table."
 			picture={(x) => c.portrait(x)}
 			modes={[{ label: 'Actifs', keep: (i) => active.has(i.id) }, { label: 'Inactifs', keep: (i) => !active.has(i.id) }]}
 		/>

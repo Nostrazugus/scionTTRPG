@@ -74,6 +74,7 @@
 	}
 	@media (max-width: 640px) {
 		.dot {
+			flex: 0 1 38px;
 			width: 38px;
 			height: 44px;
 		}

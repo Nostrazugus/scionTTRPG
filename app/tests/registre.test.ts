@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyArchetype, BLANK, bySession, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nested, nextName, onTable, prepareRegistre, removeEntity, search, textOf, upcoming, within, xpFor, xpGroup, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
+import { applyArchetype, BLANK, bySession, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nested, nextName, onTable, poolSize, prepareRegistre, removeEntity, search, textOf, upcoming, within, xpFor, xpGroup, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
 import { ARCHETYPES } from '../src/lib/registre/archetypes.ts';
 import { conditions } from '../src/lib/registre/pj.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
@@ -128,4 +128,8 @@ test('supprimer une séance garde ses notes rapides, et celles déjà perdues re
 	assert.deepEqual(r.meta.v2.rapides.map((n) => n.seance), ['a', 'b', '']);
 	removeEntity(r, 'seances', 'a');
 	assert.deepEqual(r.meta.v2.rapides.map((n) => n.seance), ['', 'b', '']);
+});
+
+test('réserves d’un PNJ : le nombre de dés est lu au début du texte', () => {
+	assert.deepEqual(['9', '7 dés', '', '—'].map(poolSize), [9, 7, 0, 0]);
 });

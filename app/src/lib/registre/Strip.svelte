@@ -1,11 +1,10 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import { TableCounters } from '#lib/table/counters.svelte.ts';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { titleOf } from './registre.ts';
 
 	/** Réserves de la table, sous la main dans tous les onglets. */
-	let { c, children }: { c: Campaign; children?: Snippet } = $props();
+	let { c }: { c: Campaign } = $props();
 	// Un seul par page : la campagne ne change pas sous ses pieds.
 	// svelte-ignore state_referenced_locally
 	const counters = new TableCounters(() => c.table, (key, value) => (c.table = { ...c.table, [key]: value }));
@@ -21,7 +20,7 @@
 	const bump = (key: (typeof POOLS)[number]['key'], by: number) => (key === 'tension' ? c.spend(by) : counters.bump(key, by));
 </script>
 
-<section class="strip surface" aria-label="Réserves et outils">
+<section class="strip" aria-label="Réserves">
 	<div class="pools">
 		{#each POOLS as p (p.key)}
 			<div class="pool" role="group" aria-label={p.label}>
@@ -32,7 +31,6 @@
 			</div>
 		{/each}
 	</div>
-	{#if children}<div class="row">{@render children()}</div>{/if}
 	{#each POOLS.filter((p) => p.key === help) as p (p.key)}
 		<ul class="rules">{#each p.rules as r (r)}<li>{r}</li>{/each}</ul>
 	{/each}
@@ -46,14 +44,9 @@
 </section>
 
 <style>
+	/* Ses rappels et ses alertes prennent toute la largeur de l'en-tête, sous les réserves. */
 	.strip {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px 20px;
-		padding: 12px 20px;
-		border-radius: 16px;
+		display: contents;
 	}
 	.pools {
 		display: flex;
@@ -100,6 +93,15 @@
 		font-size: 1.125rem;
 		cursor: pointer;
 	}
+	@media (pointer: fine) and (min-width: 761px) {
+		.pools {
+			column-gap: 16px;
+		}
+		.step {
+			width: 36px;
+			height: 36px;
+		}
+	}
 	.step:hover:not(:disabled) {
 		border-color: var(--acc);
 	}
@@ -109,7 +111,9 @@
 	}
 	.rules,
 	.alert {
+		grid-column: 1 / -1;
 		flex-basis: 100%;
+		order: 2;
 		margin: 0;
 		font-size: 0.875rem;
 		line-height: 1.55;
@@ -121,13 +125,8 @@
 	.alert {
 		color: var(--acc2);
 	}
-	/* Les trois tiennent sur une ligne, sans cadre ; les outils sont dans le bouton rond. */
+	/* Les trois tiennent sur une ligne ; les outils sont dans le bouton rond. */
 	@media (max-width: 760px) {
-		.strip {
-			padding: 0;
-			border: 0;
-			background: none;
-		}
 		.pools {
 			width: 100%;
 			flex-wrap: nowrap;
@@ -148,8 +147,7 @@
 			width: min(44px, 11vw);
 			border-radius: 12px;
 		}
-		small,
-		.row {
+		small {
 			display: none;
 		}
 	}

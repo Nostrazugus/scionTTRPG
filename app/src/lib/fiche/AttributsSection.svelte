@@ -21,6 +21,11 @@
 	let buying = $state(false);
 	const COST = $derived({ attr: costOf(lists, 'Attribut'), comp: costOf(lists, 'Compétence') });
 	const count = (dots: Dot[]) => dots.filter(Boolean).length;
+	/** Une Spécialité s'attend à partir de 3 points ; ailleurs, son champ s'ouvre à la demande. */
+	const earned = (c: (typeof d.comp)[string]) => c.v.filter((v, i) => v || c.cheminLocked[i]).length >= 3;
+	/** Champs ouverts : un texte effacé pour être réécrit ne referme pas le sien. */
+	const writing: Record<string, boolean> = $state({});
+	let asked = '';
 	const skills = $derived(
 		COMPETENCES.flatMap(([key, name]): Fact[] => {
 			const c = d.comp[key];
@@ -91,7 +96,11 @@
 				<button type="button" class={['tick', { on: c.check }]} aria-label="{name}, liée à un Chemin" aria-pressed={c.check} onclick={() => (c.check = !c.check)}></button>
 				<span class="name"><RollName trait={{ kind: 'comp', key }} /></span>
 				<Dots label={name} dots={c.v} locked={c.cheminLocked} onpick={(i) => (c.v[i] = nextDot(c.v[i]))} />
-				<input class="plain" type="text" bind:value={c.spec} placeholder="Spécialité" aria-label="Spécialité, {name}" />
+				{#if c.spec || writing[key] || earned(c)}
+					<input class="plain" type="text" bind:value={c.spec} placeholder="Spécialité" aria-label="Spécialité, {name}" onfocus={() => (writing[key] = true)} {@attach (el) => { if (asked === key) el.focus(); asked = ''; }} />
+				{:else}
+					<button type="button" class="more edit-only" aria-label="Ajouter une Spécialité en {name}" onclick={() => (writing[(asked = key)] = true)}>+ Spécialité</button>
+				{/if}
 				{@render buy({ kind: 'comp', key }, name)}
 			</div>
 		{/each}
@@ -167,6 +176,20 @@
 	.comp .plain {
 		grid-column: 2 / -1;
 	}
+	.more {
+		grid-column: 2;
+		justify-self: start;
+		min-height: 36px;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-size: 0.875rem;
+		color: var(--sub);
+		cursor: pointer;
+	}
+	.more:hover {
+		color: var(--acc2);
+	}
 	.buying .plain {
 		grid-column: 2;
 	}
@@ -241,9 +264,10 @@
 			justify-self: start;
 			margin-bottom: 6px;
 		}
+		/* Le nom garde toute sa largeur ; ce sont les points qui se resserrent. */
 		.attr {
 			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-columns: minmax(max-content, 1fr) minmax(130px, 190px);
 			align-items: center;
 			gap: 0 8px;
 		}

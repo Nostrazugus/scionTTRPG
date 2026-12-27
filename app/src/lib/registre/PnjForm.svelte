@@ -34,8 +34,9 @@
 	</div>
 {/snippet}
 
+<EditHead alone title={p.nom || 'Sans nom'} what="le PNJ" warn="Les liens qui mènent à lui partent aussi." {onremove} {ondone} />
 <section class="card">
-	<EditHead title="Identité" what="le PNJ" warn="Les liens qui mènent à lui partent aussi." {onremove} {ondone} />
+	<h2>Identité</h2>
 	<div class="two"><Txt label="Nom" bind:value={p.nom} /><Txt label="Rôle ou titre" bind:value={p.role} /></div>
 	<div class="small">
 		<Txt label="Nature" bind:value={p.type} options={TYPES_PNJ} />

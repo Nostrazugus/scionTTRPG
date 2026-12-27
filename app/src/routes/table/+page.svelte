@@ -236,7 +236,7 @@
 		e.preventDefault();
 		creating = true;
 		await act(async () => {
-			const row = await createCharacter(table!.id, me, newCharName);
+			const row = await createCharacter(table!.id, me, newCharName, members.find((m) => m.user_id === me)?.display_name ?? auth.displayName);
 			live?.pingPeople();
 			await goto(ficheHref(row));
 		});
@@ -634,7 +634,8 @@
 	}
 	.mj-members .who {
 		flex: 1;
-		min-width: 120px;
+		min-width: 80px;
+		overflow-wrap: anywhere;
 	}
 	.btn.small {
 		min-height: 40px;

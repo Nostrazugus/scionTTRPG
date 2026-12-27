@@ -40,6 +40,17 @@ test('la Sphère de Panthéon suit le Panthéon, seulement pour un porteur d’i
 	assert.equal(ownedEntries(codex, { divinitePantheon: pantheon.name } as never).size, 0);
 });
 
+test('le Panthéon et l’être dont le personnage descend sont à lui', () => {
+	for (const [tab, on, group, name] of [['divinites', 'ichorDivin', 'divinitePantheon', 'diviniteNom'], ['titans', 'titanide', 'titanPantheon', 'titanNom']]) {
+		const pantheons = of('pantheons');
+		const e = of(tab).find((x) => pantheons.some((p) => p.name === sphereOf(x)))!;
+		const owned = ownedEntries(codex, { [on]: true, [group]: sphereOf(e), [name]: e.name } as never);
+		assert.ok(owned.has(e.id), e.id);
+		assert.ok(owned.has(pantheons.find((p) => p.name === sphereOf(e))!.id), sphereOf(e));
+		assert.equal(ownedEntries(codex, { [group]: sphereOf(e), [name]: e.name } as never).size, 0, 'lignée éteinte');
+	}
+});
+
 test('deux entrées du même nom sont départagées par leur Sphère ou leur Magie', () => {
 	const seen = new Map<string, ReturnType<typeof of>>();
 	for (const e of [...of('dons'), ...of('sorts'), ...of('talents')]) {
@@ -87,7 +98,7 @@ test('une Sphère partagée par deux Panthéons revient à chacun et renvoie aux
 	assert.deepEqual(sphere.subParts.map((x) => x.to), ['pantheons/loa', 'pantheons/orisha']);
 	for (const { nom } of shared.pantheons) {
 		const lineage = { ichorDivin: true, divinitePantheon: nom };
-		assert.deepEqual([...ownedEntries(small, lineage as never)], [sphere.id], nom);
+		assert.deepEqual([...ownedEntries(small, lineage as never)], [`pantheons/${slug(nom)}`, sphere.id], nom);
 		assert.deepEqual(sphereItems(prepareSheet(lineage), shared).map((i) => i.name), ['Cheval/Gún'], nom);
 	}
 });

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import DiceScore from '#lib/fiche/DiceScore.svelte';
 	import { AGAIN, againText, outcome, plural, rollDice, threshold, thresholds } from '#lib/fiche/dice.ts';
 	import { tray } from '#lib/fiche/dice.svelte.ts';
@@ -15,12 +15,15 @@
 		/** Joueurs de la table, sans le MJ. */
 		players: Member[];
 		nameOf: (id: string) => string;
+		/** Réserve d'un PNJ touchée dans le registre : elle remplit le lanceur. */
+		ask?: { name: string; pool: number } | null;
 	}
-	let { feed, players, nameOf }: Props = $props();
+	let { feed, players, nameOf, ask = null }: Props = $props();
 
 	// « Moi seul » au départ : rien ne se montre par oubli.
 	const AUDIENCES: [Roll['audience'], string][] = [['mj', 'Moi seul'], ['tous', 'Tout le monde'], ['choix', 'Joueurs choisis']];
 	const usual = threshold('');
+	const MAX = 40;
 
 	let name = $state('');
 	let title = $state('');
@@ -68,6 +71,15 @@
 		goal = usual;
 		again = AGAIN.normal;
 	}
+	$effect(() => {
+		if (!ask) return;
+		const { name: who, pool: dice } = ask;
+		untrack(() => {
+			reset();
+			name = who;
+			pool = Math.min(MAX, dice);
+		});
+	});
 </script>
 
 <div class="mj" bind:this={box}>
@@ -80,10 +92,6 @@
 				{/if}
 				{#if failed}<p role="alert">Ce jet n’a pas pu être envoyé à la table : toi seul le vois.</p>{/if}
 			{/if}
-			<div class="duo">
-				<button type="button" class="btn" disabled={rolling} onclick={() => (last = null)}>Mêmes réglages</button>
-				<button type="button" class="btn" disabled={rolling} onclick={reset}>Nouveau jet</button>
-			</div>
 		</section>
 	{:else}
 		<div class="names">
@@ -91,7 +99,7 @@
 			<label class="field">Titre du jet <input type="text" maxlength="60" bind:value={title} placeholder="Facultatif" autocomplete="off" /></label>
 		</div>
 		<div class="settings">
-			<Stepper label="Nombre de dés" min={1} max={40} value={pool} color="var(--acc2)" onpick={(v) => (pool = v)} />
+			<Stepper label="Nombre de dés" min={1} max={MAX} value={pool} color="var(--acc2)" onpick={(v) => (pool = v)} />
 			<Stepper label="Difficulté" min={1} value={difficulty} onpick={(v) => (difficulty = v)} />
 			<Stepper label="Améliorations" value={enhancements} color="var(--good)" onpick={(v) => (enhancements = v)} />
 			<Stepper label="Complications" value={complications} color="var(--bad)" onpick={(v) => (complications = v)} />
@@ -113,12 +121,21 @@
 				{/each}
 			</fieldset>
 		{/if}
-		<button type="button" class="btn primary launch" disabled={audience === 'choix' && !viewers.length} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
 	{/if}
 	<details open>
 		<summary>Jets de la séance</summary>
 		<RollLog {feed} removable {nameOf} />
 	</details>
+	<div class="foot">
+		{#if last}
+			<div class="duo">
+				<button type="button" class="btn" disabled={rolling} onclick={() => (last = null)}>Mêmes réglages</button>
+				<button type="button" class="btn" disabled={rolling} onclick={reset}>Nouveau jet</button>
+			</div>
+		{:else}
+			<button type="button" class="btn primary launch" disabled={audience === 'choix' && !viewers.length} onclick={launch}>Lancer {plural(pool, 'dé')} <small>{thresholds(goal, again)}</small></button>
+		{/if}
+	</div>
 </div>
 
 <style>
@@ -209,6 +226,7 @@
 		accent-color: var(--acc);
 	}
 	.launch {
+		width: 100%;
 		flex-wrap: wrap;
 		min-height: 56px;
 		gap: 0 10px;

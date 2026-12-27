@@ -143,11 +143,11 @@ function ensureChanged(res: { error: Refusal | null; data: unknown[] | null }, w
 	if (!res.data || res.data.length === 0) throw new Error(`la base a refusé ${what}`);
 }
 
-/** Nouveau personnage, visible par défaut (choix d'Hugues). */
-export async function createCharacter(tableId: string, ownerId: string, name: string): Promise<CharacterRow> {
+/** Nouveau personnage, visible par défaut (choix d'Hugues). `player` : son pseudo à la table, déjà écrit sur la fiche. */
+export async function createCharacter(tableId: string, ownerId: string, name: string, player: string): Promise<CharacterRow> {
 	const { data, error } = await supabase
 		.from('characters')
-		.insert({ table_id: tableId, owner_id: ownerId, name: name.trim() || 'Nouveau Scion', visible: true, data: {} })
+		.insert({ table_id: tableId, owner_id: ownerId, name: name.trim() || 'Nouveau Scion', visible: true, data: { joueur: player } })
 		.select()
 		.single();
 	if (error) throw failure(error);

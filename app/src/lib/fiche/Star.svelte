@@ -20,7 +20,7 @@
 </script>
 
 {#if list && name}
-	<button type="button" class={{ on }} aria-pressed={on} aria-label={label} title={label} onclick={toggle}>{on ? '★' : '☆'}</button>
+	<button type="button" class={['star', { on }]} aria-pressed={on} aria-label={label} title={label} onclick={toggle}>{on ? '★' : '☆'}</button>
 {/if}
 
 <style>

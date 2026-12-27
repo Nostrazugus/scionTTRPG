@@ -46,9 +46,15 @@ export function ownedEntries(codex: Codex, d: FicheData): Set<string> {
 	for (const t of rows<Named>(d.talentsEchelle)) add('talents', t);
 	for (const t of rows<{ voie?: string; nom?: string }>(d.talentsSurnatAjoutes)) add('surnat', t, t.voie);
 
-	if (d.ichorDivin) addLinked('pantheons', d.divinitePantheon, 'Sphère de Panthéon');
-	if (d.titanide) addLinked('pantheons', d.titanPantheon, 'Sphère de Panthéon');
-	if (d.conscienceMythos) addLinked('pantheons', 'Mythos', 'Sphère de Panthéon');
+	/** Une ascendance : le Panthéon avec sa Sphère, et l'être dont le personnage descend. */
+	const addLineage = (pantheon: string | undefined, tab: 'divinites' | 'titans', name: string | undefined) => {
+		add('pantheons', pantheon);
+		addLinked('pantheons', pantheon, 'Sphère de Panthéon');
+		add(tab, name, pantheon);
+	};
+	if (d.ichorDivin) addLineage(d.divinitePantheon, 'divinites', d.diviniteNom);
+	if (d.titanide) addLineage(d.titanPantheon, 'titans', d.titanNom);
+	if (d.conscienceMythos) addLineage('Mythos', 'divinites', d.seigneurMythos);
 	for (const s of rows<Named>(d.spheres)) add('spheres', s);
 	for (const key of ['reliques', 'guides', 'sanctuaires']) for (const p of rows<{ spheres?: Named[] }>(d[key])) for (const s of rows<Named>(p.spheres)) add('spheres', s);
 	const royaumes = rows<{ sphere?: string; donSphere?: string; donNom?: string; talentType?: string; talentGroupe?: string; talentNom?: string }>(d.royaumes);
@@ -68,7 +74,9 @@ export function ownedEntries(codex: Codex, d: FicheData): Set<string> {
 	for (const x of rows<{ domaine?: string; nom?: string }>(d.techniquesChoisies)) add('techniques', x, x.domaine);
 
 	if (d.heritierDraconique) {
+		add('envolees', d.envolee as Named);
 		addLinked('envolees', d.envolee, 'Magie de Signature');
+		add('dragons', d.ancetreDraconique as Named, String(d.envolee ?? ''));
 		for (const x of rows<Named>(d.magieSignatureSorts)) add('sorts', x);
 		for (const m of rows<{ nom?: string; sorts?: Named[] }>(d.magiesDraconiques)) {
 			add('drakemagic', m);

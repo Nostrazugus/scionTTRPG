@@ -84,13 +84,15 @@
 
 <style>
 	.panel {
+		--pad: 20px;
+		--end: 20px;
 		position: fixed;
 		z-index: 25;
 		top: max(var(--from), calc(var(--bar-h) + 16px));
 		right: max(16px, env(safe-area-inset-right), var(--right));
 		bottom: calc(var(--bottom) + var(--nav-h));
 		width: var(--w);
-		padding: 20px;
+		padding: var(--pad) var(--pad) var(--end);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		display: flex;
@@ -106,6 +108,20 @@
 	}
 	.panel > :global(*) {
 		flex-shrink: 0;
+	}
+	/* Dernière ligne d'une fenêtre (class="foot") : elle reste en bas, pendant que le reste défile. */
+	.panel :global(.foot) {
+		position: sticky;
+		z-index: 2;
+		bottom: 0;
+		margin-inline: calc(-1 * var(--pad));
+		padding: 12px var(--pad) max(12px, var(--safe, 0px));
+		background: var(--panel);
+		border-top: 1px solid var(--line);
+	}
+	.panel:has(:global(.foot)) {
+		padding-bottom: 0;
+		scroll-padding-bottom: 96px;
 	}
 	header {
 		display: flex;
@@ -163,7 +179,9 @@
 		.panel {
 			top: calc(var(--bar-h) + 8px);
 			bottom: 8px;
-			padding: 12px 16px;
+			--pad: 16px;
+			--end: 12px;
+			padding-top: 12px;
 		}
 	}
 	@media (max-width: 640px) {
@@ -180,7 +198,8 @@
 			inset: auto 0 0;
 			width: auto;
 			max-height: 90dvh;
-			padding-bottom: max(20px, env(safe-area-inset-bottom));
+			--safe: env(safe-area-inset-bottom);
+			--end: max(20px, var(--safe));
 			border-width: 1px 0 0;
 			border-radius: 22px 22px 0 0;
 		}

@@ -25,6 +25,8 @@
 		/** Le bouton en haut à droite ; aucun dans un registre en lecture seule. */
 		action?: string | false;
 		onaction?: () => void;
+		/** Action secondaire : un petit signe discret, son nom au survol. */
+		icon?: string;
 		onopen: (id: string) => void;
 		empty: string;
 		/** Image de chaque élément, s'il en a une. */
@@ -32,7 +34,7 @@
 		/** Avant la liste. */
 		first?: Snippet;
 	}
-	let { title, items, modes, selected, action, onaction, onopen, empty, picture, first }: Props = $props();
+	let { title, items, modes, selected, action, onaction, icon, onopen, empty, picture, first }: Props = $props();
 	let mode = $state(0);
 	const groups = $derived.by(() => {
 		const { keep, group, parent = () => undefined } = modes[mode];
@@ -56,7 +58,7 @@
 </script>
 
 <nav class="card list" aria-label={title} {@attach fill}>
-	<div class="head"><h2>{title}</h2>{#if action}<button type="button" class="btn primary" onclick={onaction}>{action}</button>{/if}</div>
+	<div class="head"><h2>{title}</h2>{#if action && icon}<button type="button" class="icon" title={action} aria-label={action} onclick={onaction}>{icon}</button>{:else if action}<button type="button" class="btn primary" onclick={onaction}>{action}</button>{/if}</div>
 	<div class="row" role="group" aria-label="Ranger la liste">
 		{#each modes as m, i (m.label)}<button type="button" class={['btn', i === mode ? 'on' : 'quiet']} aria-pressed={i === mode} onclick={() => (mode = i)}>{m.label}</button>{/each}
 	</div>
@@ -86,6 +88,21 @@
 	.list {
 		padding: 20px;
 	}
+	.icon {
+		width: 44px;
+		height: 44px;
+		margin: -4px -8px -4px 0;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		font-size: 1.25rem;
+		color: var(--sub);
+		cursor: pointer;
+	}
+	.icon:hover {
+		color: var(--text);
+	}
 	.row {
 		gap: 6px;
 	}
@@ -102,6 +119,8 @@
 	@media (min-width: 761px) {
 		.list {
 			max-height: max(320px, calc(var(--room, 100vh) - 16px));
+			padding: 16px 20px;
+			gap: 12px;
 		}
 		.rows {
 			min-height: 0;

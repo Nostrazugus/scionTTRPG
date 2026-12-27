@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import '#lib/styles/fiche.css';
 	import '#lib/styles/registre.css';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -85,12 +86,40 @@
 		} catch {
 			// Navigation privée : il s'ouvrira sur l'Accueil.
 		}
+		void goto(itemUrl(to, item), { reset: false });
+	}
+	function itemUrl(to: string, item: string) {
 		const url = new URL(page.url.href);
 		url.searchParams.set('vue', to);
 		if (item) url.searchParams.set('id', item);
 		else url.searchParams.delete('id');
-		void goto(`${url.pathname}${url.search}`, { reset: false });
+		return `${url.pathname}${url.search}`;
 	}
+	/** Dernier élément vu dans chaque onglet de cette table : sur ordinateur, l'onglet se rouvre dessus. */
+	const SEEN = 'scion-registre-vus';
+	function readSeen(): Record<string, Record<string, string>> {
+		try {
+			return JSON.parse(localStorage.getItem(SEEN) ?? '{}') ?? {};
+		} catch {
+			return {};
+		}
+	}
+	let seen = readSeen();
+	const wide = new MediaQuery('(min-width: 761px)', true);
+	$effect(() => {
+		if (!c || !id || c.item(id)?.kind !== view || seen[c.table.id]?.[view] === id) return;
+		seen = { ...seen, [c.table.id]: { ...seen[c.table.id], [view]: id } };
+		try {
+			localStorage.setItem(SEEN, JSON.stringify(seen));
+		} catch {
+			// Navigation privée : retenu le temps de la visite.
+		}
+	});
+	const lastSeen = (to: string) => {
+		const x = wide.current && c ? seen[c.table.id]?.[to] : '';
+		return x && c?.item(x)?.kind === to ? x : '';
+	};
+	const enter = (to: string) => go(to, lastSeen(to));
 	/** Où l'on en était dans chaque liste : sur téléphone, ce qu'on ouvre la remplace, et on y revient ensuite. */
 	const left: Record<string, number> = {};
 	let before = '';
@@ -105,6 +134,8 @@
 		else if ((body?.getBoundingClientRect().top ?? 0) < 0) body!.scrollIntoView();
 	});
 
+	/** Réserve d'un PNJ à lancer. */
+	let ask = $state.raw<{ name: string; pool: number } | null>(null);
 	let c = $state.raw<Campaign | null>(null);
 	setRemover(() => c?.editor);
 	let status = $state<'loading' | 'ready' | 'missing' | 'refused' | 'error'>('loading');
@@ -123,13 +154,16 @@
 			if (!table) return void (status = 'missing');
 			// La base refuse aussi : le registre n'est lisible que par le MJ.
 			if (table.created_by !== user) return void (status = 'refused');
-			const made = await Campaign.open(table, user, new LiveTrack(table.id, true), go, () => wins.show('initiative'));
+			const made = await Campaign.open(table, user, new LiveTrack(table.id, true), go, () => wins.show('initiative'), (name, pool) => { ask = { name, pool }; wins.show('des'); });
 			await made.initiative.load();
 			if (left) return made.editor.close();
 			const last = lastTab();
 			start = made.initiative.track ? 'direct' : known(last) ? last : 'accueil';
 			c = opened = made;
 			status = 'ready';
+			// Revenu au registre sans rien demander : le dernier élément vu de cet onglet se rouvre.
+			const back = !id && lastSeen(view);
+			if (back) void goto(itemUrl(view, back), { reset: false, replaceState: true });
 			loadScionData().then((d) => (made.lists = d.lists), () => {});
 		}).catch((e: Error) => {
 			if (left) return;
@@ -200,29 +234,27 @@
 		{:else if status === 'missing'}<p class="info">Cette table est introuvable.</p>
 		{:else}<LoadError what="Impossible d’ouvrir le registre" {error} retry={() => retry++} />{/if}
 	{:else}
-		<header>
-			<div class="ident">
-				<p class="eyebrow">Registre du MJ</p>
+		<div class="top" bind:this={strip}>
+			<header>
 				<h1>{c.data.meta.titre || c.table.name}</h1>
-			</div>
-			<label class="pick field"><span class="sr">Partie du registre</span><select value={view} onchange={(e) => go(e.currentTarget.value)}>{#each tabs as t (t.id)}<option value={t.id}>{t.label}{'badge' in t ? ` · ${t.badge} à voir` : ''}</option>{/each}</select></label>
-			{#if c.archived && !c.editor.unsaved}<p class="chip" role="status">Lecture seule</p>{:else}<SavePill status={c.editor.status} />{/if}
-			<Search {c} />
-		</header>
-		{#if c.archived}<p class="info">Cette table est archivée : le registre est en lecture seule. Tu peux la réactiver dans les réglages de la Table.</p>{/if}
-		<div bind:this={strip}>
-			<Strip {c}>
-				{#if !c.archived}
+				<label class="pick field"><span class="sr">Partie du registre</span><select value={view} onchange={(e) => enter(e.currentTarget.value)}>{#each tabs as t (t.id)}<option value={t.id}>{t.label}{'badge' in t ? ` · ${t.badge} à voir` : ''}</option>{/each}</select></label>
+				{#if c.archived && !c.editor.unsaved}<p class="chip" role="status">Lecture seule</p>{:else}<SavePill status={c.editor.status} />{/if}
+				<Search {c} />
+			</header>
+			<Strip {c} />
+			<div class="tabs"><AnimatedTabs items={tabs} value={view} label="Parties du registre" variant="underline" idPrefix="registre" panel="registre-panel" onchange={enter} /></div>
+			{#if !c.archived}
+				<div class="tools">
 					{#each tools.toReversed() as t (t.id)}<button type="button" class={['btn', { on: wins.has(t.id) || (t.id === 'initiative' && c.initiative.track) }]} aria-expanded={wins.has(t.id)} onclick={() => wins.toggle(t.id)}>{t.label}</button>{/each}
-				{/if}
-			</Strip>
+				</div>
+			{/if}
 		</div>
-		<div class="tabs"><AnimatedTabs items={tabs} value={view} label="Parties du registre" variant="underline" idPrefix="registre" panel="registre-panel" onchange={(t) => go(t)} /></div>
+		{#if c.archived}<p class="info">Cette table est archivée : le registre est en lecture seule. Tu peux la réactiver dans les réglages de la Table.</p>{/if}
 		{#if c.missing}<p class="info" role="alert">{c.missing} <button type="button" class="go" onclick={() => c?.reload()}>Réessayer</button></p>{/if}
 
 		<div class="body" role="tabpanel" id="registre-panel" aria-labelledby="registre-{view}" bind:this={body}>
 			{#if view === 'accueil'}<HomeTab {c} {sheetHref} />
-			{:else if view === 'direct'}<DirectTab {c} {sheetHref} />
+			{:else if view === 'direct'}<DirectTab {c} {feed} {sheetHref} />
 			{:else if view === 'seances'}<SeancesTab {c} {id} {journalHref} editing={open} {onedit} />
 			{:else if view === 'scenes'}<ScenesTab {c} {id} editing={open} {onedit} />
 			{:else if view === 'quetes'}<QuetesTab {c} {id} editing={open} {onedit} />
@@ -245,8 +277,8 @@
 			</FloatPanel>
 		{/if}
 		{#if wins.has('des') && feed}
-			<FloatPanel title="Lanceur de dés" what="le lanceur" top={wins.top} bottom={16} right={wins.right('des')} place={tray.prefs.placeMj} onplace={(at) => tray.setPref('placeMj', at)} onclose={() => wins.close('des')}>
-				<MjDice {feed} players={c.members.filter((m) => m.user_id !== me)} nameOf={c.nameOf} />
+			<FloatPanel title="Lanceur de dés" what="le lanceur" top={wins.top} bottom={16} right={wins.right('des')} place={tray.prefs.placeMj} onplace={(at) => tray.setPref('placeMj', at)} onclose={() => { wins.close('des'); ask = null; }}>
+				<MjDice {feed} {ask} players={c.members.filter((m) => m.user_id !== me)} nameOf={c.nameOf} />
 			</FloatPanel>
 		{/if}
 		{#if wins.has('initiative')}
@@ -261,23 +293,59 @@
 	.page {
 		--foot: 96px;
 		margin: 0 auto;
-		padding: clamp(20px, 3vw, 40px) var(--page-pad) var(--foot);
-		gap: 20px;
+		padding: 20px var(--page-pad) var(--foot);
+		gap: 16px;
+	}
+	/* Titre, réserves, onglets et outils : deux lignes sur ordinateur, trois si la place manque. */
+	.top {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 10px 24px;
+	}
+	header,
+	.tabs {
+		grid-column: 1 / -1;
+		min-width: 0;
 	}
 	header {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 10px;
+		gap: 10px 16px;
 	}
-	.ident {
-		margin-right: auto;
-		min-width: 0;
+	.tabs {
+		order: 1;
+	}
+	.tools {
+		display: flex;
+		gap: 8px;
 	}
 	h1 {
-		font-size: clamp(1.625rem, 4vw, 2.125rem);
+		flex: 0 1 auto;
+		min-width: 0;
+		margin-right: auto;
+		font-size: 1.625rem;
 		line-height: 1.2;
-		overflow-wrap: anywhere;
+		overflow: hidden;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+	@media (min-width: 1200px) {
+		.top {
+			display: flex;
+			flex-wrap: wrap;
+		}
+		header {
+			flex: 1 1 440px;
+		}
+		.tabs {
+			flex: 1 1 700px;
+		}
+		.tools {
+			order: 1;
+		}
 	}
 	.body {
 		display: flex;
@@ -303,12 +371,19 @@
 		}
 		header {
 			position: relative;
-			flex-wrap: nowrap;
+			gap: 10px;
 		}
-		.tabs {
+		.top {
+			display: flex;
+			flex-direction: column;
+			align-items: stretch;
+			gap: 14px;
+		}
+		.tabs,
+		.tools {
 			display: none;
 		}
-		.ident {
+		h1 {
 			position: absolute;
 			width: 1px;
 			height: 1px;
