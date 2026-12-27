@@ -9,7 +9,7 @@
 	import { account } from '#lib/codex/account.svelte.ts';
 	import { ownedEntries } from '#lib/codex/owned.ts';
 	import AccountBar from '#lib/codex/AccountBar.svelte';
-	import { makeLinker } from '#lib/codex/links.ts';
+	import { fromHash, makeLinker } from '#lib/codex/links.ts';
 	import { makeNames } from '#lib/codex/names.ts';
 	import { correct, DEFAULT_OPTIONS, makeMatcher, makeVocabulary, parseQuery, unique, type Query, type Term } from '#lib/codex/search.ts';
 	import EntryView from '#lib/codex/EntryView.svelte';
@@ -39,6 +39,7 @@
 		const table = untrack(() => page.url.searchParams.get('table') ?? '');
 		untrack(() => account.load(me, table));
 	});
+	$effect(() => account.follow());
 	// Table changée dans la barre.
 	const askedTable = $derived(page.url.searchParams.get('table') ?? '');
 	$effect(() => {
@@ -56,7 +57,7 @@
 	const linker = $derived(codex && makeLinker(codex));
 
 	/* ---------- Où on est : #onglet, #onglet/entrée, ou deux entrées comparées #a~b ---------- */
-	const address = $derived(decodeURIComponent(page.url.hash.slice(1)).split('~'));
+	const address = $derived(fromHash(page.url.hash).split('~'));
 	const hash = $derived(address[0]);
 	const second = $derived(address[1] === hash ? undefined : codex?.entries.get(address[1]));
 	const other = $derived(second && !concealed(second) ? second : undefined);

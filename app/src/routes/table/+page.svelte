@@ -69,7 +69,7 @@
 	const journalHref = $derived(table ? `${resolve('/journal')}?table=${encodeURIComponent(table.code)}` : '');
 
 	async function load(c: string) {
-		const t = await getTableByCode(latestCode(c));
+		const t = await getTableByCode(untrack(() => latestCode(c)));
 		if (c !== code) return;
 		if (!t) return void (status = 'missing');
 		table = t;

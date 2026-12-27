@@ -1,3 +1,5 @@
+import { fromHash } from './links.ts';
+
 /** Le Codex en fenêtre flottante au-dessus de la fiche. */
 class CodexFloat {
 	open = $state(false);
@@ -21,5 +23,5 @@ export const codexFloat = new CodexFloat();
 export function toFloat(e: MouseEvent & { currentTarget: HTMLAnchorElement }) {
 	if (e.ctrlKey || e.metaKey || e.shiftKey) return;
 	e.preventDefault();
-	codexFloat.show(decodeURIComponent(e.currentTarget.hash.slice(1)));
+	codexFloat.show(fromHash(e.currentTarget.hash));
 }
