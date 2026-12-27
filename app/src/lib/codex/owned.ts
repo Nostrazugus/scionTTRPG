@@ -1,4 +1,5 @@
 import type { FicheData } from '#lib/fiche/types.ts';
+import { openTalentSlots } from '../fiche/rules.ts';
 import { slug, type Codex, type Entry } from './catalog.ts';
 
 type Named = string | { nom?: string; name?: string } | null | undefined;
@@ -30,9 +31,12 @@ export function ownedEntries(codex: Codex, d: FicheData): Set<string> {
 			for (const l of e.sections.find((s) => s.label === label)?.links ?? []) if (l.to) out.add(l.to);
 	};
 
-	// Un Talent au-delà du niveau reste écrit dans la fiche, mais n'est plus acquis.
+	// Un Talent dont l'emplacement est fermé reste écrit dans la fiche, mais n'est plus acquis.
 	const addTalents = (v: Vocation | undefined) => {
-		for (const t of rows<Named>(v?.talents?.slice(0, v.level))) add('talents', t, v?.name);
+		const talents = (Array.isArray(v?.talents) ? v.talents : []).map(nameOf);
+		const name = v?.name ?? '';
+		const immortal = (t: string) => !!index.get(`talents/${slug(t ?? '')}`)?.some((e) => [name, 'Immortel'].every((x) => e.sub.split(' · ').includes(x)));
+		for (const i of openTalentSlots({ level: Number(v?.level) || 0, name, talents }, immortal)) add('talents', talents[i], name);
 	};
 	for (const v of rows<Vocation>(d.vocations)) {
 		add('vocations', v.name);

@@ -35,10 +35,9 @@
 	const targets = $derived(characters.filter((c) => d.chosen.includes(c.id)));
 	const all = $derived(targets.length === characters.length);
 	const gains = $derived(characters.flatMap((c) => ((d.amounts[c.id] ?? 0) > 0 ? [{ character: c.id, content: { kind: 'xp' as const, amount: Math.floor(d.amounts[c.id]!), label: d.label.trim() } }] : [])));
-	function everyone(e: Event & { currentTarget: HTMLInputElement }) {
-		const n = e.currentTarget.valueAsNumber;
-		d.amounts = Object.fromEntries(characters.map((c) => [c.id, Number.isNaN(n) ? null : n]));
-	}
+	/** « La même XP pour tous » : remplit la case de chacun. */
+	let same = $state<number | null>(null);
+	const everyone = () => (d.amounts = Object.fromEntries(characters.map((c) => [c.id, same])));
 
 	async function run(fn: () => Promise<void>, ok: string) {
 		busy = true;
@@ -74,6 +73,7 @@
 		void run(async () => {
 			await sendTo(tableId, gains);
 			d.amounts = {};
+			same = null;
 			d.label = '';
 		}, `XP envoyée à ${names(gains.map((g) => g.character))}.`);
 	}
@@ -127,7 +127,7 @@
 		<form onsubmit={sendXp}>
 			<div class="two">
 				<label class="field">Séance <input type="text" bind:value={d.label} maxlength="120" placeholder="Séance 12" /></label>
-				<label class="field">La même XP pour tous <input type="number" min="0" max="999" inputmode="numeric" placeholder="0" oninput={everyone} /></label>
+				<label class="field">La même XP pour tous <input type="number" min="0" max="999" inputmode="numeric" placeholder="0" bind:value={same} oninput={everyone} /></label>
 			</div>
 			<fieldset class="amounts">
 				<legend>Ou joueur par joueur</legend>

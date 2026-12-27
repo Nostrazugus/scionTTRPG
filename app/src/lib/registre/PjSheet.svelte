@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { openTalents } from '#lib/fiche/powers.ts';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { attributes, bonds, conditions, deeds, levelText, playerNotes, privileges, skills, stats, wounds, type Pj } from './pj.ts';
 
@@ -42,7 +43,7 @@
 	<details>
 		<summary>Pouvoirs et Privilèges</summary>
 		<div class="stack">
-			{#each vocations as v, i (i)}<p>{v.name} {v.level || ''} <span class="sub">{v.talents.filter(Boolean).join(', ')}</span></p>{/each}
+			{#each vocations as v, i (i)}<p>{v.name} {v.level || ''} <span class="sub">{openTalents(v, c.lists).join(', ')}</span></p>{/each}
 			{#if spheres.length}<p>Sphères <span class="sub">{spheres.join(', ')}</span></p>{/if}
 			{#each privileges(s) as x, i (i)}<p>{x.kind} {x.level || ''} <span class="sub">{x.name}</span></p>{/each}
 		</div>

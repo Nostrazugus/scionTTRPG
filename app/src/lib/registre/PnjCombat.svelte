@@ -48,8 +48,8 @@
 	<p class="sub">{[p.antArch, copies(p) > 1 && `${copies(p)} exemplaires`, p.antLeg && `Légende ${p.antLeg}`, p.antDrive && `« ${p.antDrive} »`].filter(Boolean).join(' · ')}</p>
 	<div class="small">{#each FIGURES as [key, label] (key)}{#if p[key]}<div class="stat">{label} <b>{p[key]}</b></div>{/if}{/each}</div>
 	{#if p.antPrimUse || p.antSecUse}<p class="sub">{[p.antPrimUse && `Primaire : ${p.antPrimUse}.`, p.antSecUse && `Secondaire : ${p.antSecUse}.`].filter(Boolean).join(' ')}</p>{/if}
-	<Health {p} title />
-	{#if p.antDegs.some(Boolean)}<button type="button" class="btn quiet heal" onclick={() => (p.antDegs = [])}>Tout soigner</button>{/if}
+	<Health {p} title locked={c.archived} />
+	{#if p.antDegs.some(Boolean) && !c.archived}<button type="button" class="btn quiet heal" onclick={() => (p.antDegs = [])}>Tout soigner</button>{/if}
 	{#if p.antQual.length || p.antEcl.length}<div class="two">{@render powers('Qualités', 'qualites', p.antQual)}{@render powers('Éclats', 'eclats', p.antEcl)}</div>{/if}
 	{#if p.antNotes}<p class="prose">{p.antNotes}</p>{/if}
 </section>

@@ -64,16 +64,23 @@ export function add(t: Track, entry: Entry): Track {
 	const [fighter, slot] = make(entry);
 	return { ...t, fighters: [...t.fighters, fighter], slots: insert(t.slots, slot) };
 }
+/** L'emplacement en cours recule : le tour passe à celui qui prend sa place, le premier à n'avoir pas encore joué. */
+function reorder(t: Track, slots: Slot[]): Track {
+	const i = position(t);
+	const back = slots.findIndex((s) => s.id === t.current) > i;
+	return { ...t, slots, current: back ? slots[i].id : t.current };
+}
 export function setScore(t: Track, slot: string, score: number): Track {
 	const s = { ...t.slots.find((x) => x.id === slot)!, score };
-	return { ...t, slots: insert(t.slots.filter((x) => x.id !== slot), s) };
+	const slots = insert(t.slots.filter((x) => x.id !== slot), s);
+	return slot === t.current ? reorder(t, slots) : { ...t, slots };
 }
 export function move(t: Track, slot: string, by: -1 | 1): Track {
 	const slots = [...t.slots];
 	const i = slots.findIndex((s) => s.id === slot);
 	if (!slots[i + by]) return t;
 	[slots[i], slots[i + by]] = [slots[i + by], slots[i]];
-	return { ...t, slots };
+	return slot === t.current ? reorder(t, slots) : { ...t, slots };
 }
 /** Le combattant quitte le combat avec son emplacement. S'il ne reste personne, la piste est finie. */
 export function leave(t: Track, slot: string): Track | null {

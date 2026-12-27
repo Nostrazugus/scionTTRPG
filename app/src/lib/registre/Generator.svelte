@@ -161,8 +161,10 @@
 					</div>
 				</details>
 				<div class="row">
+					{#if !c.archived}
 					<button type="button" class="btn primary" onclick={() => save()}>Enregistrer comme PNJ</button>
-					{#if !c.archived}<button type="button" class="btn" onclick={() => save(true)}>Enregistrer et mettre en initiative</button>{/if}
+					<button type="button" class="btn" onclick={() => save(true)}>Enregistrer et mettre en initiative</button>
+					{/if}
 				</div>
 			</section>
 			<section class="card">

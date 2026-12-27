@@ -3,7 +3,7 @@
 	import Bloc, { type Fact } from './Bloc.svelte';
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
-	import { setRang } from './rules.ts';
+	import { applyChemins, setRang } from './rules.ts';
 	import type { RangTier } from './sections.ts';
 	import { ORIGINES } from './sheet.ts';
 	import { RANG_LABELS } from './types.ts';
@@ -97,7 +97,7 @@
 
 <div class="switches">
 	{#each SWITCHES as s (s.key)}
-		<button type="button" class="switch" role="switch" aria-checked={d[s.key]} style="--c: {s.color}" onclick={() => (d[s.key] = !d[s.key])}>
+		<button type="button" class="switch" role="switch" aria-checked={d[s.key]} style="--c: {s.color}" onclick={() => { d[s.key] = !d[s.key]; applyChemins(d); }}>
 			<span class="knob" aria-hidden="true"></span>{s.label}
 		</button>
 	{/each}

@@ -11,19 +11,27 @@ export class LiveTrack {
 	#at = 0;
 	#saving = false;
 	#dirty = false;
+	#started = false;
+	#timer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(tableId: string, mj: boolean) {
 		this.#table = tableId;
 		this.#mj = mj;
 	}
 	start(): () => void {
+		this.#started = true;
 		const stop = watchTrack(this.#table, this.#mj, (s) => this.#receive(s), () => void this.load());
 		const onvisible = () => document.visibilityState === 'visible' && void this.load();
+		const ononline = () => void this.load();
 		void this.load();
 		document.addEventListener('visibilitychange', onvisible);
+		addEventListener('online', ononline);
 		return () => {
+			this.#started = false;
+			clearTimeout(this.#timer);
 			stop();
 			document.removeEventListener('visibilitychange', onvisible);
+			removeEventListener('online', ononline);
 		};
 	}
 	#receive(s: Saved) {
@@ -46,6 +54,7 @@ export class LiveTrack {
 	async #save() {
 		if (this.#saving) return;
 		this.#saving = true;
+		clearTimeout(this.#timer);
 		try {
 			while (this.#dirty) {
 				this.#dirty = false;
@@ -55,6 +64,8 @@ export class LiveTrack {
 		} catch (e) {
 			this.#dirty = true;
 			this.error = `Les joueurs ne voient pas ce changement : ${(e as Error).message}.`;
+			// Sans attendre le prochain geste du MJ.
+			if (this.#started) this.#timer = setTimeout(() => void this.#save(), 5000);
 		}
 		this.#saving = false;
 	}

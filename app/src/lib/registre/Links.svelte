@@ -44,9 +44,9 @@
 <section class="card">
 	<div class="head">
 		<h2>Liens</h2>
-		<button type="button" class="btn quiet" aria-expanded={adding} onclick={() => (adding = !adding)}>{adding ? 'Annuler' : 'Ajouter'}</button>
+		{#if !c.archived}<button type="button" class="btn quiet" aria-expanded={adding} onclick={() => (adding = !adding)}>{adding ? 'Annuler' : 'Ajouter'}</button>{/if}
 	</div>
-	{#if adding}
+	{#if adding && !c.archived}
 		<div class="stack">
 			<label class="field">Nature du lien <input type="text" bind:value={draft.note} placeholder="Rival, son repaire, lui doit une faveur…" autocomplete="off" /></label>
 			{@render strength(draft.destin, (n) => (draft.destin = n))}
@@ -64,8 +64,8 @@
 						{#if lien.note}<span class="sub">{lien.note}</span>{/if}
 					</div>
 					{@render marks(lien, KINDS[item.kind].one)}
-					<button type="button" class="btn quiet" aria-expanded={open === item.id} aria-label="Modifier le lien avec {item.title}" onclick={() => (open = open === item.id ? '' : item.id)}>{open === item.id ? 'Fermer' : 'Modifier'}</button>
-					{#if open === item.id}
+					{#if !c.archived}<button type="button" class="btn quiet" aria-expanded={open === item.id} aria-label="Modifier le lien avec {item.title}" onclick={() => (open = open === item.id ? '' : item.id)}>{open === item.id ? 'Fermer' : 'Modifier'}</button>{/if}
+					{#if open === item.id && !c.archived}
 						<div class="edit stack">
 							<label class="field">Nature du lien <input type="text" value={lien.note} oninput={(e) => change(item.id, { note: e.currentTarget.value })} autocomplete="off" /></label>
 							{@render strength(lien.destin ?? 0, (n) => change(item.id, { destin: n }))}

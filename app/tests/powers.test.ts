@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDominion, allPowers, dominionChoices, dominionOf, powerKey, removeDominion, spherePowers, sphereItems, themes } from '../src/lib/fiche/powers.ts';
+import { addDominion, allPowers, dominionChoices, dominionOf, linkedTalents, powerKey, removeDominion, spherePowers, sphereItems, themes } from '../src/lib/fiche/powers.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
 
 const lists = {
@@ -51,4 +51,11 @@ test('un pouvoir étoilé se retrouve par sa clé, avec son texte', () => {
 		[powerKey('Talent', 'Ailé', 'Pennes'), 'Talent · Ailé', 'Des plumes.'],
 		[powerKey('Don', 'Ciel', 'Orage'), 'Don · Ciel · 1 Légende', 'Il tonne.']
 	]);
+});
+
+test('un Talent dont l’emplacement est fermé ne compte plus, sur la fiche comme chez un Guide', () => {
+	const lists = { talents: [{ vocation: 'Sage', nom: 'Éternel', niveau: 'Immortel' }] };
+	const names = (level: number, talents: string[]) => linkedTalents(prepareSheet({ vocations: [{ name: 'Sage', level, talents }], guides: [{ vocation: { name: 'Sage', level: 1, talents: ['g1', 'g2'] } }] }), lists).map((t) => t.nom);
+	assert.deepEqual(names(1, ['a', 'b']), ['a', 'g1']);
+	assert.deepEqual(names(3, ['Éternel', 'b', 'c']), ['Éternel', 'b', 'g1']);
 });

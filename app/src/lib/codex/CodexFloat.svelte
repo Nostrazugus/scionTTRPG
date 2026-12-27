@@ -8,7 +8,7 @@
 	import type { Codex, Entry } from './catalog.ts';
 	import EntryView from './EntryView.svelte';
 	import { codexFloat } from './float.svelte.ts';
-	import { makeLinker } from './links.ts';
+	import { fromHash, makeLinker } from './links.ts';
 	import { makeNames } from './names.ts';
 	import { ownedEntries } from './owned.ts';
 	import { DEFAULT_OPTIONS, makeMatcher, parseQuery, type Query } from './search.ts';
@@ -32,6 +32,8 @@
 		const asked = table;
 		untrack(() => void (account.userId === me ? asked && account.useTable(asked) : account.load(me, asked)));
 	});
+
+	$effect(() => account.follow());
 
 	let text = $state('');
 	let panel: HTMLElement | undefined = $state();
@@ -69,7 +71,7 @@
 		const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
 		if (!link) return;
 		e.preventDefault();
-		const id = decodeURIComponent(link.getAttribute('href')!.slice(1));
+		const id = fromHash(link.getAttribute('href')!);
 		if (e.ctrlKey || e.metaKey || e.shiftKey) return void window.open(`${href}#${id}`, '_blank', 'noopener');
 		text = '';
 		codexFloat.show(id);

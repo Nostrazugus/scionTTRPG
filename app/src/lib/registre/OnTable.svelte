@@ -24,7 +24,7 @@
 		{/if}
 	</div>
 {/if}
-{#if on && g.crossed}
+{#if on && g.crossed && !c.archived}
 	<div class="box on stack" role="alert">
 		<p>{g.crossed.updated_by === c.me ? 'Tu as' : `${c.nameOf(g.crossed.updated_by ?? '')} a`} écrit un autre texte sur la Table :</p>
 		<blockquote class="prose">{g.crossed.body || '(texte vidé)'}</blockquote>

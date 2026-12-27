@@ -1,3 +1,6 @@
+/** AAAA-MM-JJ, à l'heure de cet appareil. */
+export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
 const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
 	['year', 365 * 24 * 3600],

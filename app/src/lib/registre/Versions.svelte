@@ -69,7 +69,7 @@
 					{:else}
 						<div class="row">
 							{#if !c.archived}<button type="button" class="btn quiet" disabled={busy} aria-label="Revenir à la version du {when(v.created_at)}" onclick={() => (asking = v.id)}>Revenir à celle-ci</button>{/if}
-							{#if v.kind === 'nommee'}<RemoveButton what="la version {v.label}" onremove={() => run('Version non supprimée', () => deleteVersion(v.id))} />{/if}
+							{#if v.kind === 'nommee' && !c.archived}<RemoveButton what="la version {v.label}" onremove={() => run('Version non supprimée', () => deleteVersion(v.id))} />{/if}
 						</div>
 					{/if}
 				</li>

@@ -71,6 +71,9 @@ class CodexAccount {
 	/** Faux tant que le script Supabase du lot 3 n'est pas passé. */
 	installed = $state(true);
 	error = $state('');
+	/** Table demandée à l'ouverture. */
+	#asked = '';
+	#filling = false;
 
 	/** Celui de la barre du haut, qui le tient à jour. */
 	character = $state.raw<CharacterRow | undefined>();
@@ -91,13 +94,17 @@ class CodexAccount {
 		return kind === 'codex_favorites' || kind === 'codex_notes' ? { column: 'user_id', id: this.userId } : { column: 'table_id', id: this.tableId };
 	}
 
-	/** Lecture qui n'empêche jamais d'ouvrir le Codex. */
-	async #try(fn: () => Promise<void>) {
+	/** Lecture qui n'empêche jamais d'ouvrir le Codex. Vrai si elle a marché. */
+	async #try(fn: () => Promise<boolean | void>): Promise<boolean> {
 		try {
-			await fn();
+			return (await fn()) ?? true;
 		} catch (e) {
-			if (e instanceof NotInstalled) this.installed = false;
-			else this.error = `Favoris, notes ou réglages non chargés : ${(e as Error).message}.`;
+			if (e instanceof NotInstalled) {
+				this.installed = false;
+				return true;
+			}
+			this.error = `Favoris, notes ou réglages non chargés : ${(e as Error).message}.`;
+			return false;
 		}
 	}
 
@@ -108,15 +115,33 @@ class CodexAccount {
 		this.tableId = '';
 		this.reports = [];
 		this.rows = { codex_favorites: {}, codex_notes: {}, codex_house_rules: {}, codex_hidden: {} };
-		if (!userId) return;
+		this.#asked = tableId;
+		if (userId) await this.#fill(userId);
+	}
+	/** À appeler dans un $effect : ce qui n'a pas pu être lu l'est au retour du réseau, sans vider l'écran. */
+	follow(): () => void {
+		const retry = () => {
+			if (this.error && this.userId && !this.#filling && navigator.onLine && document.visibilityState === 'visible') void this.#fill(this.userId);
+		};
+		const timer = setInterval(retry, 15_000);
+		addEventListener('online', retry);
+		document.addEventListener('visibilitychange', retry);
+		return () => {
+			clearInterval(timer);
+			removeEventListener('online', retry);
+			document.removeEventListener('visibilitychange', retry);
+		};
+	}
+	async #fill(userId: string) {
 		const mine = () => this.userId === userId;
-		await Promise.all([
+		this.#filling = true;
+		const done = await Promise.all([
 			this.#try(async () => {
 				const list = await listMyTables(userId);
 				if (!mine()) return;
 				this.tables = list;
-				const wanted = tableId || read(TABLE);
-				await this.setTable((list.find((t) => t.id === wanted || t.code === wanted) ?? (list.length === 1 ? list[0] : undefined))?.id ?? '');
+				const wanted = this.tableId || this.#asked || read(TABLE);
+				return this.setTable((list.find((t) => t.id === wanted || t.code === wanted) ?? (list.length === 1 ? list[0] : undefined))?.id ?? '');
 			}),
 			this.#try(async () => {
 				const [favorites, notes] = await Promise.all((['codex_favorites', 'codex_notes'] as const).map((k) => listAttached(k, { column: 'user_id', id: userId })));
@@ -125,22 +150,27 @@ class CodexAccount {
 				this.rows.codex_notes = byEntry(notes);
 			})
 		]);
+		this.#filling = false;
+		if (mine() && done.every(Boolean)) this.error = '';
 	}
 
 	/** Table demandée par l'adresse (code ou identifiant), une fois les tables connues. */
 	async useTable(asked: string) {
 		const t = this.tables.find((x) => x.id === asked || x.code === asked);
-		if (t && t.id !== this.tableId) await this.setTable(t.id);
+		if (!t) this.#asked = asked;
+		else if (t.id !== this.tableId) await this.setTable(t.id);
 	}
 
-	async setTable(id: string) {
+	async setTable(id: string): Promise<boolean> {
+		if (id !== this.tableId) {
+			this.rows.codex_house_rules = {};
+			this.rows.codex_hidden = {};
+			this.reports = [];
+		}
 		this.tableId = id;
 		write(TABLE, id);
-		this.rows.codex_house_rules = {};
-		this.rows.codex_hidden = {};
-		this.reports = [];
-		if (!id) return;
-		await this.#try(async () => {
+		if (!id) return true;
+		return this.#try(async () => {
 			const [rules, hidden, reports] = await Promise.all([
 				listAttached('codex_house_rules', { column: 'table_id', id }),
 				listAttached('codex_hidden', { column: 'table_id', id }),

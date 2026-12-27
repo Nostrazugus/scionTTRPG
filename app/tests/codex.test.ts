@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCodex } from '../src/lib/codex/catalog.ts';
-import { makeLinker } from '../src/lib/codex/links.ts';
+import { fromHash, makeLinker } from '../src/lib/codex/links.ts';
 import { correct, DEFAULT_OPTIONS, formatQuery, highlight, makeMatcher, makeVocabulary, parseQuery, type SearchOptions } from '../src/lib/codex/search.ts';
 
 const { meta, ...lists } = JSON.parse(readFileSync(new URL('../static/data/scion-data.json', import.meta.url), 'utf8'));
@@ -116,4 +116,9 @@ test('termes de règles et entrées cités dans un texte', () => {
 				pos = m.end;
 			}
 		}
+});
+
+test('une adresse abîmée ne bloque pas le Codex', () => {
+	assert.equal(fromHash('#dons/%C3%A9clair'), 'dons/éclair');
+	assert.equal(fromHash('#dons/%E9'), 'dons/%E9');
 });

@@ -61,7 +61,11 @@ export class AutoSaver<D extends object, R = D> {
 	/** Conflit : les champs à choisir ; vide, c'est tout ou rien. */
 	choices = $state.raw<(Choice & { key: string })[]>([]);
 
-	readonly editable: boolean;
+	/** Peut changer en cours de route : une table qu'on archive. */
+	readonly #can: () => boolean;
+	get editable() {
+		return this.#can();
+	}
 	readonly #source: Source<D, R>;
 	/** Contenu de la base tel que nous le connaissons, et le même une fois préparé. */
 	#known: Version<R> & { prepared: string };
@@ -71,11 +75,11 @@ export class AutoSaver<D extends object, R = D> {
 	#saving = false;
 	#closed = false;
 
-	constructor(source: Source<D, R>, first: Version<R>, editable: boolean) {
-		this.editable = editable;
+	constructor(source: Source<D, R>, first: Version<R>, editable: boolean | (() => boolean)) {
+		this.#can = typeof editable === 'function' ? editable : () => editable;
 		this.#source = source;
 		const start = source.prepare(first.data);
-		const draft = editable ? this.#readDraft() : null;
+		const draft = this.editable ? this.#readDraft() : null;
 		const kept = draft && !sameContent(draft.data, first.data) ? draft : null;
 		if (draft && !kept) this.#dropDraft();
 		this.data = kept ? source.prepare(kept.data) : start;
@@ -197,7 +201,8 @@ export class AutoSaver<D extends object, R = D> {
 	async save(): Promise<void> {
 		clearTimeout(this.#timer);
 		// L'enregistrement en cours reprendra tout seul ce qui a changé entre-temps.
-		if (this.#saving || !this.editable || this.status === 'conflict') return;
+		// Ce qui attendait déjà part quand même.
+		if (this.#saving || (!this.editable && this.status === 'saved') || this.status === 'conflict') return;
 		const json = JSON.stringify(this.data);
 		if (json === this.#known.prepared) return this.#settle();
 		const data = JSON.parse(json) as D;

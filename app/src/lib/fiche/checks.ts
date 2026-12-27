@@ -1,5 +1,5 @@
 import type { ScionData } from '#lib/data/scion-data.ts';
-import { countDons, sphereItems, str } from './powers.ts';
+import { countDons, immortalOf, sphereItems, str } from './powers.ts';
 import { LEGEND_MAX, openTalentSlots } from './rules.ts';
 import type { Sheet } from './sheet.ts';
 
@@ -28,8 +28,7 @@ export function checks(d: Sheet, lists: ScionData['lists']): Check[] {
 
 	for (const v of d.vocations) {
 		if (!v.name) continue;
-		const immortal = (nom: string) => !!lists.talents.find((t) => t.vocation === v.name && t.nom === nom && t.niveau === 'Immortel');
-		const missing = openTalentSlots(v, immortal).filter((i) => !v.talents[i]).length;
+		const missing = openTalentSlots(v, immortalOf(lists, v.name)).filter((i) => !v.talents[i]).length;
 		if (missing) out.push({ key: `talents-${v.name}-${missing}`, text: `${v.name} niveau ${v.level} : encore ${some(missing, 'Talent')} à choisir.`, section: 'chemins-vocations' });
 	}
 

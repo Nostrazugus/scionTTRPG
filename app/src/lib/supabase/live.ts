@@ -1,4 +1,5 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import { sawTable } from '#lib/table/codes.svelte.ts';
 import { supabase } from './client.ts';
 
 export interface OnlineUser {
@@ -33,9 +34,10 @@ export function watchTable(tableId: string, me: OnlineUser, h: LiveHandlers): Li
 	const filter = `table_id=eq.${tableId}`;
 	const channel: RealtimeChannel = supabase
 		.channel(`table:${tableId}`, { config: { presence: { key: me.user_id } } })
-		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tables', filter: `id=eq.${tableId}` }, (p) =>
-			h.ontable?.(p.new as Record<string, unknown>)
-		)
+		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tables', filter: `id=eq.${tableId}` }, (p) => {
+			sawTable(p.new);
+			h.ontable?.(p.new as Record<string, unknown>);
+		})
 		.on('postgres_changes', { event: '*', schema: 'public', table: 'table_quests', filter }, () => h.onquest?.())
 		.on('postgres_changes', { event: '*', schema: 'public', table: 'quest_steps', filter }, () => h.onquest?.())
 		// Une étape cachée de nouveau ou supprimée n'est pas annoncée aux joueurs par la base
@@ -65,7 +67,10 @@ export function watchTableRow(tableId: string, ontable: (row: Record<string, unk
 	// Un canal par abonné : la barre et la page suivent la même table en même temps.
 	const channel = supabase
 		.channel(`fiche:${tableId}:${++watchers}`)
-		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tables', filter: `id=eq.${tableId}` }, (p) => ontable(p.new as Record<string, unknown>))
+		.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tables', filter: `id=eq.${tableId}` }, (p) => {
+			sawTable(p.new);
+			ontable(p.new as Record<string, unknown>);
+		})
 		.subscribe();
 	return () => void supabase.removeChannel(channel);
 }

@@ -32,13 +32,17 @@ const COMP_FIELDS = ['comp1', 'comp2', 'comp3'] as const;
 export type CompField = (typeof COMP_FIELDS)[number];
 const PRIORITY_POINTS: Record<string, number> = { '1': 3, '2': 2, '3': 1 };
 
+/** Chemins ouverts : les deux premiers, et ceux dont l'interrupteur est allumé. */
+const openChemins = (d: Sheet) => CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]);
+
 /**
  * Compétences choisies dans les Chemins : case cochée et 3, 2 ou 1 points verrouillés selon la priorité
- * (la meilleure l'emporte). Les points du joueur se décalent juste après ; au-delà du cinquième, ils sortent.
+ * (la meilleure l'emporte). Les points du joueur se décalent juste après ; au-delà du cinquième, ils sont gardés
+ * de côté et reviennent quand la place se libère. Un Chemin dont l'interrupteur est éteint ne compte pas.
  */
 export function applyChemins(d: Sheet) {
 	const points = new Map<string, number>();
-	for (const { key } of CHEMINS)
+	for (const { key } of openChemins(d))
 		for (const f of COMP_FIELDS) {
 			const name = d.chemins[key][f];
 			if (name) points.set(name, Math.max(points.get(name) ?? 0, PRIORITY_POINTS[String(d.chemins[key].priorite)] ?? 0));
@@ -48,8 +52,10 @@ export function applyChemins(d: Sheet) {
 		const before = c.cheminLocked.filter(Boolean).length;
 		const now = points.get(name) ?? 0;
 		if (now !== before) {
-			const own = c.v.slice(before).filter((v) => v > 0);
+			const own = [...c.v.slice(before), ...(c.reste ?? [])].filter((v) => v > 0);
 			c.v = Array.from({ length: 5 }, (_, i) => own[i - now] ?? 0);
+			if (own.length > 5 - now) c.reste = own.slice(5 - now);
+			else delete c.reste;
 		}
 		c.check = points.has(name);
 		c.cheminLocked = Array.from({ length: 5 }, (_, i) => i < now);
@@ -60,7 +66,7 @@ export function applyChemins(d: Sheet) {
 export function competenceTaken(d: Sheet, chemin: string, field: CompField, name: string): boolean {
 	const own = d.chemins[chemin];
 	if (COMP_FIELDS.some((f) => f !== field && own[f] === name)) return true;
-	const users = CHEMINS.filter(({ key }) => COMP_FIELDS.some((f) => d.chemins[key][f] === name));
+	const users = openChemins(d).filter(({ key }) => COMP_FIELDS.some((f) => d.chemins[key][f] === name));
 	return users.length >= 2 && !users.some((c) => c.key === chemin);
 }
 

@@ -41,12 +41,14 @@
 		<h2>Carte</h2>
 		<div class="row">
 			<button type="button" class="btn quiet" onclick={() => map?.home()}>Recentrer</button>
-			<button type="button" class="btn quiet" onclick={keepView}>{kept ? 'Vue gardée ✓' : 'Garder cette vue au départ'}</button>
+			{#if !c.archived}<button type="button" class="btn quiet" onclick={keepView}>{kept ? 'Vue gardée ✓' : 'Garder cette vue au départ'}</button>{/if}
 			{#if onhide}<button type="button" class="btn quiet" onclick={onhide}>Masquer la carte</button>{/if}
 		</div>
 	</div>
-	<PinMap bind:this={map} label="Carte des lieux" {pins} {selected} {spot} start={c.v2.carte ?? undefined} onpick={(id) => c.go('lieux', id)} onmove={put} onspot={(at) => (spot = at)} />
-	{#if spot}
+	<PinMap bind:this={map} label="Carte des lieux" {pins} {selected} {spot} start={c.v2.carte ?? undefined} onpick={(id) => c.go('lieux', id)} onmove={c.archived ? undefined : put} onspot={c.archived ? undefined : (at) => (spot = at)} />
+	{#if c.archived}
+		<p class="sub">Une épingle s’ouvre d’un clic.</p>
+	{:else if spot}
 		<div class="row" role="status">
 			{#if unplaced}<button type="button" class="btn primary" onclick={() => put(unplaced.id, spot!)}>Placer « {unplaced.name} » ici</button>{/if}
 			<button type="button" class={['btn', { primary: !unplaced }]} onclick={create}>Créer un lieu ici</button>

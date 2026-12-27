@@ -15,7 +15,7 @@
 	const scene = $derived(c.get('scenes', c.v2.scene));
 	const others = $derived(scenes.filter((x) => x.id !== scene?.id));
 	const track = $derived(c.initiative.track);
-	const notes = $derived(c.v2.rapides.filter((n) => n.seance === (session?.id ?? '')).toSorted((a, b) => b.at.localeCompare(a.at)));
+	const notes = $derived(c.v2.rapides.filter((n) => !n.seance || n.seance === session?.id).toSorted((a, b) => b.at.localeCompare(a.at)));
 	const clock = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 	let note = $state('');
 	function write(e: SubmitEvent) {
@@ -38,10 +38,10 @@
 			{#if track}
 				<div class="head">
 					<h2>Combat · Round {track.round}</h2>
-					<div class="row">
+					{#if !c.archived}<div class="row">
 						<button type="button" class="btn quiet" disabled={position(track) === 0} onclick={() => c.setTrack(back(track))}>Revenir</button>
 						<button type="button" class="btn primary" onclick={() => c.setTrack(next(track))}>{position(track) === track.slots.length - 1 ? `Round ${track.round + 1}` : 'Suivant'}</button>
-					</div>
+					</div>{/if}
 				</div>
 				<ol class="fight">
 					{#each track.slots as s (s.id)}
@@ -54,13 +54,13 @@
 							<div class="stack">
 								{#if npc}<button type="button" class="go" onclick={() => c.go('pnj', npc.id)}>{who.name}</button>{:else}<span>{who.name}</span>{/if}
 								<span class="sub">{[s.side === 'pj' ? 'Joueur' : 'PNJ', npc?.antArch, def && `Défense ${def}`].filter(Boolean).join(' · ')}</span>
-								{#if npc}<Health p={npc} />{/if}
+								{#if npc}<Health p={npc} locked={c.archived} />{/if}
 							</div>
 							{#if s.id === track.current}<span class="chip gold">En cours</span>{/if}
 						</li>
 					{/each}
 				</ol>
-				<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. Tension dépensée dans ce combat : {c.v2.depensee}.</p>
+				{#if !c.archived}<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. Tension dépensée dans ce combat : {c.v2.depensee}.</p>{/if}
 			{:else}
 				<div class="head"><h2>Combat</h2>{#if !c.archived}<button type="button" class="btn" onclick={() => c.openInitiative()}>Préparer un combat</button>{/if}</div>
 				<p class="sub">Pas de combat en cours. Depuis une scène, « Lancer le combat avec eux » prépare ses PNJ d’un coup.</p>
@@ -71,10 +71,10 @@
 			<section class="card">
 				<div class="head">
 					<h2>Scène en cours</h2>
-					<div class="row">
+					{#if !c.archived}<div class="row">
 						<button type="button" class="btn quiet" onclick={() => c.copy('scenes', scene.id)}>Séparer la scène</button>
 						<button type="button" class="btn" onclick={() => (scene.faite = !scene.faite)}>{scene.faite ? 'Déroulée ✓' : 'Marquer déroulée'}</button>
-					</div>
+					</div>{/if}
 				</div>
 				<button type="button" class="go name" onclick={() => c.go('scenes', scene.id)}>{scene.titre || 'Sans nom'}</button>
 				<Rich {c} text={scene.description} />
@@ -106,14 +106,14 @@
 						{#each others as x (x.id)}
 							<li>
 								<div class="stack"><button type="button" class="go" onclick={() => c.go('scenes', x.id)}>{x.titre || 'Sans nom'}</button><span class="sub">{[x.faite ? 'Déroulée' : 'À venir', c.item(x.lieu)?.title].filter(Boolean).join(' · ')}</span></div>
-								<button type="button" class="btn quiet" aria-label="Jouer {x.titre}" onclick={() => c.play(x.id)}>Jouer</button>
+								{#if !c.archived}<button type="button" class="btn quiet" aria-label="Jouer {x.titre}" onclick={() => c.play(x.id)}>Jouer</button>{/if}
 							</li>
 						{/each}
 					</ul>
 				{:else if !scene}<p class="sub">Aucune scène prévue dans cette séance.</p>{/if}
 			{:else}
 				<p class="sub">Aucune séance pour l’instant.</p>
-				<button type="button" class="btn start" onclick={() => c.addSession()}>Créer la séance</button>
+				{#if !c.archived}<button type="button" class="btn start" onclick={() => c.addSession()}>Créer la séance</button>{/if}
 			{/if}
 		</section>
 	</div>
@@ -141,13 +141,13 @@
 		</section>
 		<section class="card">
 			<h2>Notes rapides</h2>
-			<form onsubmit={write}><input class="plain" type="text" bind:value={note} placeholder="Écrire une note, puis Entrée" aria-label="Nouvelle note" autocomplete="off" enterkeyhint="done" /></form>
+			{#if !c.archived}<form onsubmit={write}><input class="plain" type="text" bind:value={note} placeholder="Écrire une note, puis Entrée" aria-label="Nouvelle note" autocomplete="off" enterkeyhint="done" /></form>{/if}
 			{#if notes.length}
 				<ul class="lines">
-					{#each notes as n (n.id)}<li><span class="sub">{clock(n.at)}</span><span class="said">{n.texte}</span><RemoveButton what="cette note" onremove={() => (c.v2.rapides = c.v2.rapides.filter((x) => x.id !== n.id))} /></li>{/each}
+					{#each notes as n (n.id)}<li><span class="sub">{clock(n.at)}</span><span class="said">{n.texte}</span>{#if !c.archived}<RemoveButton what="cette note" onremove={() => (c.v2.rapides = c.v2.rapides.filter((x) => x.id !== n.id))} />{/if}</li>{/each}
 				</ul>
 			{/if}
-			<p class="sub">À reprendre dans le résumé de la séance.</p>
+			{#if !c.archived}<p class="sub">À reprendre dans le résumé de la séance.</p>{/if}
 		</section>
 	</div>
 </div>

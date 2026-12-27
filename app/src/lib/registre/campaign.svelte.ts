@@ -2,9 +2,10 @@ import { AutoSaver } from '#lib/autosave.svelte.ts';
 import type { ScionData } from '#lib/data/scion-data.ts';
 import type { LiveTrack } from '#lib/initiative/live.svelte.ts';
 import type { Track } from '#lib/initiative/initiative.ts';
-import { getRegistre, listArticles, saveRegistre, sheetDates, type Article } from '#lib/supabase/registre.ts';
+import { getRegistre, listArticles, saveRegistre, type Article } from '#lib/supabase/registre.ts';
 import { listReveals, listSuggestions, refuseSuggestion, takeSuggestion, watchSuggestions, type Reveal, type Suggestion } from '#lib/supabase/journal.ts';
-import { listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+import { stale, merged } from '#lib/table/people.ts';
+import { characterMarks, listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supabase/images.ts';
 import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
 import { removing } from '#lib/undoing.svelte.ts';
@@ -12,7 +13,7 @@ import { RANG_LABELS } from '#lib/fiche/types.ts';
 import { GroupQuest } from './groupe.svelte.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
-	bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, BLANK,
+	bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, upcoming, BLANK,
 	type Entities, type EntityKind, type Kind, type Lien, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
 } from './registre.ts';
 
@@ -45,7 +46,7 @@ export interface Waiting {
 	pool: number;
 }
 
-/** Relire les fiches des joueurs toutes les 10 secondes, seulement si l'une d'elles a changé. */
+/** Regarder les personnages de la table toutes les 10 secondes : seules les fiches nouvelles ou changées sont relues. */
 const POLL = 10_000;
 
 /** Tout ce que le registre d'une table affiche et modifie. */
@@ -74,7 +75,6 @@ export class Campaign {
 	readonly go: (view: string, id?: string, edit?: boolean) => void;
 	/** Ouvrir la fenêtre d'initiative. */
 	readonly openInitiative: () => void;
-	#dates = '';
 
 	static async open(table: TableRow, me: string, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void): Promise<Campaign> {
 		const first = await getRegistre(table.id);
@@ -100,7 +100,7 @@ export class Campaign {
 				updated: 'Registre mis à jour : il avait changé ailleurs.'
 			},
 			first,
-			true
+			() => !this.archived
 		);
 	}
 
@@ -116,10 +116,23 @@ export class Campaign {
 	async reload() {
 		try {
 			[this.members, this.characters, this.articles] = await Promise.all([listMembers(this.table.id), listTableCharacters(this.table.id), listArticles(this.table.id)]);
-			this.#dates = await sheetDates(this.characters.map((c) => c.id));
 			this.missing = '';
 		} catch (e) {
 			this.missing = `Fiches des joueurs indisponibles : ${(e as Error).message}.`;
+		}
+	}
+	/** Joueurs et personnages arrivés, partis ou changés. */
+	async #look() {
+		if (document.visibilityState !== 'visible') return;
+		if (this.missing) return this.reload();
+		try {
+			const [who, marks] = await Promise.all([listMembers(this.table.id), characterMarks(this.table.id)]);
+			const changed = stale(this.characters, marks);
+			const read = changed.length ? await listTableCharacters(this.table.id, changed) : [];
+			if (JSON.stringify(who) !== JSON.stringify(this.members)) this.members = who;
+			if (read.length || this.characters.length > marks.length) this.characters = merged(this.characters, marks, read);
+		} catch {
+			// On regardera de nouveau dans dix secondes.
 		}
 	}
 	async readReveals() {
@@ -147,11 +160,6 @@ export class Campaign {
 	}
 	/** À appeler dans un $effect. */
 	follow(): () => void {
-		const look = async () => {
-			if (document.visibilityState !== 'visible') return;
-			const dates = await sheetDates(this.characters.map((c) => c.id)).catch(() => this.#dates);
-			if (dates !== this.#dates) await this.reload();
-		};
 		const back = () => {
 			if (document.visibilityState !== 'visible') return;
 			void this.reload();
@@ -159,7 +167,7 @@ export class Campaign {
 			void this.editor.refresh();
 			if (this.group.id) void this.group.push();
 		};
-		const timer = setInterval(() => void look(), POLL);
+		const timer = setInterval(() => void this.#look(), POLL);
 		const stop = watchSuggestions(this.table.id, () => void this.readSuggestions());
 		document.addEventListener('visibilitychange', back);
 		addEventListener('online', back);
@@ -335,14 +343,14 @@ export class Campaign {
 	}
 	/** Ouvre une scène dans « En direct ». */
 	play(scene: string) {
-		void this.#keepSession();
+		if (!this.archived) void this.#keepSession();
 		this.v2.scene = scene;
 	}
 
 	/* ---------- En séance ---------- */
 	readonly sessions: Seance[] = $derived([...this.data.seances].sort(bySession));
 	/** Celle que le MJ a ouverte ; sinon celle du jour, la prochaine, ou la dernière. */
-	readonly session: Seance | undefined = $derived(this.data.seances.find((s) => s.id === this.v2.seance) ?? this.sessions.filter((s) => isComing(s)).at(-1) ?? this.sessions[0]);
+	readonly session: Seance | undefined = $derived(this.data.seances.find((s) => s.id === this.v2.seance) ?? upcoming(this.sessions));
 
 	spend(delta: number) {
 		const pools = this.data.pools;

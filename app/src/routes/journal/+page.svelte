@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import '#lib/styles/fiche.css';
 	import '#lib/styles/registre.css';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
@@ -17,12 +18,14 @@
 	import { connected } from '#lib/supabase/failure.ts';
 	import { MissingScript } from '#lib/supabase/journal.ts';
 	import { getTableByCode } from '#lib/supabase/tables.ts';
+	import { latestCode, renaming, stableCode } from '#lib/table/codes.svelte.ts';
 	import AnimatedTabs from '#lib/ui/AnimatedTabs.svelte';
 	import LoadError from '#lib/ui/LoadError.svelte';
 	import { fill } from '#lib/ui/fill.ts';
 	import { complain, say } from '#lib/ui/toasts.svelte.ts';
 
-	const code = $derived(page.url.searchParams.get('table') ?? '');
+	const code = $derived(stableCode(page.url.searchParams.get('table') ?? ''));
+	const link = $derived(encodeURIComponent(latestCode(code)));
 	const me = $derived(auth.user?.id ?? '');
 	const wanted = $derived(page.url.searchParams.get('vue') ?? '');
 	const asked = $derived(page.url.searchParams.get('article') ?? '');
@@ -40,7 +43,7 @@
 		status = 'loading';
 		let left = false;
 		connected(async () => {
-			const table = from ? await getTableByCode(from) : null;
+			const table = from ? await getTableByCode(untrack(() => latestCode(from))) : null;
 			if (left) return;
 			if (!table) return void (status = 'missing');
 			const opened = await Journal.open(table, user);
@@ -92,7 +95,7 @@
 	/** Sur téléphone, l'article remplace la liste : au retour, elle reprend où on l'a laissée. */
 	let left = 0;
 	afterNavigate((nav) => {
-		if (nav.from?.route.id !== nav.to?.route.id) return;
+		if (renaming.now || nav.from?.route.id !== nav.to?.route.id) return;
 		if (view === 'articles' && !asked && nav.from?.url.searchParams.get('article') && innerWidth <= 860) scrollTo(0, left);
 		else if ((body?.getBoundingClientRect().top ?? 0) < 0) body!.scrollIntoView();
 	});
@@ -114,6 +117,7 @@
 		if (id) go(made?.content.visibility === 'cache' ? 'preparation' : 'articles', made?.content.visibility === 'cache' ? '' : id);
 	}
 	beforeNavigate((nav) => {
+		if (renaming.now) return;
 		if (view === 'articles' && !asked) left = scrollY;
 		if (!writing || nav.willUnload) return;
 		if (!writing.unsaved) return void (writing = null);
@@ -129,9 +133,9 @@
 		}, () => {});
 	});
 
-	const back = $derived(code ? `${resolve('/table')}?code=${encodeURIComponent(code)}` : resolve('/'));
+	const back = $derived(code ? `${resolve('/table')}?code=${link}` : resolve('/'));
 	const codex = $derived(`${resolve('/codex')}?table=${j?.table.id ?? ''}`);
-	const sheetHref = (id: string) => `${resolve('/fiche')}?table=${encodeURIComponent(code)}&char=${encodeURIComponent(id)}`;
+	const sheetHref = (id: string) => `${resolve('/fiche')}?table=${link}&char=${encodeURIComponent(id)}`;
 	const MESSAGES = {
 		missing: 'Cette table est introuvable.',
 		refused: 'Le Journal est réservé aux membres de cette table.',

@@ -54,6 +54,7 @@
 	import { watchTableRow } from '#lib/supabase/live.ts';
 	import { getCharacterTable, type TableRow } from '#lib/supabase/tables.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
+	import { latestCode } from '#lib/table/codes.svelte.ts';
 	import { setRemover, touching } from '#lib/undoing.svelte.ts';
 	import DiceIcon from '#lib/ui/DiceIcon.svelte';
 	import LoadError from '#lib/ui/LoadError.svelte';
@@ -173,15 +174,26 @@
 	$effect(() => () => (codexFloat.open = false));
 	/** Côte à côte depuis la droite : le lanceur, l'initiative, le Codex. */
 	const beside = $derived((tray.open && editor?.editable ? 436 : 0) + 16);
-	const tableCode = $derived(page.url.searchParams.get('table'));
-	async function readTable(id: string, code: string | null) {
+	const tableCode = $derived(latestCode(page.url.searchParams.get('table') ?? ''));
+	/** La table a pu être lue : vide, le personnage n'est à aucune. */
+	let tableRead = $state(false);
+	async function readTable(id: string, code: string): Promise<boolean> {
 		const t = await getCharacterTable(id, code).catch(() => undefined);
 		// Hors connexion, on garde les dernières valeurs connues.
-		if (t !== undefined && editor?.id === id) table = t;
+		if (t === undefined || editor?.id !== id) return false;
+		table = t;
+		return (tableRead = true);
 	}
+	const rereadTable = async () => !!editor && readTable(editor.id, tableCode);
+	$effect(() => {
+		void editor;
+		return () => {
+			table = null;
+			tableRead = false;
+		};
+	});
 	$effect(() => {
 		if (editor) void readTable(editor.id, tableCode);
-		return () => (table = null);
 	});
 	$effect(() => {
 		if (!tableId) return;
@@ -195,7 +207,7 @@
 		if (document.visibilityState === 'hidden') void editor?.save();
 		else {
 			void editor?.refresh();
-			if (editor) void readTable(editor.id, tableCode);
+			void rereadTable();
 		}
 	}
 	function onbeforeunload(e: BeforeUnloadEvent) {
@@ -268,7 +280,7 @@
 <svelte:head>
 	<title>{data?.personnage || 'Fiche de personnage'} · Scion</title>
 </svelte:head>
-<svelte:window {onbeforeunload} ononline={() => (copied ? retry++ : editor?.refresh())} />
+<svelte:window {onbeforeunload} ononline={() => { if (copied) return void retry++; void editor?.refresh(); void rereadTable(); }} />
 <svelte:document onvisibilitychange={onvisibility} />
 
 {#if status !== 'ready' || !editor || !data}
@@ -384,9 +396,9 @@
 		{#if initiative?.track}<InitiativeTab track={initiative.track} mine={[editor.id]} open={fighting} onclick={openInitiative} />{/if}
 	</div>
 	{#if !locked}<button type="button" class={['roller', { session }]} aria-label="Lancer les dés" title="Lancer les dés" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}><DiceIcon /></button>{/if}
-	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} />{/key}{/if}
+	{#if tray.open && !locked}{#key editor}<DicePanel {editor} {table} known={tableRead} onread={rereadTable} />{/key}{/if}
 	{#if fighting && initiative?.track}<InitiativePlayer track={initiative.track} mine={[editor.id]} right={beside} onclose={() => (fighting = false)} />{/if}
-	{#if codexFloat.open}<CodexFloat codex={codexLinks.codex} {data} table={tableCode ?? ''} href={codexHref} right={beside + (fighting && initiative?.track ? 436 : 0)} />{/if}
+	{#if codexFloat.open}<CodexFloat codex={codexLinks.codex} {data} table={tableCode} href={codexHref} right={beside + (fighting && initiative?.track ? 436 : 0)} />{/if}
 	{#snippet imported()}
 		<p>Fiche importée.</p>
 		<div class="actions">

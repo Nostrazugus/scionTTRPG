@@ -71,7 +71,7 @@
 <Split open={!!s} back="Les séances" onback={() => c.go('seances')}>
 	{#snippet list()}
 		<Listing
-			title="Séances" {items} selected={id} action="Nouvelle" empty="Aucune séance. Crée la première." onaction={() => c.addSession()} onopen={(x) => c.go('seances', x)}
+			title="Séances" {items} selected={id} action={!c.archived && 'Nouvelle'} empty="Aucune séance.{c.archived ? '' : ' Crée la première.'}" onaction={() => c.addSession()} onopen={(x) => c.go('seances', x)}
 			modes={[{ label: 'Toutes' }, { label: 'À venir', keep: (i) => isComing(c.get('seances', i.id)!) }]}
 		/>
 	{/snippet}
@@ -87,7 +87,7 @@
 					<div class="head">
 						<h2 class="title">{titleOf('seances', s)}</h2>
 						<div class="row">
-							<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>
+							{#if !c.archived}<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>{/if}
 							<button type="button" class="btn" onclick={() => { c.v2.seance = s.id; c.v2.scene = ''; c.go('direct'); }}>Ouvrir En direct</button>
 						</div>
 					</div>
@@ -96,11 +96,11 @@
 				<div class="stack">
 					<h3>Quêtes visées</h3>
 					<div class="row">
-						{#each quests as q (q.id)}<span class="chip"><button type="button" class="go" onclick={() => c.go('quetes', q.id)}>{q.title}</button> <button type="button" class="off" aria-label="Retirer {q.title}" onclick={() => (s.quetes = s.quetes!.filter((x) => x !== q.id))}>✕</button></span>{/each}
+						{#each quests as q (q.id)}<span class="chip"><button type="button" class="go" onclick={() => c.go('quetes', q.id)}>{q.title}</button>{#if !c.archived} <button type="button" class="off" aria-label="Retirer {q.title}" onclick={() => (s.quetes = s.quetes!.filter((x) => x !== q.id))}>✕</button>{/if}</span>{/each}
 					</div>
-					<Chooser {c} kinds={['quetes']} label="Ajouter une quête" without={s.quetes ?? []} onpick={(x) => x && (s.quetes = [...(s.quetes ?? []), x])} />
+					{#if !c.archived}<Chooser {c} kinds={['quetes']} label="Ajouter une quête" without={s.quetes ?? []} onpick={(x) => x && (s.quetes = [...(s.quetes ?? []), x])} />{/if}
 				</div>
-				<fieldset>
+				<fieldset disabled={c.archived}>
 					<legend>Présents</legend>
 					<div class="row wide">
 						{#each party as p (p.id)}<label class="check"><input type="checkbox" checked={!!s.xp.solo[p.id]?.p} onchange={(e) => mark(p.id, { p: e.currentTarget.checked })} /> {p.name}</label>
@@ -110,7 +110,7 @@
 			</section>
 
 			<section class="card">
-				<div class="head"><h2>Scènes prévues</h2><button type="button" class="btn quiet" onclick={() => { const made = c.add('scenes'); s.scenes = [...(s.scenes ?? []), made]; }}>Nouvelle scène</button></div>
+				<div class="head"><h2>Scènes prévues</h2>{#if !c.archived}<button type="button" class="btn quiet" onclick={() => { const made = c.add('scenes'); s.scenes = [...(s.scenes ?? []), made]; }}>Nouvelle scène</button>{/if}</div>
 				{#if scenes.length}
 					<ol class="lines">
 						{#each scenes as x, i (x.id)}
@@ -118,25 +118,27 @@
 								<div class="stack"><span>{i + 1}. <button type="button" class="go" onclick={() => c.go('scenes', x.id)}>{x.titre || 'Sans nom'}</button></span>{#if sceneSub(x)}<span class="sub">{sceneSub(x)}</span>{/if}</div>
 								<span class="row">
 									<span class={['chip', { good: x.faite }]}>{x.faite ? 'Déroulée' : 'À venir'}</span>
+									{#if !c.archived}
 									<button type="button" class="btn quiet" disabled={i === 0} aria-label="Monter {x.titre}" onclick={() => shift(i, -1)}>↑</button>
 									<button type="button" class="btn quiet" disabled={i === scenes.length - 1} aria-label="Descendre {x.titre}" onclick={() => shift(i, 1)}>↓</button>
 									<button type="button" class="btn quiet" aria-label="Retirer {x.titre} de la séance" onclick={() => (s.scenes = s.scenes!.filter((y) => y !== x.id))}>Retirer</button>
+									{/if}
 								</span>
 							</li>
 						{/each}
 					</ol>
 				{/if}
-				<Chooser {c} kinds={['scenes']} label="Ajouter une scène déjà écrite" without={s.scenes ?? []} onpick={(x) => x && (s.scenes = [...(s.scenes ?? []), x])} />
+				{#if !c.archived}<Chooser {c} kinds={['scenes']} label="Ajouter une scène déjà écrite" without={s.scenes ?? []} onpick={(x) => x && (s.scenes = [...(s.scenes ?? []), x])} />{/if}
 			</section>
 
 			<section class="card">
 				<h2>Résumé</h2>
-				<Txt label="Ce qui s’est passé" bind:value={s.resume} area ph="À écrire après la partie" />
+				{#if c.archived}<Rich {c} text={s.resume || 'Pas de résumé.'} />{:else}<Txt label="Ce qui s’est passé" bind:value={s.resume} area ph="À écrire après la partie" />{/if}
 				<div class="two">
 					<div class="stack">
 						<h3>Notes prises en séance</h3>
 						{#each notes as n (n.id)}<p class="sub">{clock(n.at)} · {n.texte}</p>{:else}<p class="sub">Aucune. Elles se prennent dans « En direct ».</p>{/each}
-						{#if notes.length}<button type="button" class="btn quiet" onclick={reuse}>Reprendre dans le résumé</button>{/if}
+						{#if notes.length && !c.archived}<button type="button" class="btn quiet" onclick={reuse}>Reprendre dans le résumé</button>{/if}
 					</div>
 					<div class="stack">
 						<h3>Articles du Journal</h3>
@@ -149,7 +151,7 @@
 
 			<section class="card">
 				<div class="head"><h2>XP de la séance</h2><span class="sub">Barème Hero (p. 189)</span></div>
-				<div class="two">
+				<fieldset class="two" disabled={c.archived}>
 					<div class="stack">
 						<label class="check"><input type="checkbox" bind:checked={s.xp.groupe.tousCT} /> Tous les Actes à court terme : {XP.tousCT}</label>
 						<label class="check"><input type="checkbox" bind:checked={s.xp.groupe.histoire} /> Histoire de groupe terminée : {XP.histoire}</label>
@@ -160,9 +162,9 @@
 						{@render amount('Moitié du Momentum dépensée en une scène', 'moitie')}
 						{@render amount('Autre, pour tout le groupe', 'autre', -50)}
 					</div>
-				</div>
+				</fieldset>
 				{#if present.length}
-					<div class="scroll">
+					<fieldset class="scroll" disabled={c.archived}>
 						<table>
 							<thead><tr><th>Personnage</th><th>Acte court</th><th>Acte long</th><th>Groupe</th><th>Autre</th><th>Total</th></tr></thead>
 							<tbody>
@@ -179,15 +181,17 @@
 								{/each}
 							</tbody>
 						</table>
-					</div>
+					</fieldset>
 					<p class="sub">Présence : {XP.presence}. Acte à court terme : {XP.ct}. Acte à long terme : {XP.lt}.</p>
+					{#if !c.archived}
 					<div class="row">
 						<button type="button" class="btn primary" disabled={!known || sending || !due.length} onclick={send}>{sending ? 'Envoi…' : 'Envoyer l’XP sur les fiches'}</button>
 						<span class="sub">{known && !due.length ? 'Rien à envoyer : chacun a déjà reçu son compte.' : due.map((x) => `${x.pj.name} +${x.amount}`).join(' · ')}</span>
 					</div>
 					{#if failed}<p role="alert">{failed}</p>{/if}
 					<p class="sub">Chaque joueur reçoit une alerte sur sa fiche et choisit de l’ajouter. Un envoi s’annule dans « Envoyer », tant que le joueur ne l’a pas vu.</p>
-				{:else}<p class="sub">Coche d’abord les présents.</p>{/if}
+					{/if}
+				{:else if !c.archived}<p class="sub">Coche d’abord les présents.</p>{/if}
 			</section>
 			{#if !editing}<div class="two"><Links {c} id={s.id} /><MjNotes {c} e={s} onwrite={(patch) => Object.assign(s, patch)} /></div>{/if}
 		{/key}
@@ -198,6 +202,7 @@
 
 <style>
 	fieldset {
+		min-width: 0;
 		margin: 0;
 		padding: 0;
 		border: 0;
