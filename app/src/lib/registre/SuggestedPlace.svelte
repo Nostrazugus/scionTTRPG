@@ -35,7 +35,7 @@
 	<h2 class="title">{s.name}</h2>
 	<div class="row"><span class="chip gold">Suggestion</span><span class="sub">de {c.nameOf(s.author_id)}, le {moment(s.created_at)}{#if article}, pour « {article.title || 'un article sans titre'} »{/if}</span></div>
 	{#if s.words}<p class="prose">{s.words}</p>{/if}
-	{#if s.lat !== null}<PinMap label="Place suggérée" pins={[{ id: s.id, name: `Idée de ${c.nameOf(s.author_id)}`, at: { lat: s.lat, lng: s.lng! } }]} />
+	{#if s.lat !== null}<PinMap look={c.mapStyle} label="Place suggérée" pins={[{ id: s.id, name: `Idée de ${c.nameOf(s.author_id)}`, at: { lat: s.lat, lng: s.lng! } }]} />
 	{:else}<p class="sub">Sans place sur la carte.</p>{/if}
 	{#if !c.archived}
 		{#if asking}

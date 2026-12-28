@@ -134,7 +134,7 @@
 			{#each what.parts as p (p.id)}{@render part(p)}{/each}
 			{#if at}
 				<label class="check"><input type="checkbox" bind:checked={mapped} />Sa place sur la carte du Journal</label>
-				{#if mapped}<PinMap label="Sa place" height="190px" pins={[{ id: e.id, name: name.trim() || 'Sans nom', at, color: placeColor(on.includes(what.line.id) ? shownType(what.line.text) : '') }]} />
+				{#if mapped}<PinMap look={c.mapStyle} label="Sa place" height="190px" pins={[{ id: e.id, name: name.trim() || 'Sans nom', at, color: placeColor(on.includes(what.line.id) ? shownType(what.line.text) : '') }]} />
 				{:else}<p class="sub">Le lieu sera dans « Révélés », sans son emplacement.</p>{/if}
 				{#if moved}<p class="sub">Tu as déplacé ce lieu depuis : les joueurs voient encore l’ancienne place.</p>{/if}
 			{/if}

@@ -181,6 +181,9 @@
 		gap: 2px;
 		min-width: 0;
 	}
+	.zone .btn {
+		flex: none;
+	}
 	.zone .sub {
 		font-size: 0.8125rem;
 	}

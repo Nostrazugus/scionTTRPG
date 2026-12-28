@@ -5,7 +5,8 @@ import type { Track } from '#lib/initiative/initiative.ts';
 import { getRegistre, listArticles, saveRegistre, type Article } from '#lib/supabase/registre.ts';
 import { listReveals, listSuggestions, refuseSuggestion, takeSuggestion, watchSuggestions, type Reveal, type Suggestion } from '#lib/supabase/journal.ts';
 import { stale, merged } from '#lib/table/people.ts';
-import { characterMarks, createNpcSheet, listMembers, listTableCharacters, setCharacterStatus, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+import { PLAIN_MAP, type MapStyle } from '#lib/ui/mapStyle.ts';
+import { characterMarks, createNpcSheet, getMapStyle, listMembers, listTableCharacters, setCharacterStatus, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supabase/images.ts';
 import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
 import { removing } from '#lib/undoing.svelte.ts';
@@ -62,6 +63,8 @@ export class Campaign {
 	reveals = $state.raw<Reveal[]>([]);
 	/** Lieux suggérés par les joueurs, traités ou non. */
 	suggestions = $state.raw<Suggestion[]>([]);
+	/** Style de la carte des lieux ; rien tant qu'il se lit. */
+	mapStyle = $state.raw<MapStyle>();
 	/** Le lieu dont « Révéler aux joueurs » doit s'ouvrir tout seul. */
 	revealing = $state('');
 	lists = $state.raw<ScionData['lists']>({});
@@ -84,6 +87,7 @@ export class Campaign {
 		const c = new Campaign(table, me, first, initiative, go, openInitiative, openDice);
 		// Sans le Journal, le registre s'ouvre quand même.
 		await Promise.all([c.reload(), c.readReveals().catch(() => {})]);
+		void getMapStyle(table.id).catch(() => PLAIN_MAP).then((s) => (c.mapStyle ??= s));
 		await c.readSuggestions();
 		return c;
 	}

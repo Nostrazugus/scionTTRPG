@@ -45,7 +45,7 @@
 
 <div class="cols">
 	<div class="left">
-		<PinMap label="Carte des lieux révélés" height="clamp(340px, 62vh, 620px)" {pins} selected={at} lift={!wide && !!chosen} onpick={onplace} />
+		<PinMap look={j.mapStyle} label="Carte des lieux révélés" height="clamp(340px, 62vh, 620px)" {pins} selected={at} lift={!wide && !!chosen} onpick={onplace} />
 		{#if types.some(Boolean)}<PlaceLegend {types} bind:off />{/if}
 		{#if !j.isMj}<div class="row"><button type="button" class="btn" onclick={() => (suggesting = true)}>Suggérer un lieu au MJ</button></div>{/if}
 	</div>
