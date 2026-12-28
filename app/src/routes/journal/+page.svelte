@@ -8,12 +8,14 @@
 	import ArticleList from '#lib/journal/ArticleList.svelte';
 	import ArticleView from '#lib/journal/ArticleView.svelte';
 	import Editor from '#lib/journal/Editor.svelte';
+	import { farewell } from '#lib/journal/journal.ts';
 	import Export from '#lib/journal/Export.svelte';
 	import { Journal } from '#lib/journal/live.svelte.ts';
 	import Places from '#lib/journal/Places.svelte';
 	import Preparation from '#lib/journal/Preparation.svelte';
 	import Reveals from '#lib/journal/Reveals.svelte';
 	import { Writing } from '#lib/journal/writing.svelte.ts';
+	import { characterName } from '#lib/fiche/types.ts';
 	import { auth } from '#lib/supabase/auth.svelte.ts';
 	import { connected } from '#lib/supabase/failure.ts';
 	import { MissingScript } from '#lib/supabase/journal.ts';
@@ -50,6 +52,14 @@
 			if (left) return;
 			j = opened;
 			status = opened ? 'ready' : 'refused';
+			const gone = untrack(() => page.url.searchParams.get('adieu'));
+			const character = opened?.isMj && opened.characters.find((x) => x.id === gone);
+			if (!character) return;
+			// L'adresse d'abord : recharger la page ne rouvre pas le modèle.
+			const url = new URL(page.url.href);
+			url.searchParams.delete('adieu');
+			await goto(`${url.pathname}${url.search}`, { replaceState: true, reset: false });
+			if (!left) write({ text: farewell(characterName(character)) });
 		}).catch((e: Error) => {
 			if (left) return;
 			error = e.message;

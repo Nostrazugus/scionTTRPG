@@ -128,7 +128,8 @@
 		return watchSends({ table: id }, () => listSends({ table: id }).then((l) => id === tableId && (sends = l), quiet));
 	});
 	const waiting = (c: string) => sends.filter((s) => s.character === c && (s.content.kind === 'condition' ? s.status === 'envoye' : s.status !== 'fini')).length;
-	const sent = $derived(myIds.reduce((n, c) => n + waiting(c), 0));
+	/** Ceux d'un joueur parti n'appellent pas le MJ. */
+	const sent = $derived(mine.reduce((n, c) => n + (c.former_owner ? 0 : waiting(c.id)), 0));
 	const badge = (id: string) => (id === route ? 0 : id === '/journal' ? news : id === '/fiche' ? sent : 0);
 	let last = $state.raw(readLast());
 	/** Le MJ garde la dernière fiche vue, quelle qu’elle soit ; un joueur revient toujours à la sienne. */
@@ -143,7 +144,7 @@
 		}
 	});
 	/** Celui de la fiche ouverte, sinon le dernier ouvert à cette table. */
-	const current = $derived(listed.find((c) => c.id === char) ?? kept.find((c) => c.id === last[tableId]) ?? mine.find((c) => (c.status ?? 'actif') === 'actif') ?? mine[0]);
+	const current = $derived(listed.find((c) => c.id === char) ?? kept.find((c) => c.id === last[tableId]) ?? mine.find((c) => (c.status ?? 'actif') === 'actif') ?? mine.find((c) => !c.former_owner));
 	const who = $derived(current ? characterName(current) : '');
 	/** Le Codex parle de ce personnage : ses ✓ et son filtre viennent de sa fiche. */
 	$effect(() => {

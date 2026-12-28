@@ -1,13 +1,15 @@
 <script lang="ts">
-	import { characterName, levels, parentage, RANG_LABELS, vocationLine } from '#lib/fiche/types.ts';
+	import { characterName, formerPlayer, levels, parentage, RANG_LABELS, vocationLine } from '#lib/fiche/types.ts';
 	import {
 		deleteCharacter,
+		giveCharacter,
 		linkCharacter,
 		setCharacterStatus,
 		setCharacterVisible,
 		STATUS_LABELS,
 		unlinkCharacter,
 		type CharacterStatus,
+		type Member,
 		type TableCharacter,
 		type TableRow
 	} from '#lib/supabase/tables.ts';
@@ -25,16 +27,23 @@
 		hiddenForMj?: boolean;
 		/** Mes autres tables, pour partager le personnage. */
 		myTables?: TableRow[];
+		/** Joueurs à qui le MJ peut confier son personnage. */
+		heirs?: Member[];
+		/** Pour un personnage repris d'un joueur parti : en faire un PNJ du Registre, écrire sa page d'adieu. */
+		npcHref?: string;
+		farewellHref?: string;
 		/** Table archivée : rien ne se modifie. */
 		readonly?: boolean;
 		/** Seule la partie du haut est affichée. */
 		collapsed?: boolean;
 		oncollapse?: () => void;
 		ondeleted?: (id: string) => void;
+		/** Confié à un joueur : la fiche est à relire. */
+		ongiven?: () => Promise<void>;
 		/** Retiré de cette table, ou statut changé : la page se met à jour. */
 		onchanged?: (row: TableCharacter | null) => void;
 	}
-	let { row, tableId, href, mine, ownerName, hiddenForMj = false, myTables = [], readonly = false, collapsed = false, oncollapse, ondeleted, onchanged }: Props = $props();
+	let { row, tableId, href, mine, ownerName, hiddenForMj = false, myTables = [], heirs = [], npcHref, farewellHref, readonly = false, collapsed = false, oncollapse, ondeleted, ongiven, onchanged }: Props = $props();
 
 	// Valeur de départ seulement : ensuite la case suit les clics (et revient en arrière si la base refuse).
 	// svelte-ignore state_referenced_locally
@@ -110,6 +119,22 @@
 		}, 'Retrait impossible');
 	}
 
+	/** Revenu à la table, son ancien joueur est proposé d'abord. */
+	// svelte-ignore state_referenced_locally
+	let giveTo = $state(heirs.some((h) => h.user_id === row.former_owner) ? row.former_owner! : '');
+	const heir = $derived(heirs.find((h) => h.user_id === giveTo));
+	let giving = $state(false);
+	function give() {
+		if (!heir) return;
+		if (!giving) return void (giving = true);
+		giving = false;
+		const { user_id } = heir;
+		run(async () => {
+			await giveCharacter(row.id, tableId, user_id);
+			await ongiven?.();
+		}, 'Personnage non confié');
+	}
+
 	async function remove() {
 		if (!confirming) {
 			confirming = true;
@@ -146,11 +171,12 @@
 			<a class="name" {href} title="Ouvrir la fiche">{characterName(row)}</a>
 			{#if line}<span class="meta">{line}</span>{/if}
 			{#if vocations}<span class="meta vocations">{vocations}</span>{/if}
-			{#if status !== 'actif' || hiddenForMj || (foldable && collapsed && !visible) || row.tableIds.length > 1}
+			{#if status !== 'actif' || hiddenForMj || (foldable && collapsed && !visible) || row.tableIds.length > 1 || row.former_owner}
 				<span class="tags">
 					{#if status !== 'actif'}<span class="tag">{STATUS_LABELS[status]}</span>{/if}
 					{#if foldable && collapsed && !visible}<span class="tag">Masqué</span>{/if}
 					{#if hiddenForMj}<span class="tag" title="Masqué aux autres joueurs : tu le vois parce que tu es MJ.">Masqué · vu par le MJ</span>{/if}
+					{#if row.former_owner}<span class="tag">Joué par {formerPlayer(row)}</span>{/if}
 					{#if row.tableIds.length > 1}<span class="tag" title="La même fiche est partagée entre plusieurs tables.">Sur {row.tableIds.length} tables</span>{/if}
 				</span>
 			{/if}
@@ -211,6 +237,26 @@
 					</select>
 				</label>
 				<button type="button" class="ghost" onclick={share} disabled={busy || !shareTo}>Partager</button>
+			</div>
+		{/if}
+		{#if heirs.length}
+			<div class="actions share">
+				<label class="select grow">
+					<span class="sr">Confier à un joueur de la table</span>
+					<select bind:value={giveTo} onchange={() => (giving = false)} disabled={busy}>
+						<option value="">Confier à un joueur…</option>
+						{#each heirs as h (h.user_id)}<option value={h.user_id}>{h.display_name}</option>{/each}
+					</select>
+				</label>
+				{#if giving}<button type="button" class="ghost" onclick={() => (giving = false)} disabled={busy}>Annuler</button>{/if}
+				<button type="button" class={['ghost', { danger: giving }]} onclick={give} disabled={busy || !heir}>{giving ? `Confirmer : confier à ${heir?.display_name}` : 'Confier'}</button>
+				{#if giving}<p class="note">Il sera à ce joueur : tu pourras lire la fiche, plus la modifier.{row.tableIds.length > 1 ? ' Aux tables où ce joueur n’est pas, une copie te reste.' : ''}</p>{/if}
+			</div>
+		{/if}
+		{#if npcHref || farewellHref}
+			<div class="actions share">
+				{#if npcHref}<a class="ghost" href={npcHref}>En faire un PNJ</a>{/if}
+				{#if farewellHref}<a class="ghost" href={farewellHref}>Écrire sa page d’adieu</a>{/if}
 			</div>
 		{/if}
 		</div>
@@ -408,7 +454,7 @@
 		}
 	}
 	.select.grow {
-		flex: 1;
+		flex: 1 1 150px;
 	}
 	.select.grow select {
 		width: 100%;
@@ -476,6 +522,20 @@
 		border: 1px solid transparent;
 		background: none;
 		color: var(--muted);
+	}
+	a.ghost {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		border-radius: 999px;
+		font-size: 0.8125rem;
+		text-decoration: none;
+	}
+	.note {
+		flex-basis: 100%;
+		margin: 0;
+		font-size: 0.8125rem;
+		color: var(--sub);
 	}
 	.ghost:hover {
 		color: var(--text);

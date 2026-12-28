@@ -27,14 +27,14 @@ export class Writing {
 	/** Images retirées : leur fichier ne part qu'une fois le texte enregistré. */
 	#dropped: JournalImage[] = [];
 
-	constructor(j: Journal, from: { entry?: Article; draft?: Draft; visibility?: Visibility; places?: string[] } = {}) {
+	constructor(j: Journal, from: { entry?: Article; draft?: Draft; visibility?: Visibility; places?: string[]; text?: { title: string; body: string } } = {}) {
 		this.j = j;
 		this.entry = from.entry ?? null;
 		this.draft = from.draft?.id ?? '';
 		const { entry } = from;
 		const values = entry && Object.fromEntries((Object.keys(BLANK) as (keyof DraftContent)[]).flatMap((k) => (k in entry ? [[k, entry[k as keyof ArticleValues]]] : [])));
 		// Un nouvel article parle d'ordinaire de la dernière séance racontée.
-		this.content = structuredClone({ ...BLANK, ...(!entry && !from.draft && lastSession(j.articles)), ...(from.visibility && { visibility: from.visibility }), ...from.draft?.content, ...values });
+		this.content = structuredClone({ ...BLANK, ...(!entry && !from.draft && lastSession(j.articles)), ...(from.visibility && { visibility: from.visibility }), ...from.text, ...from.draft?.content, ...values });
 		this.#linked = entry ? j.placesOf(entry.id).map((r) => r.id) : [];
 		if (entry) this.content.places = [...this.#linked];
 		else if (from.places) this.content.places = from.places;

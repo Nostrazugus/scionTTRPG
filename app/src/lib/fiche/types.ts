@@ -43,7 +43,12 @@ export interface CharacterRow {
 	updated_at: string | null;
 	/** actif, retrait, mort, pnj (ajouté par le lot 2). */
 	status?: 'actif' | 'retrait' | 'mort' | 'pnj';
+	/** Joueur parti dont le MJ a repris le personnage, et son pseudo s'il est connu. */
+	former_owner?: string | null;
+	former_player?: string | null;
 }
+/** Pseudo du joueur parti ; '' pour un personnage qui n'a pas changé de mains. */
+export const formerPlayer = (row: CharacterRow) => (row.former_owner ? row.former_player || 'un joueur parti' : '');
 
 export const RANG_LABELS: Record<RangTier, string> = {
 	'': 'Rang non défini',

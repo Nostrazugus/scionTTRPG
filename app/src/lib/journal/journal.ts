@@ -1,4 +1,5 @@
 import type { Article, Kind } from '#lib/supabase/journal.ts';
+import { of } from '#lib/fiche/types.ts';
 import { bare } from './text.ts';
 
 export const KINDS: Record<Kind, string> = {
@@ -18,6 +19,21 @@ export function moment(iso: string): string {
 	return `${day} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+/** Page d'adieu d'un personnage dont le joueur est parti : trois fins au choix, à compléter. Rien ne dit s'il ou elle. */
+export const farewell = (name: string) => ({
+	title: `Adieu à ${name}`,
+	body: `(Garde la fin qui convient, efface les autres, puis complète.)
+
+## Mort
+C’est à … que l’histoire ${of(name)} s’est arrêtée. Ce jour-là, …
+
+## Disparition
+Personne n’a revu ${name} depuis … Certains disent que …
+
+## Départ en quête
+Un matin, ${name} a pris la route pour …, sans promettre de revenir.`
+});
 
 export interface Session {
 	/** null : articles sans séance. */

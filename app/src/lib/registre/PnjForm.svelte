@@ -11,6 +11,8 @@
 	import { applyArchetype, ATTITUDES, ETATS, TYPES_PNJ, type Pnj } from './registre.ts';
 
 	let { c, p, onremove, ondone }: { c: Campaign; p: Pnj; onremove: () => void; ondone: () => void } = $props();
+	/** Une fiche de personnage lui sert de feuille. */
+	const full = $derived(c.mySheets.some((s) => s.id === p.fiche));
 	const pantheons = $derived((c.lists.pantheons ?? []).map((x) => String(x.nom)));
 	const archetype = $derived(ARCHETYPES.find((a) => a.nom === p.antArch));
 	/** Il a déjà des chiffres : on ne les remplace pas sans demander. */
@@ -61,8 +63,7 @@
 	<Txt label="Description" bind:value={p.description} area />
 	<div class="two"><Txt label="Motivations" bind:value={p.motivations} area /><Txt label="Pouvoirs" bind:value={p.pouvoirs} area /></div>
 </section>
-<section class="card">
-	<h2>En combat</h2>
+{#snippet combat()}
 	<div class="small">
 		<Txt label="Archétype" bind:value={p.antArch} hints={ARCHETYPES.map((a) => a.nom)} />
 		<Txt label="Exemplaires" bind:value={p.antNombre} num ph="1" />
@@ -86,7 +87,11 @@
 	<Txt label="Ce qu’il veut, en une phrase" bind:value={p.antDrive} />
 	<div class="two">{@render powers('antQual', 'qualites', 'Qualités', 'une Qualité')}{@render powers('antEcl', 'eclats', 'Éclats', 'un Éclat')}</div>
 	<Txt label="Notes de combat" bind:value={p.antNotes} area />
-</section>
+{/snippet}
+{#if full}
+	<!-- Sa fiche complète a déjà ses chiffres : ceux-ci restent, repliés. -->
+	<section class="card"><details><summary>En combat, sans sa fiche complète</summary><div class="stack">{@render combat()}</div></details></section>
+{:else}<section class="card"><h2>En combat</h2>{@render combat()}</section>{/if}
 
 <style>
 	.name {

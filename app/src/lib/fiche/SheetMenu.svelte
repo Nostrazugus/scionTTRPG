@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { toFloat } from '#lib/codex/float.svelte.ts';
 	import { pageMenu } from '#lib/ui/pageMenu.svelte.ts';
+	import { downloadSheet } from './download.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import { readExport } from './sheet.ts';
 	import type { FicheData } from './types.ts';
@@ -29,14 +30,6 @@
 	let incoming = $state.raw<FicheData | null>(null);
 	let error = $state('');
 
-	function exportFile() {
-		const url = URL.createObjectURL(new Blob([JSON.stringify(editor.data, null, 2)], { type: 'application/json' }));
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = `${editor.data.personnage.replace(/[\\/:*?"<>|]/g, '').trim() || 'fiche-scion'}.json`;
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
-	}
 	async function choose() {
 		const file = input?.files?.[0];
 		if (!file) return;
@@ -58,7 +51,7 @@
 
 {#snippet entries()}
 	<a class="entry" href={codex} onclick={(e) => { close(e); toFloat(e); }}>Ouvrir le Codex<small>Par-dessus la fiche</small></a>
-	<button type="button" class="entry" onclick={(e) => { close(e); exportFile(); }}>Exporter la fiche<small>Une copie dans un fichier</small></button>
+	<button type="button" class="entry" onclick={(e) => { close(e); downloadSheet(editor.data as FicheData, editor.data.personnage); }}>Exporter la fiche<small>Une copie dans un fichier</small></button>
 	{#if editor.editable}<button type="button" class="entry" onclick={(e) => { close(e); input?.click(); }}>Importer une fiche<small>Remplace celle-ci, annulable</small></button>{/if}
 {/snippet}
 
