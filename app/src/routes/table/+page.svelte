@@ -33,6 +33,8 @@
 		type TableRow
 	} from '#lib/supabase/tables.ts';
 	import { plural } from '#lib/fiche/dice.ts';
+	import { downloadSheet } from '#lib/fiche/download.ts';
+	import { characterName } from '#lib/fiche/types.ts';
 	import { relativeTime } from '#lib/time.ts';
 	import { complain, say } from '#lib/ui/toasts.svelte.ts';
 	import { connected } from '#lib/supabase/failure.ts';
@@ -210,6 +212,15 @@
 		return `${resolve('/fiche')}?table=${encodeURIComponent(table!.code)}&char=${encodeURIComponent(c.id)}`;
 	}
 
+	/** Confié à un joueur : la fiche a changé de mains. */
+	async function given(id: string) {
+		const [row] = await listTableCharacters(table!.id, [id]);
+		replaceChar(id, row ?? null);
+		if (row) say(`${characterName(row)} est maintenant à ${nameOf(row.owner_id)}.`);
+	}
+	const heirs = $derived(isMj ? members.filter((m) => m.user_id !== me) : []);
+	const namesOf = (owner: string) => characters.filter((c) => c.owner_id === owner).map(characterName).join(', ');
+
 	async function act(fn: () => Promise<void>, ok?: string) {
 		try {
 			await fn();
@@ -244,6 +255,10 @@
 	}
 
 	/* Quitter */
+	const myCharacters = $derived(characters.filter((c) => c.owner_id === me));
+	/** Ceux que je joue aussi ailleurs restent à moi là-bas. */
+	const shared = $derived(myCharacters.filter((c) => c.tableIds.length > 1));
+	const taken = $derived(myCharacters.filter((c) => c.tableIds.length <= 1));
 	let leaving = $state(false);
 	function leave() {
 		if (!leaving) return void (leaving = true);
@@ -275,12 +290,13 @@
 	function kick(m: Member) {
 		if (confirmRemove !== m.user_id) return void (confirmRemove = m.user_id);
 		confirmRemove = '';
+		const names = namesOf(m.user_id);
 		act(async () => {
 			await removeMember(table!.id, m.user_id);
 			members = members.filter((x) => x.user_id !== m.user_id);
 			characters = await listTableCharacters(table!.id);
 			live?.pingPeople();
-		}, `${m.display_name} a été retiré de la table. Ses personnages y sont masqués ; toi, tu les vois toujours.`);
+		}, `${m.display_name} a été retiré de la table.${names ? ` Dans « Mes personnages », parmi les inactifs : ${names}.` : ''}`);
 	}
 	let confirmTransfer = $state('');
 	function transfer(m: Member) {
@@ -420,6 +436,12 @@
 									<button type="button" class={['btn', 'small', { primary: confirmRemove === m.user_id }]} onclick={() => kick(m)}>
 										{confirmRemove === m.user_id ? 'Confirmer le retrait' : 'Retirer'}
 									</button>
+									{#if confirmRemove === m.user_id}
+										<p class="faint back" role="status">
+											{#if namesOf(m.user_id)}Tu récupères : {namesOf(m.user_id)}. Masqués et « En retrait ». Un personnage encore joué à une autre table y reste, et tu en reçois une copie.
+											{:else}Ce joueur n’a pas de personnage à cette table.{/if}
+										</p>
+									{/if}
 								</li>
 							{:else}
 								<li class="faint">Aucun autre joueur pour l’instant.</li>
@@ -440,7 +462,17 @@
 				<div class="shared leave">
 					{#if leaving}<button type="button" class="btn" onclick={() => (leaving = false)}>Annuler</button>{/if}
 					<button type="button" class={['btn', { primary: leaving }]} onclick={leave}>{leaving ? 'Confirmer : quitter la table' : 'Quitter la table'}</button>
-					{#if leaving}<p class="faint">Tes personnages resteront à la table, masqués aux autres joueurs.</p>{/if}
+					{#if leaving && myCharacters.length}
+						<p class="faint">
+							{#if taken.length}{taken.map(characterName).join(', ')} : au MJ dès ton départ, tu ne pourras plus ouvrir {taken.length > 1 ? 'ces fiches' : 'cette fiche'}.{/if}
+							{#if shared.length}{shared.map(characterName).join(', ')} : à toi à ton autre table, le MJ en garde une copie.{/if}
+						</p>
+						<div class="exports">
+							<p class="label">Exporter mes fiches</p>
+							{#each myCharacters as c (c.id)}<button type="button" class="btn small" onclick={() => downloadSheet(c.data ?? {}, characterName(c))}>{characterName(c)}</button>{/each}
+							<p class="faint">Une copie dans un fichier, à importer plus tard dans une autre fiche.</p>
+						</div>
+					{/if}
 				</div>
 			{/if}
 			</section>
@@ -480,6 +512,10 @@
 							href={ficheHref(c)}
 							mine
 							{myTables}
+							{heirs}
+							npcHref={isMj && c.former_owner && c.status !== 'pnj' ? `${resolve('/registre')}?table=${encodeURIComponent(table!.code)}&vue=pnj&depuis=${c.id}` : undefined}
+							farewellHref={isMj && c.former_owner ? `${journalHref}&adieu=${c.id}` : undefined}
+							ongiven={() => given(c.id)}
 							readonly={archived}
 							collapsed={folded.includes(c.id)}
 							oncollapse={() => setFolded(folded.includes(c.id) ? folded.filter((id) => id !== c.id) : [...folded, c.id])}
@@ -589,6 +625,17 @@
 		border-radius: 50%;
 		background: var(--good);
 		box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 30%, transparent);
+	}
+	.back {
+		flex-basis: 100%;
+	}
+	.exports {
+		flex-basis: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		margin-top: 8px;
 	}
 	.pinned {
 		padding: 18px 24px;

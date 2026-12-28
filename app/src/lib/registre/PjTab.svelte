@@ -18,7 +18,7 @@
 	const p = $derived(c.pjs.find((x) => x.id === id));
 	const active = $derived(new Set(c.active.map((x) => x.id)));
 	/** Ses articles : signés de son nom, écrits par son joueur, ou qui parlent de lui. */
-	const articles = $derived(p ? c.articles.filter((a) => a.author_id === p.owner || plain(a.signed_as) === plain(p.name) || plain(`${a.title} ${a.body}`).includes(plain(p.name))) : []);
+	const articles = $derived(p ? c.articles.filter((a) => a.author_id === (p.row.former_owner ?? p.owner) || plain(a.signed_as) === plain(p.name) || plain(`${a.title} ${a.body}`).includes(plain(p.name))) : []);
 	const earned = $derived(p ? c.data.seances.reduce((n, s) => n + xpFor(s, p.id), 0) : 0);
 	const portrait = $derived(p?.sheet.portrait);
 	let shown = $state(false);
@@ -40,8 +40,8 @@
 	{/snippet}
 	{#if p}
 		<section class="card">
-			<div class="head"><div class="row">{#if portrait}<button type="button" class="photo" aria-label="Portrait de {p.name}, voir en grand" onclick={() => (shown = true)}><Picture path={portrait} name={p.name} size={72} /></button>{/if}<h2 class="title">{p.name}</h2></div><a class="btn" href={sheetHref(p.id)} target="_blank" rel="noopener">Ouvrir la fiche complète</a></div>
-			<p class="sub">{[describe(p), `Joué par ${p.player}`, p.row.updated_at && `fiche modifiée ${relativeTime(p.row.updated_at)}`].filter(Boolean).join(' · ')}</p>
+			<div class="head"><div class="row">{#if portrait}<button type="button" class="photo" aria-label="Portrait de {p.name}, voir en grand" onclick={() => (shown = true)}><Picture path={portrait} name={p.name} size={72} /></button>{/if}<h2 class="title">{p.name}</h2></div><div class="row">{#if p.owner === c.me && !c.archived}<button type="button" class="btn quiet" onclick={() => void c.npcOf(p.id)}>En faire un PNJ</button>{/if}<a class="btn" href={sheetHref(p.id)} target="_blank" rel="noopener">Ouvrir la fiche complète</a></div></div>
+			<p class="sub">{[describe(p), `${p.row.former_owner ? 'Joué avant par' : 'Joué par'} ${p.player}`, p.row.updated_at && `fiche modifiée ${relativeTime(p.row.updated_at)}`].filter(Boolean).join(' · ')}</p>
 			<PjSheet {c} {p} />
 			<p class="sub">XP donnée dans les séances du registre : {earned}. Total sur la fiche : {p.sheet.xpTotale}.</p>
 		</section>

@@ -5,11 +5,12 @@ import type { Track } from '#lib/initiative/initiative.ts';
 import { getRegistre, listArticles, saveRegistre, type Article } from '#lib/supabase/registre.ts';
 import { listReveals, listSuggestions, refuseSuggestion, takeSuggestion, watchSuggestions, type Reveal, type Suggestion } from '#lib/supabase/journal.ts';
 import { stale, merged } from '#lib/table/people.ts';
-import { characterMarks, listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+import { characterMarks, createNpcSheet, listMembers, listTableCharacters, setCharacterStatus, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supabase/images.ts';
 import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
 import { removing } from '#lib/undoing.svelte.ts';
-import { RANG_LABELS } from '#lib/fiche/types.ts';
+import { formerPlayer, RANG_LABELS } from '#lib/fiche/types.ts';
+import { complain } from '#lib/ui/toasts.svelte.ts';
 import { GroupQuest } from './groupe.svelte.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
@@ -183,12 +184,12 @@ export class Campaign {
 	}
 	nameOf = (id: string) => this.members.find((m) => m.user_id === id)?.display_name ?? 'Joueur parti';
 
-	/** Fiches du MJ qui servent de feuille à un PNJ : ce ne sont pas des PJ. */
-	readonly #npcSheets = $derived(new Set(this.data.pnj.map((p) => p.fiche).filter(Boolean)));
-	readonly sheets: Pj[] = $derived(this.characters.map((c) => toPj(c, this.nameOf(c.owner_id))));
+	readonly sheets: Pj[] = $derived(this.characters.map((c) => toPj(c, formerPlayer(c) || this.nameOf(c.owner_id))));
+	readonly mySheets: Pj[] = $derived(this.sheets.filter((p) => p.owner === this.me));
+	/** Fiches du MJ qui servent de feuille à un PNJ : ce ne sont pas des PJ. Confiée à un joueur, une fiche redevient celle d'un PJ. */
+	readonly #npcSheets = $derived(new Set(this.mySheets.filter((s) => this.data.pnj.some((p) => p.fiche === s.id)).map((s) => s.id)));
 	readonly pjs: Pj[] = $derived(this.sheets.filter((p) => p.row.status !== 'pnj' && !this.#npcSheets.has(p.id)));
 	readonly active: Pj[] = $derived(this.pjs.filter((p) => (p.row.status ?? 'actif') === 'actif'));
-	readonly mySheets: Pj[] = $derived(this.sheets.filter((p) => p.owner === this.me));
 	readonly momentumMax = $derived(momentumMax(this.active.length));
 	readonly archived = $derived(!!this.table.archived);
 
@@ -261,6 +262,31 @@ export class Campaign {
 		listOf(this.data, kind).push(e);
 		this.go(kind, e.id, edit);
 		return e.id;
+	}
+	/** Le PNJ dont cette fiche est la feuille ; créé s'il n'existe pas encore. */
+	async npcOf(sheetId: string) {
+		const s = this.mySheets.find((x) => x.id === sheetId);
+		if (!s || this.archived) return;
+		const known = this.data.pnj.find((p) => p.fiche === s.id);
+		if (known) return this.go('pnj', known.id);
+		this.add('pnj', { nom: s.name, fiche: s.id, type: 'Scion', pantheon: s.sheet.pantheon }, false);
+		if (s.row.status === 'pnj') return;
+		try {
+			await setCharacterStatus(s.id, 'pnj');
+			await this.reload();
+		} catch (e) {
+			complain(`Le PNJ est créé, mais sa fiche garde son statut : ${(e as Error).message}.`);
+		}
+	}
+	/** Une fiche complète, comme celle d'un joueur, pour ce PNJ ou pour un nouveau ; rend son identifiant. */
+	async giveSheet(name: string, npc?: Pnj): Promise<string> {
+		const { id } = await createNpcSheet(this.table.id, this.me, name.trim() || 'Nouveau PNJ', npc?.pantheon ?? '');
+		if (npc) npc.fiche = id;
+		else this.add('pnj', { nom: name.trim() || 'Nouveau PNJ', fiche: id, type: 'Scion' }, false);
+		await this.reload();
+		// La fiche s'ouvre à la place du registre : le lien doit déjà être enregistré.
+		await this.saved();
+		return id;
 	}
 	addSession() {
 		const numero = String(this.data.seances.reduce((n, s) => Math.max(n, Math.floor(num(s.numero))), 0) + 1);

@@ -111,6 +111,7 @@
 	function itemUrl(to: string, item: string) {
 		const url = new URL(page.url.href);
 		url.searchParams.set('vue', to);
+		url.searchParams.delete('depuis');
 		if (item) url.searchParams.set('id', item);
 		else url.searchParams.delete('id');
 		return `${url.pathname}${url.search}`;
@@ -182,6 +183,14 @@
 			start = made.initiative.track ? PLAY : known(last) ? last : 'accueil';
 			c = opened = made;
 			status = 'ready';
+			// « En faire un PNJ », depuis la Table.
+			const sheet = untrack(() => page.url.searchParams.get('depuis'));
+			if (sheet) {
+				await goto(itemUrl('pnj', ''), { reset: false, replaceState: true });
+				await made.npcOf(sheet);
+				loadScionData().then((d) => (made.lists = d.lists), () => {});
+				return;
+			}
 			// Revenu au registre sans rien demander : le dernier élément vu de cet onglet se rouvre.
 			const back = !id && lastSeen(view);
 			if (back) void goto(itemUrl(view, back), { reset: false, replaceState: true });
@@ -313,7 +322,7 @@
 			{:else if view === 'scenes'}<ScenesTab {c} {id} editing={open} {onedit} />
 			{:else if view === 'quetes'}<QuetesTab {c} {id} editing={open} {onedit} />
 			{:else if view === 'pj'}<PjTab {c} {id} {sheetHref} {journalHref} />
-			{:else if view === 'pnj'}<PnjTab {c} {id} editing={open} {onedit} />
+			{:else if view === 'pnj'}<PnjTab {c} {id} {sheetHref} editing={open} {onedit} />
 			{:else if view === 'lieux'}<LieuxTab {c} {id} editing={open} {onedit} />
 			{:else if view === 'toile'}<ToileTab {c} />
 			{:else}<OutilsTab {c} {id} />{/if}

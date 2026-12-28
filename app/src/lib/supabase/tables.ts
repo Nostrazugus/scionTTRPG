@@ -132,7 +132,7 @@ export async function listTableCharacters(tableId: string, only?: string[]): Pro
 
 /** Les mêmes en bref, relus souvent pour voir ce qui a changé. */
 export async function characterMarks(tableId: string): Promise<Mark[]> {
-	const { data, error } = await supabase.from('character_tables').select('visible, characters(id, updated_at, status)').eq('table_id', tableId);
+	const { data, error } = await supabase.from('character_tables').select('visible, characters(id, owner_id, updated_at, status)').eq('table_id', tableId);
 	if (error) throw failure(error);
 	return ((data ?? []) as unknown as { visible: boolean; characters: Omit<Mark, 'visible'> | null }[]).flatMap(({ visible, characters }) => (characters ? { ...characters, visible } : []));
 }
@@ -144,14 +144,21 @@ function ensureChanged(res: { error: Refusal | null; data: unknown[] | null }, w
 }
 
 /** Nouveau personnage, visible par défaut (choix d'Hugues). `player` : son pseudo à la table, déjà écrit sur la fiche. */
-export async function createCharacter(tableId: string, ownerId: string, name: string, player: string): Promise<CharacterRow> {
+export const createCharacter = (tableId: string, ownerId: string, name: string, player: string) =>
+	insertCharacter({ table_id: tableId, owner_id: ownerId, name: name.trim() || 'Nouveau Scion', visible: true, data: { joueur: player } });
+
+/** Fiche complète d'un PNJ : au MJ, et masquée. */
+export const createNpcSheet = (tableId: string, ownerId: string, name: string, pantheon: string) =>
+	insertCharacter({ table_id: tableId, owner_id: ownerId, name, visible: false, status: 'pnj', data: { personnage: name, ...(pantheon && { pantheon }) } });
+
+async function insertCharacter(row: Pick<CharacterRow, 'owner_id' | 'name' | 'data' | 'status'> & { table_id: string; visible: boolean }): Promise<CharacterRow> {
 	const { data, error } = await supabase
 		.from('characters')
-		.insert({ table_id: tableId, owner_id: ownerId, name: name.trim() || 'Nouveau Scion', visible: true, data: { joueur: player } })
+		.insert(row)
 		.select()
 		.single();
 	if (error) throw failure(error);
-	const link = await supabase.from('character_tables').upsert({ character_id: data.id, table_id: tableId, visible: true });
+	const link = await supabase.from('character_tables').upsert({ character_id: data.id, table_id: row.table_id, visible: row.visible });
 	if (link.error) throw failure(link.error);
 	return data as CharacterRow;
 }
@@ -202,17 +209,14 @@ export async function deleteCharacter(id: string) {
 	ensureChanged(await supabase.from('characters').delete().eq('id', id).select('id'), 'la suppression');
 }
 
-/** Quitter la table : mes personnages y restent, mais masqués aux autres joueurs. */
+/** Le MJ confie un de ses personnages à un membre de la table. Aux tables où ce joueur n'est pas, il lui en reste une copie. */
+export async function giveCharacter(id: string, tableId: string, userId: string) {
+	const { error } = await supabase.rpc('scion_give_character', { cid: id, tid: tableId, heir: userId });
+	if (error) throw failure(error);
+}
+
+/** Quitter la table. La base donne mes personnages au MJ, ou une copie de ceux que je joue encore ailleurs. */
 export async function leaveTable(tableId: string, userId: string) {
-	const hide = await supabase.from('characters').update({ visible: false }).eq('table_id', tableId).eq('owner_id', userId);
-	if (hide.error) throw failure(hide.error);
-	const mine = await supabase.from('characters').select('id').eq('owner_id', userId);
-	if (mine.error) throw failure(mine.error);
-	const ids = (mine.data ?? []).map((c) => c.id as string);
-	if (ids.length) {
-		const links = await supabase.from('character_tables').update({ visible: false }).eq('table_id', tableId).in('character_id', ids);
-		if (links.error) throw failure(links.error);
-	}
 	ensureChanged(
 		await supabase.from('table_members').delete().eq('table_id', tableId).eq('user_id', userId).select('table_id'),
 		'le départ de la table'
@@ -238,7 +242,7 @@ export async function updateTable(tableId: string, patch: Partial<Pick<TableRow,
 	ensureChanged(await supabase.from('tables').update(patch).eq('id', tableId).select('id'), 'la modification de la table');
 }
 
-/** Le MJ retire un joueur. La base masque ses personnages à cette table ; le MJ les voit toujours. */
+/** Le MJ retire un joueur. Comme à un départ, la base lui donne ses personnages. */
 export async function removeMember(tableId: string, userId: string) {
 	ensureChanged(
 		await supabase.from('table_members').delete().eq('table_id', tableId).eq('user_id', userId).select('table_id'),
