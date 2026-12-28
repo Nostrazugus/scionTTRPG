@@ -3,6 +3,8 @@
 	import Lightbox from '#lib/ui/Lightbox.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
 	import PinMap from '#lib/ui/PinMap.svelte';
+	import PlaceLegend from '#lib/ui/PlaceLegend.svelte';
+	import { placeColor, shownType } from '#lib/ui/places.ts';
 	import ArticleText from './ArticleText.svelte';
 	import { KINDS, longDate, plural } from './journal.ts';
 	import type { Journal } from './live.svelte.ts';
@@ -22,8 +24,6 @@
 	/** Sans choix, l'écran large montre le lieu révélé le plus récent. */
 	const shown = $derived(chosen ?? j.reveals.find((r) => r.kind === 'lieu' && r.lat !== null));
 	const unplaced = $derived(j.places.filter((r) => r.lat === null));
-	const pins = $derived(j.placed.map((r) => ({ id: r.id, name: r.title, at: { lat: r.lat!, lng: r.lng! }, look: 'known' })));
-	const articles = $derived(shown ? j.articlesAt(shown) : []);
 	let wide = $state(true);
 	$effect(() => {
 		const q = matchMedia('(min-width: 861px)');
@@ -32,13 +32,21 @@
 		q.addEventListener('change', read);
 		return () => q.removeEventListener('change', read);
 	});
+	/** Types masqués depuis la légende. */
+	let off = $state<string[]>([]);
+	const placed = $derived(j.placed.map((r) => ({ r, type: shownType(r.subtitle) })));
+	const types = $derived([...new Set(placed.map((p) => p.type))]);
+	const at = $derived(wide ? shown?.id : asked);
+	const pins = $derived(placed.filter((p) => !off.includes(p.type) || p.r.id === at).map(({ r, type }) => ({ id: r.id, name: r.title, at: { lat: r.lat!, lng: r.lng! }, color: placeColor(type), hint: type })));
+	const articles = $derived(shown ? j.articlesAt(shown) : []);
 	let suggesting = $state(false);
 	let picture = $state<{ path: string; name: string } | null>(null);
 </script>
 
 <div class="cols">
 	<div class="left">
-		<PinMap label="Carte des lieux révélés" height="clamp(340px, 62vh, 620px)" {pins} selected={wide ? shown?.id : asked} lift={!wide && !!chosen} onpick={onplace} />
+		<PinMap label="Carte des lieux révélés" height="clamp(340px, 62vh, 620px)" {pins} selected={at} lift={!wide && !!chosen} onpick={onplace} />
+		{#if types.some(Boolean)}<PlaceLegend {types} bind:off />{/if}
 		{#if !j.isMj}<div class="row"><button type="button" class="btn" onclick={() => (suggesting = true)}>Suggérer un lieu au MJ</button></div>{/if}
 	</div>
 	{#if shown}

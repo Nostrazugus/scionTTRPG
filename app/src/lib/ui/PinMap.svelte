@@ -7,8 +7,16 @@
 		id: string;
 		name: string;
 		at: Spot;
-		/** Couleur de l'épingle : `known`, `hidden`, ou rien. */
-		look?: string;
+		/** Couleur de l'épingle ; sinon, celle du thème. */
+		color?: string;
+		/** Anneau noir : le lieu en contient d'autres. */
+		ring?: boolean;
+		/** Œil barré devant le nom : inconnu des PJ. */
+		secret?: boolean;
+		/** Ce que disent la couleur et les signes, pour le survol et les lecteurs d'écran. */
+		hint?: string;
+		/** L'épingle derrière laquelle celle-ci se range quand la carte est vue de loin. */
+		parent?: string;
 	}
 	export interface View extends Spot {
 		zoom: number;
@@ -45,6 +53,11 @@
 	let L: typeof import('leaflet') | undefined;
 	let map = $state.raw<LeafletMap>();
 	let failed = $state(false);
+	let zoom = $state(0);
+	/** Plus près que cela, en pixels, un lieu se range derrière celui qui le contient. */
+	const NEAR = 48;
+	/** De si près, plus rien ne se range : deux lieux au même endroit restent atteignables. */
+	const CLOSE = 16;
 
 	/** Revient à la vue de départ. */
 	export function home(m = map) {
@@ -76,6 +89,9 @@
 				home(made);
 				made.on('click', (e: LeafletMouseEvent) => onspot?.(e.latlng.wrap()));
 				sizes.observe(el);
+				const seen = made;
+				zoom = seen.getZoom();
+				seen.on('zoomend', () => (zoom = seen.getZoom()));
 				map = made;
 			},
 			() => (failed = true)
@@ -88,20 +104,56 @@
 		};
 	});
 
-	function icon(name: string, look: string) {
+	/** Épingles rangées derrière une autre, et combien chacune en cache. */
+	const folded = $derived.by(() => {
+		const behind = new Map<string, string>();
+		const count = new Map<string, number>();
+		if (!map || zoom >= CLOSE) return { behind, count };
+		const all = new Map(pins.map((p) => [p.id, p]));
+		for (const p of pins) {
+			const up = all.get(p.parent ?? '');
+			if (up && p.id !== selected && map.project(p.at, zoom).distanceTo(map.project(up.at, zoom)) < NEAR) behind.set(p.id, up.id);
+		}
+		for (const id of [...behind.keys()]) {
+			// Jusqu'à une épingle visible. Deux lieux qui se contiennent l'un l'autre : le premier reste montré.
+			const seen = new Set([id]);
+			let top = behind.get(id);
+			while (top && behind.has(top) && !seen.has(top)) {
+				seen.add(top);
+				top = behind.get(top);
+			}
+			if (!top || seen.has(top)) behind.delete(id);
+			else count.set(top, (count.get(top) ?? 0) + 1);
+		}
+		return { behind, count };
+	});
+
+	const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 21 20 3"/><circle cx="12" cy="12" r="3"/></svg>';
+	function icon(name: string, look: string, more: { secret?: boolean; count?: number } = {}) {
 		const text = document.createElement('b');
-		text.textContent = name;
-		return L!.divIcon({ className: `pin ${look}`, html: text, iconSize: [18, 18] });
+		if (more.secret) text.innerHTML = EYE;
+		text.append(name);
+		if (more.count) {
+			const n = document.createElement('i');
+			n.textContent = `+${more.count}`;
+			text.append(n);
+		}
+		return L!.divIcon({ className: `pin ${look}`, html: text, iconSize: [20, 20] });
 	}
 	$effect(() => {
 		if (!map) return;
 		const m = map;
-		const marks: Marker[] = pins.map((p) => {
+		const { behind, count } = folded;
+		const marks: Marker[] = pins.filter((p) => !behind.has(p.id)).map((p) => {
 			const on = p.id === selected;
-			const mark = L!.marker(p.at, { icon: icon(p.name, [p.look, on && 'on'].filter(Boolean).join(' ')), draggable: !!onmove, interactive: !!(onpick || onmove), title: p.name, alt: p.name, zIndexOffset: on ? 1000 : 0 });
+			const more = count.get(p.id) ?? 0;
+			const title = [p.name, p.hint, more && `${more} ${more > 1 ? 'lieux rangés' : 'lieu rangé'} derrière, zoome pour ${more > 1 ? 'les' : 'le'} voir`].filter(Boolean).join(', ');
+			const mark = L!.marker(p.at, { icon: icon(p.name, [p.ring && 'ring', on && 'on'].filter(Boolean).join(' '), { secret: p.secret, count: more }), draggable: !!onmove, interactive: !!(onpick || onmove), title, alt: title, zIndexOffset: on ? 1000 : 0 });
 			mark.on('click', () => onpick?.(p.id));
 			mark.on('dragend', () => onmove?.(p.id, mark.getLatLng().wrap()));
-			return mark.addTo(m);
+			mark.addTo(m);
+			if (p.color) mark.getElement()?.style.setProperty('--pin', p.color);
+			return mark;
 		});
 		return () => marks.forEach((x) => x.remove());
 	});
@@ -145,23 +197,25 @@
 	.map :global(.pin) {
 		border: 3px solid #fff;
 		border-radius: 50%;
-		background: #2f8a50;
+		background: var(--pin, var(--acc));
 		box-shadow: 0 1px 6px rgb(0 0 0 / 0.55);
 	}
-	.map :global(.pin.hidden) {
-		background: #b8433f;
-	}
-	.map :global(.pin.known) {
-		background: var(--acc);
+	.map :global(.pin.ring) {
+		border-color: #14121c;
+		box-shadow: 0 0 0 1.5px #fff, 0 1px 6px 1px rgb(0 0 0 / 0.55);
 	}
 	.map :global(.pin.on),
 	.map :global(.pin.new) {
 		outline: 3px solid #b3801f;
+		outline-offset: 1.5px;
 	}
 	.map :global(.pin b) {
 		position: absolute;
 		left: 50%;
-		top: 18px;
+		top: 20px;
+		display: flex;
+		align-items: center;
+		gap: 5px;
 		translate: -50% 0;
 		padding: 2px 8px;
 		border-radius: 999px;
@@ -169,5 +223,17 @@
 		font: 600 0.8125rem/1.4 var(--body);
 		white-space: nowrap;
 		color: #fff;
+	}
+	.map :global(.pin svg) {
+		width: 14px;
+		height: 14px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.4;
+		stroke-linecap: round;
+	}
+	.map :global(.pin i) {
+		font-style: normal;
+		color: #f0cf86;
 	}
 </style>

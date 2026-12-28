@@ -1,15 +1,29 @@
 <script lang="ts">
 	import PinMap, { type Pin, type Spot } from '#lib/ui/PinMap.svelte';
+	import PlaceLegend from '#lib/ui/PlaceLegend.svelte';
+	import { placeColor, placeType } from '#lib/ui/places.ts';
 	import type { Campaign } from './campaign.svelte.ts';
-	import { place } from './registre.ts';
+	import { above, place } from './registre.ts';
 
 	/** Une épingle par lieu. Un clic sur la carte propose d'y créer ou d'y placer un lieu. */
 	let { c, selected, onhide }: { c: Campaign; selected: string; onhide?: () => void } = $props();
 
-	const places = $derived(c.data.lieux.map((l) => ({ id: l.id, name: l.nom.trim() || 'Sans nom', hidden: l.cache, at: place(l) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')));
+	const parents = $derived(new Set(c.data.lieux.map((l) => l.dans).filter(Boolean)));
+	const places = $derived(c.data.lieux.map((l) => ({ id: l.id, name: l.nom.trim() || 'Sans nom', hidden: l.cache, type: placeType(l.type), full: parents.has(l.id), at: place(l) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')));
 	/** Le lieu ouvert, s'il attend encore sa place. */
 	const unplaced = $derived(places.find((p) => p.id === selected && !p.at));
-	const pins: Pin[] = $derived(places.flatMap((p) => (p.at ? [{ id: p.id, name: p.name, at: p.at, look: p.hidden ? 'hidden' : '' }] : [])));
+	const placed = $derived(places.filter((p) => p.at));
+	/** Types masqués depuis la légende ; le lieu ouvert reste toujours visible. */
+	let off = $state<string[]>([]);
+	const pins: Pin[] = $derived.by(() => {
+		const shown = placed.filter((p) => !off.includes(p.type) || p.id === selected);
+		const ids = new Set(shown.map((p) => p.id));
+		return shown.map((p) => ({
+			id: p.id, name: p.name, at: p.at!, color: placeColor(p.type), ring: p.full, secret: p.hidden,
+			hint: [p.type, p.full && 'contient d’autres lieux', p.hidden && 'inconnu des PJ'].filter(Boolean).join(', '),
+			parent: above(c.data.lieux, p.id).findLast((x) => ids.has(x.id))?.id
+		}));
+	});
 
 	let map: PinMap | undefined = $state();
 	/** Endroit cliqué, en attente d'un lieu. */
@@ -46,6 +60,7 @@
 		</div>
 	</div>
 	<PinMap bind:this={map} label="Carte des lieux" {pins} {selected} {spot} start={c.v2.carte ?? undefined} onpick={(id) => c.go('lieux', id)} onmove={c.archived ? undefined : put} onspot={c.archived ? undefined : (at) => (spot = at)} />
+	<PlaceLegend types={placed.map((p) => p.type)} bind:off rings={placed.some((p) => p.full)} secrets={placed.some((p) => p.hidden)} />
 	{#if c.archived}
 		<p class="sub">Une épingle s’ouvre d’un clic.</p>
 	{:else if spot}

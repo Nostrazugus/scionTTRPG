@@ -14,7 +14,7 @@ import { complain } from '#lib/ui/toasts.svelte.ts';
 import { GroupQuest } from './groupe.svelte.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
-	bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, upcoming, BLANK,
+	above, bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, upcoming, BLANK,
 	type Entities, type EntityKind, type Kind, type Lien, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
 } from './registre.ts';
 
@@ -196,12 +196,13 @@ export class Campaign {
 	/* ---------- Éléments ---------- */
 	readonly items: Item[] = $derived.by(() => {
 		const d = this.data;
-		const entity = <K extends EntityKind>(kind: K, sub: (e: Entities[K]) => (string | false)[]) =>
-			listOf(d, kind).map((e): Item => ({ kind, id: e.id, title: titleOf(kind, e), sub: sub(e).filter(Boolean).join(' · '), text: textOf(e), hidden: e.cache }));
+		const entity = <K extends EntityKind>(kind: K, sub: (e: Entities[K]) => (string | false)[], more: (e: Entities[K]) => string = () => '') =>
+			listOf(d, kind).map((e): Item => ({ kind, id: e.id, title: titleOf(kind, e), sub: sub(e).filter(Boolean).join(' · '), text: textOf(e) + more(e), hidden: e.cache }));
 		return [
 			...this.pjs.map((p): Item => ({ kind: 'pj', id: p.id, title: p.name, sub: [RANG_LABELS[p.sheet.rangTier ?? ''], p.player].filter(Boolean).join(' · '), text: this.#pjText(p), hidden: false })),
 			...entity('pnj', (e) => [e.type !== 'À préciser' && e.type, e.attitude !== 'Inconnue' && e.attitude, (e.etat === 'Décédé' || e.etat === 'Disparu') && e.etat]),
-			...entity('lieux', (e) => [e.type, e.zone]),
+			// Chercher une ville trouve aussi ce qu'elle contient.
+			...entity('lieux', (e) => [e.type, this.get('lieux', e.dans)?.nom || e.zone], (e) => above(d.lieux, e.id).map((x) => ` ${plain(x.nom)}`).join('')),
 			...entity('quetes', (e) => [e.type, e.statut, d.meta.v2.groupe?.quete === e.id && 'sur la Table']),
 			...entity('seances', (e) => [dateText(e.date), isComing(e) && 'à venir']),
 			...entity('scenes', (e) => {

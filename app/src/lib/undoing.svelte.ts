@@ -16,12 +16,12 @@ function goBack(editor: AutoSaver<object, object>, before: Doc, after: Doc) {
 }
 
 /** Supprime, puis laisse 10 secondes pour revenir en arrière. `onkept` : la suppression est définitive. */
-export function removing(editor: AutoSaver<object, object>, what: string, act: () => void, onkept?: () => void) {
+export function removing(editor: AutoSaver<object, object>, what: string, act: () => void, onkept?: () => void, said = 'Supprimé') {
 	const before = copy(editor);
 	act();
 	const after = copy(editor);
 	if (sameContent(before, after)) return onkept?.();
-	toasts.offer({ text: `Supprimé : ${what}`, label: 'Annuler', run: () => goBack(editor, before, after), onend: onkept });
+	toasts.offer({ text: `${said} : ${what}`, label: 'Annuler', run: () => goBack(editor, before, after), onend: onkept });
 }
 
 /** Points, cases et coches : ce qu'un doigt change sans le vouloir. */
@@ -49,12 +49,13 @@ export function touching(editor: () => AutoSaver<object, object> | null | undefi
 }
 
 const KEY = Symbol('suppression');
-type Remover = (what: string, act: () => void) => void;
+/** `said` : ce que dit le message, « Supprimé » sinon. */
+type Remover = (what: string, act: () => void, said?: string) => void;
 /** À la racine d'une page : ses boutons ✕ proposent d'annuler. */
 export const setRemover = (editor: () => AutoSaver<object, object> | null | undefined) =>
-	setContext<Remover>(KEY, (what, act) => {
+	setContext<Remover>(KEY, (what, act, said) => {
 		const open = editor();
-		if (open) removing(open, what, act);
+		if (open) removing(open, what, act, undefined, said);
 		else act();
 	});
 export const getRemover = (): Remover => getContext<Remover | undefined>(KEY) ?? ((_, act) => act());

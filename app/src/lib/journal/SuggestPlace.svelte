@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Remove from '#lib/registre/Remove.svelte';
 	import { dropSuggestion, suggestPlace, type Suggestion } from '#lib/supabase/journal.ts';
+	import { placeColor, shownType } from '#lib/ui/places.ts';
 	import PinMap, { type Spot } from '#lib/ui/PinMap.svelte';
 	import { say } from '#lib/ui/toasts.svelte.ts';
 	import { moment } from './journal.ts';
@@ -20,7 +21,7 @@
 	let link = $state(true);
 	let busy = $state(false);
 	let error = $state('');
-	const pins = $derived(j.placed.map((r) => ({ id: r.id, name: r.title, at: { lat: r.lat!, lng: r.lng! } })));
+	const pins = $derived(j.placed.map((r) => ({ id: r.id, name: r.title, at: { lat: r.lat!, lng: r.lng! }, color: placeColor(shownType(r.subtitle)) })));
 	const STATUS: Record<Suggestion['status'], string> = { attente: 'En attente', revele: 'Révélé', refuse: 'Non retenue' };
 
 	async function send() {
