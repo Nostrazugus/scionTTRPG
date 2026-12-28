@@ -4,7 +4,7 @@
 	import Picture from '#lib/ui/Picture.svelte';
 	import PinMap from '#lib/ui/PinMap.svelte';
 	import PlaceLegend from '#lib/ui/PlaceLegend.svelte';
-	import { placeColor, shownType } from '#lib/ui/places.ts';
+	import { shownType } from '#lib/ui/places.ts';
 	import ArticleText from './ArticleText.svelte';
 	import { KINDS, longDate, plural } from './journal.ts';
 	import type { Journal } from './live.svelte.ts';
@@ -34,10 +34,10 @@
 	});
 	/** Types masqués depuis la légende. */
 	let off = $state<string[]>([]);
-	const placed = $derived(j.placed.map((r) => ({ r, type: shownType(r.subtitle) })));
-	const types = $derived([...new Set(placed.map((p) => p.type))]);
+	const types = $derived([...new Set(j.placed.map((r) => shownType(r.subtitle)))]);
 	const at = $derived(wide ? shown?.id : asked);
-	const pins = $derived(placed.filter((p) => !off.includes(p.type) || p.r.id === at).map(({ r, type }) => ({ id: r.id, name: r.title, at: { lat: r.lat!, lng: r.lng! }, color: placeColor(type), hint: type })));
+	const pins = $derived(j.pins(off, at));
+	const rings = $derived(j.pins().some((p) => p.ring));
 	const articles = $derived(shown ? j.articlesAt(shown) : []);
 	let suggesting = $state(false);
 	let picture = $state<{ path: string; name: string } | null>(null);
@@ -46,7 +46,7 @@
 <div class="cols">
 	<div class="left">
 		<PinMap look={j.mapStyle} label="Carte des lieux révélés" height="clamp(340px, 62vh, 620px)" {pins} selected={at} lift={!wide && !!chosen} onpick={onplace} />
-		{#if types.some(Boolean)}<PlaceLegend {types} bind:off />{/if}
+		{#if rings || types.some(Boolean)}<PlaceLegend {types} bind:off {rings} />{/if}
 		{#if !j.isMj}<div class="row"><button type="button" class="btn" onclick={() => (suggesting = true)}>Suggérer un lieu au MJ</button></div>{/if}
 	</div>
 	{#if shown}
