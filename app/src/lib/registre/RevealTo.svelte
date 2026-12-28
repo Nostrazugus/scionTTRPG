@@ -7,15 +7,22 @@
 	import { Borders } from '#lib/ui/border.ts';
 	import { onImage } from '#lib/ui/mapStyle.ts';
 	import { placeColor, shownType } from '#lib/ui/places.ts';
-	import { say } from '#lib/ui/toasts.svelte.ts';
+	import { complain, say } from '#lib/ui/toasts.svelte.ts';
 	import Remove from './Remove.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { citations, type Entities } from './registre.ts';
-	import { bodyOf, REVEAL_KIND, revealable, ticked, type Part, type Revealable } from './reveal.ts';
+	import { bodyOf, REVEAL_KIND, revealable, seenBy, ticked, type Part, type Revealable } from './reveal.ts';
 
 	/** « Révéler aux joueurs » : choisir ce qu'ils verront dans le Journal, et qui le verra. */
-	let { c, kind, e }: { c: Campaign; kind: K; e: Entities[K] } = $props();
-	const before = $derived(c.reveals.find((r) => r.kind === REVEAL_KIND[kind] && r.source === e.id));
+	interface Props {
+		c: Campaign;
+		kind: K;
+		e: Entities[K];
+		/** Sans bouton : la fenêtre s'ouvre tout de suite, et prévient quand elle se ferme. */
+		onclose?: () => void;
+	}
+	let { c, kind, e, onclose }: Props = $props();
+	const before = $derived(c.revealOf(kind, e.id));
 	const what = $derived(revealable(kind, e, 'dans' in e ? c.get('lieux', e.dans) : undefined));
 	const image = $derived(kind === 'quetes' ? undefined : c.portrait(e.id));
 
@@ -33,7 +40,10 @@
 	});
 
 	/** Personnages à qui c'est réservé ; vide si toute la table le voit. */
-	const only = $derived(before && !before.everyone ? c.pjs.filter((p) => before.targets.some((t) => t.character_id === p.id)).map((p) => p.name).join(', ') || 'personne' : '');
+	const only = $derived.by(() => {
+		const who = seenBy(before, c.pjs);
+		return !before || who === 'tous' ? '' : who.map((p) => p.name).join(', ') || 'personne';
+	});
 
 	let open = $state(false);
 	let name = $state('');
@@ -62,9 +72,18 @@
 			open = true;
 		} catch (x) {
 			error = `Impossible pour l’instant : ${(x as Error).message}.`;
+			if (onclose) {
+				complain(error);
+				onclose();
+			}
 		}
 		busy = false;
 	}
+	function shut() {
+		open = false;
+		onclose?.();
+	}
+	$effect(() => untrack(() => void (onclose && start())));
 	$effect(() => {
 		if (c.revealing !== e.id) return;
 		c.revealing = '';
@@ -105,8 +124,8 @@
 			if (old) void removeImages([old]);
 			if (everyone && e.cache) e.cache = false;
 			say(before ? 'Mis à jour dans le Journal.' : 'Publié dans le Journal, section « Révélés ».');
-			open = false;
 			await c.readReveals().catch(() => {});
+			shut();
 		} catch (x) {
 			if (copy) void removeImages([copy]);
 			error = `Non publié : ${(x as Error).message}.`;
@@ -121,7 +140,7 @@
 			await unreveal(before);
 			await c.readReveals();
 			say('Retiré du Journal.');
-			open = false;
+			shut();
 		} catch (x) {
 			error = `Non retiré : ${(x as Error).message}.`;
 		}
@@ -134,12 +153,14 @@
 	<label class="check"><input type="checkbox" bind:group={on} value={p.id} /><span class="stack"><span>{p.label}</span><span class="sub extract">{p.text}</span></span></label>
 {/snippet}
 
-<button type="button" class="btn" disabled={busy && !open} onclick={start}>{before ? 'Révélé · modifier' : 'Révéler aux joueurs'}</button>
-{#if only}<span class="chip">Révélé seulement à {only}</span>{/if}
-{#if !open && error}<span class="sub" role="alert">{error}</span>{/if}
+{#if !onclose}
+	<button type="button" class="btn" disabled={busy && !open} onclick={start}>{before ? 'Révélé · modifier' : 'Révéler aux joueurs'}</button>
+	{#if only}<span class="chip">Révélé seulement à {only}</span>{/if}
+	{#if !open && error}<span class="sub" role="alert">{error}</span>{/if}
+{/if}
 
 {#if open}
-	<dialog aria-label="Révéler aux joueurs" {@attach show} onclose={() => (open = false)}>
+	<dialog aria-label="Révéler aux joueurs" {@attach show} onclose={shut}>
 		<form class="stack" onsubmit={(x) => { x.preventDefault(); void send(); }}>
 			<h2>Révéler aux joueurs</h2>
 			<p class="sub">Le Journal le montre dans « Révélés ». Rien d’autre du registre n’est visible.</p>

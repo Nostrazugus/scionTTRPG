@@ -4,6 +4,10 @@ import { flat, type Entities } from './registre.ts';
 export type Revealable = 'pnj' | 'lieux' | 'quetes';
 export const REVEAL_KIND: Record<Revealable, RevealKind> = { pnj: 'pnj', lieux: 'lieu', quetes: 'quete' };
 
+/** Qui peut le lire dans le Journal : toute la table, ou les personnages encore là à qui c'est réservé. */
+export const seenBy = <P extends { id: string }>(r: Pick<Reveal, 'everyone' | 'targets'> | undefined, pjs: P[]): 'tous' | P[] =>
+	r?.everyone ? 'tous' : r ? pjs.filter((p) => r.targets.some((t) => t.character_id === p.id)) : [];
+
 /** Un texte du registre que le MJ peut montrer ou non. */
 export interface Part {
 	id: string;

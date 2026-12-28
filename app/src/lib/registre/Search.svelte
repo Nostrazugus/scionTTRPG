@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { flushSync, tick } from 'svelte';
+	import EyeOff from '#lib/ui/EyeOff.svelte';
 	import { KINDS, type Campaign } from './campaign.svelte.ts';
 	import { search } from './registre.ts';
 
@@ -58,7 +59,7 @@
 			{#each found as i, n (i.id)}
 				<!-- Au clavier, le curseur reste dans le champ : les flèches et Entrée suffisent. -->
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<li id="{uid}-{n}" role="option" aria-selected={n === at} tabindex="-1" onpointermove={() => (at = n)} onclick={() => pick(i)}><span>{i.title}</span><span class="sub">{[KINDS[i.kind].one, i.sub].filter(Boolean).join(' · ')}</span></li>
+				<li id="{uid}-{n}" role="option" aria-selected={n === at} tabindex="-1" onpointermove={() => (at = n)} onclick={() => pick(i)}><span>{i.title}</span><span class="sub">{[KINDS[i.kind].one, i.sub, i.only && `révélé à ${i.only}`].filter(Boolean).join(' · ')}</span>{#if i.veiled}<span class="eye" role="img" aria-label="Pas encore révélé dans le Journal" title="Pas encore révélé dans le Journal"><EyeOff /></span>{/if}</li>
 			{/each}
 		</ul>
 		{#if !found.length}<p class="none sub" role="status">Rien ne contient tous ces mots.</p>{/if}
@@ -114,6 +115,19 @@
 		justify-content: center;
 		overflow-wrap: anywhere;
 		cursor: pointer;
+	}
+	li:has(.eye) {
+		position: relative;
+		padding-right: 42px;
+	}
+	.eye {
+		position: absolute;
+		top: 0;
+		right: 12px;
+		bottom: 0;
+		display: grid;
+		place-items: center;
+		color: var(--sub);
 	}
 	li[aria-selected='true'] {
 		background: var(--chip);

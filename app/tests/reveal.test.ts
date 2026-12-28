@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLANK } from '../src/lib/registre/registre.ts';
 import { placeColor, shownParents, shownType } from '../src/lib/ui/places.ts';
-import { bodyOf, revealable, ticked } from '../src/lib/registre/reveal.ts';
+import { bodyOf, revealable, seenBy, ticked } from '../src/lib/registre/reveal.ts';
 
 test('révéler : seulement les textes prévus, cases retrouvées à la mise à jour', () => {
 	const p = { ...BLANK.pnj(), nom: 'Hrungr', role: 'Jarl', description: 'Voisin de [[Skadi]].', motivations: 'Libérer Fenrir', pouvoirs: 'SECRET', notes: 'SECRET', secrets: 'SECRET' };
@@ -30,4 +30,11 @@ test('parenté des lieux révélés : seulement entre lieux que les joueurs conn
 	assert.deepEqual([...shownParents([v, bar, r('c', 'Crypte', 'Enfer · Cave secrète'), r('d', 'Puits', '')])], [['b', 'v']]);
 	assert.equal(shownParents([v, { ...v, id: 'w' }, bar]).size, 0);
 	assert.equal(shownParents([r('x', 'Nîmes', 'Autre · Nîmes')]).size, 0);
+});
+
+test('qui voit un élément révélé : toute la table, ou les personnages encore là', () => {
+	const pjs = [{ id: 'a' }, { id: 'b' }];
+	const to = (...ids: string[]) => ({ everyone: false, targets: ids.map((character_id) => ({ character_id })) });
+	assert.equal(seenBy({ everyone: true, targets: [] }, pjs), 'tous');
+	assert.deepEqual([undefined, to('b', 'parti'), to('parti'), to()].map((r) => seenBy(r, pjs)), [[], [{ id: 'b' }], [], []]);
 });
