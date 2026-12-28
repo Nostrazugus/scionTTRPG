@@ -5,6 +5,8 @@ import {
 	type Article, type Draft, type Reveal, type Suggestion
 } from '#lib/supabase/journal.ts';
 import { merged, stale } from '#lib/table/people.ts';
+import type { Pin } from '#lib/ui/PinMap.svelte';
+import { placeColor, shownParents, shownType } from '#lib/ui/places.ts';
 import { onImage, PLAIN_MAP, shownImage, type MapStyle } from '#lib/ui/mapStyle.ts';
 import { characterMarks, getMapStyle, listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 
@@ -126,6 +128,25 @@ export class Journal {
 	readonly placed = $derived(this.places.filter((r) => r.lat !== null && onImage(r) === this.onImage));
 	/** Une carte du MJ se regarde même sans épingle. */
 	readonly hasMap = $derived(this.placed.length > 0 || this.onImage);
+	readonly #parents = $derived(shownParents(this.places));
+	readonly #full = $derived(new Set(this.#parents.values()));
+	/** Leurs épingles, sans les types masqués ; le lieu ouvert reste toujours visible. */
+	pins(off: string[] = [], open = ''): Pin[] {
+		const shown = this.placed.filter((r) => r.id === open || !off.includes(shownType(r.subtitle)));
+		const ids = new Set(shown.map((r) => r.id));
+		return shown.map((r) => {
+			const type = shownType(r.subtitle);
+			const ring = this.#full.has(r.id);
+			// Le plus proche qui a une épingle.
+			const seen = new Set([r.id]);
+			let up = this.#parents.get(r.id);
+			while (up && !ids.has(up) && !seen.has(up)) {
+				seen.add(up);
+				up = this.#parents.get(up);
+			}
+			return { id: r.id, name: r.title, at: { lat: r.lat!, lng: r.lng! }, color: placeColor(type), ring, hint: [type, ring && 'contient d’autres lieux'].filter(Boolean).join(', '), parent: up === r.id ? undefined : up };
+		});
+	}
 	placesOf = (entry: string) => this.places.filter((r) => r.entries.some((e) => e.entry_id === entry));
 	/** Ce qui s'est passé dans ce lieu, le plus récent d'abord. */
 	articlesAt = (r: Reveal) => this.shown.filter((a) => r.entries.some((e) => e.entry_id === a.id));

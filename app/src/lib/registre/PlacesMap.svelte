@@ -57,10 +57,10 @@
 	});
 	let moving = $state(false);
 	let error = $state('');
-	async function movePins() {
+	async function refresh() {
 		moving = true;
 		error = '';
-		await c.movePins().then(() => say('Places mises à jour dans le Journal.'), (e: Error) => (error = `Places non mises à jour : ${e.message}.`));
+		await c.refreshPlaces().then(() => say('Lieux mis à jour dans le Journal.'), (e: Error) => (error = `Journal non mis à jour : ${e.message}.`));
 		moving = false;
 	}
 </script>
@@ -78,8 +78,8 @@
 	<PlaceLegend types={placed.map((p) => p.type)} bind:off rings={placed.some((p) => p.full)} secrets={placed.some((p) => p.hidden)} />
 	{#if !c.archived && (c.outdated.length || moving)}
 		<div class="row">
-			<p class="sub">{c.outdated.length > 1 ? `${c.outdated.length} lieux révélés n’ont pas` : 'Un lieu révélé n’a pas'} cette place dans le Journal.</p>
-			<button type="button" class="btn" disabled={moving} onclick={movePins}>{moving ? 'Un instant…' : 'Montrer ces places aux joueurs'}</button>
+			<p class="sub">{c.outdated.length > 1 ? `${c.outdated.length} lieux révélés ont changé` : 'Un lieu révélé a changé'} de place ou de parent depuis.</p>
+			<button type="button" class="btn" disabled={moving} onclick={refresh}>{moving ? 'Un instant…' : 'Mettre à jour le Journal'}</button>
 		</div>
 	{/if}
 	{#if error}<p role="alert">{error}</p>{/if}

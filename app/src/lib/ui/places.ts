@@ -18,3 +18,24 @@ export function shownType(line: string): string {
 }
 /** Sans type connu, la couleur d'accent du thème. */
 export const placeColor = (type: string) => PLACE_COLORS[type] ?? 'var(--acc)';
+
+interface Shown {
+	id: string;
+	title: string;
+	subtitle: string;
+}
+const same = (v: string) => v.trim().toLocaleLowerCase('fr');
+/**
+ * Dans quel lieu révélé se trouve chaque lieu révélé, d'après la ligne que lisent les joueurs (« Enfer · Montpellier »).
+ * Un parent qu'ils ne connaissent pas n'y est jamais : rien ne le laisse deviner.
+ */
+export function shownParents(places: Shown[]): Map<string, string> {
+	return new Map(
+		places.flatMap((p) => {
+			const parent = same(p.subtitle.split(' · ').slice(1).join(' · '));
+			const found = places.filter((x) => parent && same(x.title) === parent);
+			// Deux lieux du même nom : on ne sait pas lequel.
+			return found.length === 1 && found[0].id !== p.id ? [[p.id, found[0].id] as const] : [];
+		})
+	);
+}

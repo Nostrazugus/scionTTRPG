@@ -12,6 +12,7 @@ import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.t
 import { removing } from '#lib/undoing.svelte.ts';
 import { formerPlayer, RANG_LABELS } from '#lib/fiche/types.ts';
 import { complain } from '#lib/ui/toasts.svelte.ts';
+import { revealable } from './reveal.ts';
 import { GroupQuest } from './groupe.svelte.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
@@ -249,24 +250,27 @@ export class Campaign {
 		const [lat, lng] = spot ? [spot.lat.toFixed(6), spot.lng.toFixed(6)] : ['', ''];
 		return (spot ? onImage(spot) : this.onImage) ? { planLat: lat, planLng: lng } : { lat, lng };
 	}
-	/** Lieux révélés dont les joueurs voient une autre place que celle de cette carte. */
-	readonly outdated: Reveal[] = $derived(
-		this.reveals.filter((r) => {
-			const l = r.kind === 'lieu' && r.lat !== null && this.get('lieux', r.source);
-			const at = l && this.placeOf(l);
-			// Réservé à des personnages partis : rien à qui l'envoyer.
-			return at && (r.everyone || r.targets.length > 0) && this.moved(r, at);
-		})
-	);
+	/** Ce que le Journal devrait montrer d'un lieu révélé, s'il a changé de place ou de parent depuis. */
+	#late(r: Reveal): Pick<Reveal, 'lat' | 'lng' | 'subtitle'> | undefined {
+		const l = r.kind === 'lieu' && this.get('lieux', r.source);
+		// Réservé à des personnages partis : rien à qui l'envoyer.
+		if (!l || (!r.everyone && !r.targets.length)) return;
+		const at = r.lat !== null && this.placeOf(l);
+		const spot = at && this.moved(r, at) ? at : { lat: r.lat, lng: r.lng };
+		// Le parent n'est nommé que si toute la table le connaît déjà, et si le MJ montre cette ligne.
+		const parent = this.get('lieux', l.dans);
+		const known = !!parent && !parent.cache && this.reveals.some((x) => x.kind === 'lieu' && x.source === parent.id && x.everyone);
+		const subtitle = r.subtitle && known ? revealable('lieux', l, parent).line.text.slice(0, 500) : r.subtitle;
+		if (spot.lat !== r.lat || spot.lng !== r.lng || subtitle !== r.subtitle) return { lat: spot.lat, lng: spot.lng, subtitle };
+	}
+	/** Lieux révélés que le Journal montre encore à leur ancienne place, ou dans leur ancien parent. */
+	readonly outdated: Reveal[] = $derived(this.reveals.filter((r) => this.#late(r)));
 	moved = (r: Reveal, at: { lat: number; lng: number }) => Math.abs(r.lat! - at.lat) > 1e-6 || Math.abs(r.lng! - at.lng) > 1e-6;
-	/** Les joueurs voient ces lieux à leur place d'aujourd'hui. Rien d'autre ne change dans le Journal. */
-	async movePins() {
+	/** Les joueurs voient ces lieux là où ils sont aujourd'hui. Rien d'autre ne change dans le Journal. */
+	async refreshPlaces() {
 		await this.readReveals();
 		try {
-			for (const r of this.outdated) {
-				const at = this.placeOf(this.get('lieux', r.source)!)!;
-				await reveal(this.table.id, { ...r, ...at, characters: r.everyone ? [] : r.targets.map((t) => t.character_id) });
-			}
+			for (const r of this.outdated) await reveal(this.table.id, { ...r, ...this.#late(r), characters: r.everyone ? [] : r.targets.map((t) => t.character_id) });
 		} finally {
 			await this.readReveals().catch(() => {});
 		}
