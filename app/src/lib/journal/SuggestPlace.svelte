@@ -52,7 +52,7 @@
 		<label class="field">Nom du lieu <input type="text" bind:value={name} maxlength="200" autocomplete="off" required /></label>
 		<label class="field">Ce que tu en sais, si tu veux <textarea bind:value={words} maxlength="5000" rows="3"></textarea></label>
 		<h3>Où est-ce, si tu le sais ?</h3>
-		<PinMap label="Où est ce lieu ?" height="220px" {pins} {spot} spotName="Ton idée" onspot={(at) => (spot = at)} />
+		<PinMap look={j.mapStyle} label="Où est ce lieu ?" height="220px" {pins} {spot} spotName="Ton idée" onspot={(at) => (spot = at)} />
 		<div class="row">
 			<p class="sub">{spot ? 'Touche ailleurs pour déplacer le point.' : 'Touche la carte pour poser le point.'} Seul le MJ le verra.</p>
 			{#if spot}<button type="button" class="btn quiet" onclick={() => (spot = null)}>Retirer le point</button>{/if}

@@ -5,7 +5,8 @@ import {
 	type Article, type Draft, type Reveal, type Suggestion
 } from '#lib/supabase/journal.ts';
 import { merged, stale } from '#lib/table/people.ts';
-import { characterMarks, listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
+import { PLAIN_MAP, type MapStyle } from '#lib/ui/mapStyle.ts';
+import { characterMarks, getMapStyle, listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 
 /** Tout ce que le Journal d'une table montre, tenu à jour en direct. */
 export class Journal {
@@ -18,6 +19,8 @@ export class Journal {
 	/** Les lieux que j'ai suggérés ; ceux de tous les joueurs pour le MJ. */
 	suggestions = $state.raw<Suggestion[]>([]);
 	pinned = $state<string | null>(null);
+	/** Style de la carte des lieux, choisi par le MJ ; rien tant qu'il se lit. */
+	mapStyle = $state.raw<MapStyle>();
 	members = $state.raw<Member[]>([]);
 	characters = $state.raw<TableCharacter[]>([]);
 	/** La mise à jour en direct a échoué : ce qui est à l'écran peut dater. */
@@ -30,6 +33,7 @@ export class Journal {
 		const members = await listMembers(table.id);
 		if (table.created_by !== me && !members.some((m) => m.user_id === me)) return null;
 		const j = new Journal(table, me, members);
+		void getMapStyle(table.id).catch(() => PLAIN_MAP).then((s) => (j.mapStyle = s));
 		[j.characters] = await Promise.all([listTableCharacters(table.id), j.#read()]);
 		return j;
 	}

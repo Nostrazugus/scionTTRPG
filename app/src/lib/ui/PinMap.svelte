@@ -25,13 +25,16 @@
 
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
-	import type { LeafletMouseEvent, Map as LeafletMap, Marker } from 'leaflet';
+	import type { Layer, LeafletMouseEvent, Map as LeafletMap, Marker } from 'leaflet';
 	import { untrack } from 'svelte';
+	import { PLAIN_MAP, restyle, sameMap, type GlStyle, type MapStyle } from './mapStyle.ts';
 
 	/** Une carte OpenStreetMap et ses épingles. */
 	interface Props {
 		pins: Pin[];
 		label: string;
+		/** Style choisi par le MJ ; rien tant qu'il se lit. */
+		look: MapStyle | undefined;
 		selected?: string;
 		/** Vue de départ ; sinon, toutes les épingles. */
 		start?: View;
@@ -45,7 +48,7 @@
 		onmove?: (id: string, at: Spot) => void;
 		onspot?: (at: Spot) => void;
 	}
-	let { pins, label, selected = '', start, spot = null, spotName = 'Ici', height = 'clamp(260px, 44vh, 400px)', lift = false, onpick, onmove, onspot }: Props = $props();
+	let { pins, label, look, selected = '', start, spot = null, spotName = 'Ici', height = 'clamp(260px, 44vh, 400px)', lift = false, onpick, onmove, onspot }: Props = $props();
 	/** Montpellier, comme sur l'ancien site, tant que rien n'est placé. */
 	const HOME: View = { lat: 43.6109, lng: 3.8772, zoom: 11 };
 
@@ -84,8 +87,7 @@
 			(lib) => {
 				if (gone) return;
 				L = lib.default ?? lib;
-				made = L.map(el);
-				L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(made);
+				made = L.map(el, { maxZoom: 19 });
 				home(made);
 				made.on('click', (e: LeafletMouseEvent) => onspot?.(e.latlng.wrap()));
 				sizes.observe(el);
@@ -101,6 +103,45 @@
 			sizes.disconnect();
 			made?.remove();
 			map = undefined;
+		};
+	});
+
+	const link = (href: string, name: string) => `<a href="${href}" target="_blank" rel="noopener">${name}</a>`;
+	const OSM = `© ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap')}`;
+	/** Le fond retouché, dessiné par MapLibre à partir des données libres d'OpenFreeMap. */
+	async function redrawn(style: MapStyle, onbroken: () => void): Promise<Layer> {
+		const [{ loadMaplibre }, { maplibreGL }, res] = await Promise.all([import('./maplibre.ts'), import('@maplibre/maplibre-gl-leaflet'), fetch('https://tiles.openfreemap.org/styles/liberty', { signal: AbortSignal.timeout(10_000) })]);
+		if (!res.ok) throw new Error(String(res.status));
+		const [base] = await Promise.all([res.json() as Promise<GlStyle>, loadMaplibre()]);
+		const layer = maplibreGL({ style: restyle(base, style) as never, attributionControl: { customAttribution: `${link('https://openfreemap.org', 'OpenFreeMap')} © ${link('https://www.openmaptiles.org/', 'OpenMapTiles')} ${OSM}` } });
+		layer.on('add', () => {
+			const gl = layer.getMaplibreMap();
+			// Une pièce manquante en cours de route ne change rien ; la carte qui n'arrive jamais, si.
+			let ready = false;
+			gl.on('sourcedata', (e) => (ready ||= !!e.tile));
+			gl.on('error', () => ready || onbroken());
+		});
+		return layer;
+	}
+	const wanted = $derived(look && JSON.stringify(look));
+	$effect(() => {
+		if (!map || !wanted) return;
+		const m = map;
+		const style = JSON.parse(wanted) as MapStyle;
+		let on: Layer | undefined;
+		let gone = false;
+		const show = (layer: Layer) => {
+			if (gone) return;
+			on?.remove();
+			on = layer.addTo(m);
+		};
+		const plainMap = () => show(L!.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM }));
+		if (sameMap(style, PLAIN_MAP)) plainMap();
+		// Sans OpenFreeMap ou sans WebGL : la carte actuelle.
+		else redrawn(style, () => setTimeout(plainMap)).then(show).catch(plainMap);
+		return () => {
+			gone = true;
+			on?.remove();
 		};
 	});
 

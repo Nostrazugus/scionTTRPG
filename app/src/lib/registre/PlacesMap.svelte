@@ -3,6 +3,7 @@
 	import PlaceLegend from '#lib/ui/PlaceLegend.svelte';
 	import { placeColor, placeType } from '#lib/ui/places.ts';
 	import type { Campaign } from './campaign.svelte.ts';
+	import MapStyleForm from './MapStyleForm.svelte';
 	import { above, place } from './registre.ts';
 
 	/** Une épingle par lieu. Un clic sur la carte propose d'y créer ou d'y placer un lieu. */
@@ -59,8 +60,9 @@
 			{#if onhide}<button type="button" class="btn quiet" onclick={onhide}>Masquer la carte</button>{/if}
 		</div>
 	</div>
-	<PinMap bind:this={map} label="Carte des lieux" {pins} {selected} {spot} start={c.v2.carte ?? undefined} onpick={(id) => c.go('lieux', id)} onmove={c.archived ? undefined : put} onspot={c.archived ? undefined : (at) => (spot = at)} />
+	<PinMap bind:this={map} look={c.mapStyle} label="Carte des lieux" {pins} {selected} {spot} start={c.v2.carte ?? undefined} onpick={(id) => c.go('lieux', id)} onmove={c.archived ? undefined : put} onspot={c.archived ? undefined : (at) => (spot = at)} />
 	<PlaceLegend types={placed.map((p) => p.type)} bind:off rings={placed.some((p) => p.full)} secrets={placed.some((p) => p.hidden)} />
+	{#if !c.archived}<MapStyleForm {c} />{/if}
 	{#if c.archived}
 		<p class="sub">Une épingle s’ouvre d’un clic.</p>
 	{:else if spot}

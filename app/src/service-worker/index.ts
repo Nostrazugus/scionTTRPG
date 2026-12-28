@@ -14,7 +14,8 @@ const files = new Set(immutable.map((f) => root + f.path.replace(/^\//, '')));
 const pages = prerendered.map((p) => root + p.path.replace(/^\//, ''));
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE).then((c) => c.addAll([...files, ...pages])));
+	// MapLibre pèse lourd et ne sert qu'aux cartes au style retouché, en ligne.
+	event.waitUntil(caches.open(CACHE).then((c) => c.addAll([...[...files].filter((f) => !f.includes('/maplibre-gl')), ...pages])));
 });
 
 // Une nouvelle version attend la fermeture des onglets ouverts sur l'ancienne, puis efface sa copie.

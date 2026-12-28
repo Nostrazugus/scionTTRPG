@@ -1,0 +1,60 @@
+/** Ce que le MJ masque sur la carte de sa table, et ses teintes. Rangé avec la table (`tables.map_style`). */
+export interface MapStyle {
+	sansRoutes: boolean;
+	/** Noms et icônes. */
+	sansNoms: boolean;
+	/** Bâtiments, quartiers, aéroports et frontières. */
+	sansBatiments: boolean;
+	parchemin: boolean;
+}
+const KEYS = ['sansRoutes', 'sansNoms', 'sansBatiments', 'parchemin'] as const;
+const all = (on: boolean): MapStyle => ({ sansRoutes: on, sansNoms: on, sansBatiments: on, parchemin: on });
+export const PLAIN_MAP = all(false);
+export const OLD_MAP = all(true);
+export const readMapStyle = (raw: unknown): MapStyle => {
+	const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+	return Object.fromEntries(KEYS.map((k) => [k, r[k] === true])) as unknown as MapStyle;
+};
+export const sameMap = (a: MapStyle, b: MapStyle) => KEYS.every((k) => a[k] === b[k]);
+
+/** Un style MapLibre, réduit à ce qu'on y retouche. */
+interface Layer {
+	id: string;
+	type: string;
+	'source-layer'?: string;
+	paint?: Record<string, unknown>;
+	[key: string]: unknown;
+}
+export interface GlStyle {
+	layers: Layer[];
+	[key: string]: unknown;
+}
+
+const ROADS = ['transportation', 'transportation_name'];
+const BUILT = ['building', 'boundary', 'aeroway', 'landuse'];
+const LAND: Record<string, string> = { wood: '#b9b27c', grass: '#d9cd98', ice: '#f4ecd8', wetland: '#c3bd92', sand: '#e6cf9a' };
+
+function parchment(l: Layer): Layer {
+	const p = { ...l.paint };
+	const from = l['source-layer'];
+	if (l.type === 'background') p['background-color'] = '#ead9b5';
+	else if (l.type === 'raster') Object.assign(p, { 'raster-saturation': -0.7, 'raster-opacity': 0.45 });
+	else if (l.type === 'fill') {
+		delete p['fill-pattern'];
+		delete p['fill-outline-color'];
+		p['fill-color'] = from === 'water' ? '#9db5ad' : from === 'landcover' ? (LAND[l.id.replace('landcover_', '')] ?? '#d9cd98') : from === 'park' ? '#d9cd98' : from === 'transportation' ? '#f3e6c8' : '#d9c194';
+		p['fill-opacity'] = from === 'water' ? 1 : from === 'park' ? 0.35 : 0.7;
+	} else if (l.type === 'fill-extrusion') p['fill-extrusion-color'] = '#d0b685';
+	else if (l.type === 'line') {
+		p['line-color'] = from === 'waterway' ? '#7f9c96' : from === 'transportation' ? (l.id.endsWith('_casing') ? '#b89b68' : l.id.includes('rail') ? '#a58d63' : '#f3e6c8') : '#a58d63';
+	} else if (l.type === 'symbol') Object.assign(p, { 'text-color': '#4b3a20', 'text-halo-color': '#f1e4c6' });
+	return { ...l, paint: p };
+}
+/** Le style d'OpenFreeMap, sans ce que le MJ masque. */
+export function restyle(base: GlStyle, s: MapStyle): GlStyle {
+	const layers = base.layers.filter((l) => {
+		const from = l['source-layer'] ?? '';
+		return !((s.sansRoutes && ROADS.includes(from)) || (s.sansNoms && l.type === 'symbol') || (s.sansBatiments && (BUILT.includes(from) || l.id === 'park_outline')));
+	});
+	return { ...base, layers: s.parchemin ? layers.map(parchment) : layers };
+}
