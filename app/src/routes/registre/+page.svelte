@@ -12,6 +12,7 @@
 	import { rollFeed } from '#lib/fiche/rolls.svelte.ts';
 	import SaveDock from '#lib/fiche/SaveDock.svelte';
 	import InitiativeMj from '#lib/initiative/InitiativeMj.svelte';
+	import { taker, type Track } from '#lib/initiative/initiative.ts';
 	import { LiveTrack } from '#lib/initiative/live.svelte.ts';
 	import { Campaign } from '#lib/registre/campaign.svelte.ts';
 	import DirectTab from '#lib/registre/DirectTab.svelte';
@@ -42,9 +43,14 @@
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import { Windows } from '#lib/ui/windows.svelte.ts';
 
+	/** Deux moments : la partie, sur un seul écran, et sa préparation, rangée en onglets. */
+	const MODES = [
+		{ id: 'jouer', label: 'Jouer' },
+		{ id: 'preparer', label: 'Préparer' }
+	];
+	const PLAY = 'direct';
 	const TABS = [
 		{ id: 'accueil', label: 'Accueil' },
-		{ id: 'direct', label: 'En direct' },
 		{ id: 'seances', label: 'Séances' },
 		{ id: 'scenes', label: 'Scènes' },
 		{ id: 'quetes', label: 'Quêtes' },
@@ -61,18 +67,32 @@
 	const code = $derived(stableCode(page.url.searchParams.get('table') ?? ''));
 	const link = $derived(encodeURIComponent(latestCode(code)));
 	const wanted = $derived(page.url.searchParams.get('vue') ?? '');
-	const known = (v: string) => TABS.some((t) => t.id === v);
-	/** Sans onglet dans l'adresse : « En direct » pendant un combat, sinon le dernier utilisé. */
+	const prep = (v: string) => TABS.some((t) => t.id === v);
+	const known = (v: string) => v === PLAY || prep(v);
+	/** Sans onglet dans l'adresse : « Jouer » pendant un combat, sinon le dernier utilisé. */
 	let start = $state('accueil');
 	const LAST = 'scion-registre-onglet';
-	function lastTab(): string {
+	const LAST_PREP = 'scion-registre-preparer';
+	function stored(key: string): string {
 		try {
-			return localStorage.getItem(LAST) ?? '';
+			return localStorage.getItem(key) ?? '';
 		} catch {
 			return '';
 		}
 	}
+	/** Dernier onglet de « Préparer », où le mode se rouvre. */
+	let lastPrep = stored(LAST_PREP);
 	const view = $derived(known(wanted) ? wanted : start);
+	const playing = $derived(view === PLAY);
+	$effect(() => {
+		if (playing || status !== 'ready') return;
+		lastPrep = view;
+		try {
+			localStorage.setItem(LAST_PREP, view);
+		} catch {
+			// Navigation privée : retenu le temps de la visite.
+		}
+	});
 	const id = $derived(page.url.searchParams.get('id') ?? '');
 	const me = $derived(auth.user?.id ?? '');
 	/** L'élément en cours de modification. */
@@ -120,6 +140,7 @@
 		return x && c?.item(x)?.kind === to ? x : '';
 	};
 	const enter = (to: string) => go(to, lastSeen(to));
+	const switchTo = (mode: string) => enter(mode === 'jouer' ? PLAY : prep(lastPrep) ? lastPrep : 'accueil');
 	/** Où l'on en était dans chaque liste : sur téléphone, ce qu'on ouvre la remplace, et on y revient ensuite. */
 	const left: Record<string, number> = {};
 	let before = '';
@@ -157,8 +178,8 @@
 			const made = await Campaign.open(table, user, new LiveTrack(table.id, true), go, () => wins.show('initiative'), (name, pool) => { ask = { name, pool }; wins.show('des'); });
 			await made.initiative.load();
 			if (left) return made.editor.close();
-			const last = lastTab();
-			start = made.initiative.track ? 'direct' : known(last) ? last : 'accueil';
+			const last = stored(LAST);
+			start = made.initiative.track ? PLAY : known(last) ? last : 'accueil';
 			c = opened = made;
 			status = 'ready';
 			// Revenu au registre sans rien demander : le dernier élément vu de cet onglet se rouvre.
@@ -196,9 +217,30 @@
 	let body: HTMLElement | undefined = $state();
 	const wins = new Windows({ des: 420, envois: 480, initiative: 420 }, () => strip);
 
+	/** « Jouer » montre déjà la piste : la fenêtre se ferme au début du combat, sauf si des PNJ y attendent leur initiative. */
+	const tidy = () => {
+		if (playing && c?.initiative.track && !c.waiting.length) wins.close('initiative');
+	};
+	function changeTrack(t: Track | null) {
+		const starting = !c?.initiative.track && !!t;
+		c?.setTrack(t);
+		if (starting) tidy();
+	}
+	$effect(() => {
+		if (playing) untrack(tidy);
+	});
+
 	const journalHref = $derived(`${resolve('/journal')}?table=${link}`);
 	const sheetHref = (char: string) => `${resolve('/fiche')}?table=${link}&char=${encodeURIComponent(char)}`;
 	const people = $derived(c ? c.active.map((p) => ({ id: p.id, name: p.name, player: p.player })) : []);
+	/** Seulement les noms que les joueurs voient déjà ; celui qui joue d'abord. */
+	const foes = $derived.by(() => {
+		const t = c?.initiative.track;
+		if (!t) return [];
+		const now = t.slots.find((s) => s.id === t.current);
+		const first = now && taker(t, now).id;
+		return [...new Set(t.fighters.filter((f) => f.side === 'pnj' && f.shown).sort((a, b) => Number(b.id === first) - Number(a.id === first)).map((f) => f.name))];
+	});
 	function rollNpc(character: string, dice: Die[], setup: Setup) {
 		void feed?.send({ id: crypto.randomUUID(), character, title: 'Initiative', label: '', audience: 'mj', viewers: [], at: new Date().toISOString(), dice, setup }).catch(() => {});
 	}
@@ -225,6 +267,10 @@
 	<title>Registre · {c?.data.meta.titre || c?.table.name || 'Scion'}</title>
 </svelte:head>
 
+{#snippet modes()}
+	<div class="modes"><AnimatedTabs items={MODES.map((m) => (m.id === 'preparer' && c?.suggested.length && (playing || !wide.current) ? { ...m, badge: c.suggested.length } : m))} value={playing ? 'jouer' : 'preparer'} label="Mode du registre" idPrefix="mode" panel="registre-panel" onchange={switchTo} /></div>
+{/snippet}
+
 <div class="page reg sheet">
 	{#if status === 'loading'}
 		<p class="info" aria-busy="true">Ouverture du registre…</p>
@@ -237,12 +283,20 @@
 		<div class="top" bind:this={strip}>
 			<header>
 				<h1>{c.data.meta.titre || c.table.name}</h1>
-				<label class="pick field"><span class="sr">Partie du registre</span><select value={view} onchange={(e) => enter(e.currentTarget.value)}>{#each tabs as t (t.id)}<option value={t.id}>{t.label}{'badge' in t ? ` · ${t.badge} à voir` : ''}</option>{/each}</select></label>
-				{#if c.archived && !c.editor.unsaved}<p class="chip" role="status">Lecture seule</p>{:else}<SavePill status={c.editor.status} />{/if}
+				{#if !wide.current}{@render modes()}{/if}
+				{#if c.archived && !c.editor.unsaved}<p class="chip" role="status">Lecture seule</p>{:else}<SavePill status={c.editor.status} short />{/if}
 				<Search {c} />
 			</header>
+			{#if !wide.current && !playing}
+				<label class="field"><span class="sr">Partie à préparer</span><select value={view} onchange={(e) => enter(e.currentTarget.value)}>{#each tabs as t (t.id)}<option value={t.id}>{t.label}{'badge' in t ? ` · ${t.badge} à voir` : ''}</option>{/each}</select></label>
+			{/if}
 			<Strip {c} />
-			<div class="tabs"><AnimatedTabs items={tabs} value={view} label="Parties du registre" variant="underline" idPrefix="registre" panel="registre-panel" onchange={enter} /></div>
+			{#if wide.current}
+				<div class={['tabs', { playing }]}>
+					{@render modes()}
+					{#if !playing}<div class="parts"><AnimatedTabs items={tabs} value={view} label="Parties à préparer" variant="underline" idPrefix="registre" panel="registre-panel" onchange={enter} /></div>{/if}
+				</div>
+			{/if}
 			{#if !c.archived}
 				<div class="tools">
 					{#each tools.toReversed() as t (t.id)}<button type="button" class={['btn', { on: wins.has(t.id) || (t.id === 'initiative' && c.initiative.track) }]} aria-expanded={wins.has(t.id)} onclick={() => wins.toggle(t.id)}>{t.label}</button>{/each}
@@ -252,9 +306,9 @@
 		{#if c.archived}<p class="info">Cette table est archivée : le registre est en lecture seule. Tu peux la réactiver dans les réglages de la Table.</p>{/if}
 		{#if c.missing}<p class="info" role="alert">{c.missing} <button type="button" class="go" onclick={() => c?.reload()}>Réessayer</button></p>{/if}
 
-		<div class="body" role="tabpanel" id="registre-panel" aria-labelledby="registre-{view}" bind:this={body}>
+		<div class="body" role="tabpanel" id="registre-panel" aria-labelledby={playing ? 'mode-jouer' : wide.current ? `registre-${view}` : 'mode-preparer'} bind:this={body}>
 			{#if view === 'accueil'}<HomeTab {c} {sheetHref} />
-			{:else if view === 'direct'}<DirectTab {c} {feed} {sheetHref} />
+			{:else if playing}<DirectTab {c} {feed} {sheetHref} />
 			{:else if view === 'seances'}<SeancesTab {c} {id} {journalHref} editing={open} {onedit} />
 			{:else if view === 'scenes'}<ScenesTab {c} {id} editing={open} {onedit} />
 			{:else if view === 'quetes'}<QuetesTab {c} {id} editing={open} {onedit} />
@@ -273,7 +327,7 @@
 		<RoundMenu label="Dés, envois et initiative" items={tools.map((t) => ({ label: t.label, run: () => wins.show(t.id) }))} />
 		{#if wins.has('envois')}
 			<FloatPanel title="Envoyer aux joueurs" what="les envois" width={wins.widths.envois} top={wins.top} bottom={16} right={wins.right('envois')} place={tray.prefs.placeEnvois} onplace={(at) => tray.setPref('placeEnvois', at)} onclose={() => wins.close('envois')}>
-				<MjSends tableId={c.table.id} characters={people} />
+				<MjSends tableId={c.table.id} characters={people} {foes} />
 			</FloatPanel>
 		{/if}
 		{#if wins.has('des') && feed}
@@ -283,7 +337,7 @@
 		{/if}
 		{#if wins.has('initiative')}
 			<FloatPanel title="Initiative" what="l’initiative" top={wins.top} bottom={16} right={wins.right('initiative')} place={tray.prefs.placeInitiative} onplace={(at) => tray.setPref('placeInitiative', at)} onclose={() => wins.close('initiative')}>
-				<InitiativeMj tableId={c.table.id} track={c.initiative.track} error={c.initiative.error} characters={people} onchange={(t) => c?.setTrack(t)} onroll={rollNpc} waiting={c.waiting} onwaited={(x) => { if (c) c.waiting = c.waiting.filter((w) => w.id !== x); }} />
+				<InitiativeMj tableId={c.table.id} track={c.initiative.track} error={c.initiative.error} characters={people} onchange={changeTrack} onroll={rollNpc} waiting={c.waiting} onwaited={(x) => { if (c) c.waiting = c.waiting.filter((w) => w.id !== x); }} />
 			</FloatPanel>
 		{/if}
 	{/if}
@@ -315,6 +369,16 @@
 	}
 	.tabs {
 		order: 1;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+	}
+	.modes {
+		flex-shrink: 0;
+	}
+	.parts {
+		flex: 1;
+		min-width: 0;
 	}
 	.tools {
 		display: flex;
@@ -341,7 +405,10 @@
 			flex: 1 1 440px;
 		}
 		.tabs {
-			flex: 1 1 700px;
+			flex: 1 1 860px;
+		}
+		.tabs.playing {
+			flex-basis: 300px;
 		}
 		.tools {
 			order: 1;
@@ -353,9 +420,6 @@
 		gap: 20px;
 		min-width: 0;
 	}
-	.pick {
-		display: none;
-	}
 	.sr {
 		position: absolute;
 		width: 1px;
@@ -363,7 +427,7 @@
 		overflow: hidden;
 		clip: rect(0 0 0 0);
 	}
-	/* Sur téléphone, une seule ligne : la partie ouverte, l'enregistrement et la recherche. */
+	/* Sur téléphone, une seule ligne : le mode, l'enregistrement et la recherche. */
 	@media (max-width: 760px) {
 		.page {
 			padding-top: 12px;
@@ -379,7 +443,6 @@
 			align-items: stretch;
 			gap: 14px;
 		}
-		.tabs,
 		.tools {
 			display: none;
 		}
@@ -390,10 +453,11 @@
 			overflow: hidden;
 			clip: rect(0 0 0 0);
 		}
-		.pick {
-			flex: 1;
-			display: flex;
-			min-width: 0;
+		.modes {
+			margin-right: auto;
+		}
+		.modes :global([role='tab']) {
+			padding: 0 16px;
 		}
 	}
 </style>

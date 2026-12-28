@@ -50,7 +50,7 @@
 		<p class="sub">Une épingle s’ouvre d’un clic.</p>
 	{:else if spot}
 		<div class="row" role="status">
-			{#if unplaced}<button type="button" class="btn primary" onclick={() => put(unplaced.id, spot!)}>Placer « {unplaced.name} » ici</button>{/if}
+			{#if unplaced}<button type="button" class="btn" onclick={() => put(unplaced.id, spot!)}>Placer « {unplaced.name} » ici</button>{/if}
 			<button type="button" class={['btn', { primary: !unplaced }]} onclick={create}>Créer un lieu ici</button>
 			{#if places.length}
 				<select class="btn" aria-label="Placer ici un lieu existant" value="" onchange={(e) => put(e.currentTarget.value, spot!)}>

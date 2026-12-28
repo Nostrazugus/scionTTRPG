@@ -125,7 +125,7 @@
 		<div class="acts">
 			<button type="button" class="btn" aria-expanded={adding} onclick={() => (adding = !adding)}>{adding ? 'Fermer l’ajout' : 'Ajouter quelqu’un'}</button>
 			{#if ending}
-				<button type="button" class="btn primary" onclick={end}>Confirmer la fin</button>
+				<button type="button" class="btn danger" onclick={end}>Confirmer la fin</button>
 				<button type="button" class="btn" onclick={() => (ending = false)}>Annuler</button>
 			{:else}
 				<button type="button" class="btn" onclick={() => (ending = true)}>Fin du combat</button>

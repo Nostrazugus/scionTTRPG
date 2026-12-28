@@ -68,6 +68,7 @@
 				</ol>
 				{#if !c.archived}
 					<p class="sub">Tension dépensée dans ce combat : {c.v2.depensee}. <button type="button" class="ask" aria-label="Comment marquer une blessure" aria-expanded={help} onclick={() => (help = !help)}>?</button></p>
+					<button type="button" class="btn quiet manage" onclick={() => c.openInitiative()}>Modifier la piste ou finir le combat</button>
 					{#if help}<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. Touche une réserve pour la lancer aux dés.</p>{/if}
 				{/if}
 			{:else}
@@ -277,6 +278,7 @@
 		color: var(--sub);
 		cursor: pointer;
 	}
+	.manage,
 	.start {
 		align-self: flex-start;
 	}

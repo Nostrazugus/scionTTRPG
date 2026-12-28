@@ -459,7 +459,7 @@
 					<span class="sr">Nom du nouveau personnage</span>
 					<input bind:value={newCharName} placeholder="Nom du nouveau personnage" autocomplete="off" />
 				</label>
-				<button class="btn primary" disabled={creating}>Créer un personnage</button>
+				<button class={['btn', { primary: !isMj && !myIds.length }]} disabled={creating}>Créer un personnage</button>
 			</form>
 		{/snippet}
 		{#snippet ours()}
@@ -664,8 +664,9 @@
 		overflow-y: auto;
 	}
 	.members li.gm {
-		background: var(--acc);
-		color: var(--onacc);
+		background: none;
+		box-shadow: inset 0 0 0 1px var(--acc);
+		color: var(--acc2);
 	}
 	.links {
 		display: flex;

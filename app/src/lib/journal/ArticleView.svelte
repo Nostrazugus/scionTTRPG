@@ -56,7 +56,7 @@
 	{#key a.id}<ArticlePlaces {j} {a} {onplace} />{/key}
 	{#if mine || j.isMj}
 		<div class="row">
-			{#if mine && a.visibility === 'cache'}<button type="button" class="btn primary" onclick={() => act('Texte non révélé', async () => { await revealArticle(a.id); await j.reload(); say('Révélé à toute la table.'); })}>Révéler maintenant</button>{/if}
+			{#if mine && a.visibility === 'cache'}<button type="button" class="btn" onclick={() => act('Texte non révélé', async () => { await revealArticle(a.id); await j.reload(); say('Révélé à toute la table.'); })}>Révéler maintenant</button>{/if}
 			{#if mine}<button type="button" class="btn quiet" onclick={onedit}>Modifier</button>{/if}
 			{#if j.isMj && a.visibility === 'tous'}<button type="button" class="btn quiet" onclick={pin}>{j.pinned === a.id ? 'Ne plus épingler' : 'Épingler en haut'}</button>{/if}
 			{#key a.id}<Remove label={mine ? 'Supprimer' : 'Retirer l’article'} warn="Ses commentaires et ses images partent aussi." onremove={() => act('Article non supprimé', async () => { await j.remove(a); onremoved(); say('Article supprimé.'); })} />{/key}
@@ -96,8 +96,9 @@
 		margin-left: 6px;
 		padding: 1px 8px;
 		border-radius: 999px;
-		background: var(--acc);
-		color: var(--onacc);
+		background: none;
+		box-shadow: inset 0 0 0 1px var(--acc);
+		color: var(--acc2);
 		font-size: 0.75rem;
 		font-weight: 600;
 	}

@@ -71,7 +71,7 @@
 		position: absolute;
 		right: 14px;
 		top: 9px;
-		color: var(--onacc);
+		color: var(--acc2);
 		pointer-events: none;
 	}
 	select {
@@ -79,10 +79,10 @@
 		min-height: 44px;
 		max-width: 44vw;
 		padding: 0 34px 0 14px;
-		border: 0;
+		border: 1px solid var(--line2);
 		border-radius: 12px;
-		background: var(--acc);
-		color: var(--onacc);
+		background: var(--chip);
+		color: var(--acc2);
 		font: 600 0.9375rem var(--body);
 		text-overflow: ellipsis;
 		cursor: pointer;

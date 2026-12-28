@@ -80,7 +80,7 @@
 				</label>
 				<p class="sub">{[a.ref, a.extras].filter(Boolean).join(' · ')}</p>
 				<div class="row">
-					<button type="button" class="btn primary" onclick={() => roll(lists, g)}>Tout relancer</button>
+					<button type="button" class="btn" onclick={() => roll(lists, g)}>Tout relancer</button>
 					<button type="button" class="btn" onclick={() => roll(lists, g, ['q'])}>Relancer les Qualités</button>
 					{#if !noEclats(a)}<button type="button" class="btn" onclick={() => roll(lists, g, ['e'])}>Relancer les Éclats</button>{/if}
 				</div>

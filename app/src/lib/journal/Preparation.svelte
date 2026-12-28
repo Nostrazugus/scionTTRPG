@@ -33,7 +33,7 @@
 {#if error}<p role="alert">{error}</p>{/if}
 {#if j.isMj}
 	<section class="card">
-		<div class="head"><h2>Cachés jusqu’à révélation</h2><button type="button" class="btn primary" onclick={onprepare}>Préparer un texte</button></div>
+		<div class="head"><h2>Cachés jusqu’à révélation</h2><button type="button" class="btn" onclick={onprepare}>Préparer un texte</button></div>
 		<p class="sub">Toi seul les vois. Un clic les montre à toute la table, avec la date du moment.</p>
 		<ul class="lines">
 			{#each j.hidden as a (a.id)}

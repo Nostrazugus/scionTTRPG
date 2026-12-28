@@ -74,7 +74,7 @@
 			<p class="info">Tu pourras annuler juste après.</p>
 			<div>
 				<button type="button" class="btn" onclick={() => dialog?.close()}>Ne rien changer</button>
-				<button type="button" class="btn primary" onclick={confirm}>Remplacer</button>
+				<button type="button" class="btn danger" onclick={confirm}>Remplacer</button>
 			</div>
 		{:else}
 			<p>{error}</p>

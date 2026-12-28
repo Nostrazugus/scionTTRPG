@@ -1,6 +1,7 @@
 import { listSends, markSend, watchSends, type Send, type SendStatus } from '#lib/supabase/sends.ts';
+import { hasHurt, takeHurt } from './rules.ts';
 import type { SheetEditor } from './editor.svelte.ts';
-import type { Sheet } from './sheet.ts';
+import type { HealthMark, Sheet } from './sheet.ts';
 import { gain, xpLeft } from './xp.ts';
 
 /** Range sur la fiche les Conditions envoyées qui n'y sont pas encore. Seul « C'est résolu » les retire pour de bon. */
@@ -19,11 +20,17 @@ export class Inbox {
 	/** XP à prendre en compte, de la plus ancienne à la plus récente. Celle déjà notée sur la fiche porte le même identifiant. */
 	xp = $derived(this.#sends.flatMap((s) => (s.content.kind === 'xp' && s.status !== 'fini' && !this.#noted(s.id) ? [{ id: s.id, ...s.content }] : [])).reverse());
 
+	/** Blessures à cocher, de la plus ancienne à la plus récente. */
+	hurts = $derived(this.#sends.flatMap((s) => (s.content.kind === 'blessure' && s.status !== 'fini' && !hasHurt(this.#editor.data, s.id) ? [{ id: s.id, ...s.content }] : [])).reverse());
+
 	constructor(editor: SheetEditor) {
 		this.#editor = editor;
 	}
 	#noted(id: string) {
 		return this.#editor.data.xpGains.some((g) => g.id === id);
+	}
+	get data() {
+		return this.#editor.data;
 	}
 	get fresh() {
 		return this.#editor.editable ? this.#editor.data.conditions.filter((c) => c.mj && !c.mj.vue) : [];
@@ -40,10 +47,14 @@ export class Inbox {
 		for (const s of sends) if (s.content.kind === 'condition' && s.status === 'envoye') void markSend(s.id, 'recu').catch(() => {});
 		this.#close();
 	}
-	/** L'XP notée n'est « finie » qu'une fois la fiche enregistrée : une coupure ne la perd pas et ne la compte pas deux fois. */
+	/** L'XP notée ou la blessure cochée n'est « finie » qu'une fois la fiche enregistrée : une coupure ne la perd pas et ne la compte pas deux fois. */
 	#close() {
 		if (this.#editor.unsaved) return;
-		for (const s of this.#sends) if (s.content.kind === 'xp' && s.status !== 'fini' && this.#noted(s.id)) void markSend(s.id, 'fini').catch(() => {});
+		for (const s of this.#sends) {
+			if (s.status === 'fini') continue;
+			const done = s.content.kind === 'xp' ? this.#noted(s.id) : s.content.kind === 'blessure' && hasHurt(this.#editor.data, s.id);
+			if (done) void markSend(s.id, 'fini').then(() => this.#set(s.id, 'fini'), () => {});
+		}
 	}
 	/** Le joueur a ouvert l'onglet Conditions. */
 	seen() {
@@ -57,8 +68,11 @@ export class Inbox {
 			void this.load();
 			return false;
 		}
-		this.#sends = this.#sends.map((s) => (s.id === id ? { ...s, status } : s));
+		this.#set(id, status);
 		return true;
+	}
+	#set(id: string, status: SendStatus) {
+		this.#sends = this.#sends.map((s) => (s.id === id ? { ...s, status } : s));
 	}
 	async resolve(id: string) {
 		if (!(await this.#mark(id, 'fini'))) return;
@@ -66,6 +80,18 @@ export class Inbox {
 		const done = d.conditions.find((c) => c.mj?.id === id);
 		d.conditions = d.conditions.filter((c) => c !== done);
 		this.#editor.notice = `« ${done?.name} » est résolue.`;
+	}
+	/** Coche une case de santé pour cette blessure. `mark` absent : le joueur l'a déjà fait lui-même. */
+	async hurt(id: string, mark?: HealthMark) {
+		const h = this.hurts.find((x) => x.id === id);
+		if (!h) return;
+		if (!mark) return void (await this.#mark(id, 'fini'));
+		// « Reçue » d'abord : le MJ ne peut plus l'annuler pendant qu'elle se coche.
+		if (!(await this.#mark(id, 'recu'))) return;
+		takeHurt(this.#editor.data, mark, h);
+		this.#editor.notice = `${h.sante} : case cochée, Blessure ajoutée à tes Conditions.`;
+		await this.#editor.save();
+		this.#close();
 	}
 	/** `add` : ajoutée au total ; sinon le joueur l'avait déjà comptée. */
 	async take(id: string, amount: number, label: string, add: boolean) {

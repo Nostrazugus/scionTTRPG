@@ -20,10 +20,10 @@
 		width: 60px;
 		height: 60px;
 		padding: 0;
-		border: 0;
+		border: 1px solid var(--acc);
 		border-radius: 50%;
-		background: var(--acc);
-		color: var(--onacc);
+		background: var(--chip);
+		color: var(--acc2);
 		box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
 		cursor: pointer;
 	}
@@ -51,7 +51,6 @@
 		background: var(--panel);
 	}
 	.close {
-		border: 1px solid var(--acc);
 		background: var(--panel);
 		color: var(--text);
 		font-size: 1.125rem;

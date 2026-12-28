@@ -1,3 +1,4 @@
+import { WOUNDS, type Wound } from './wounds.ts';
 import type { RangTier } from './sections.ts';
 import { APPROCHES, CHEMINS, COMPETENCES, newId, SANTE, type Condition, type Dot, type Forme, type GuideSkill, type HealthMark, type Sheet, type Vocation } from './sheet.ts';
 
@@ -100,7 +101,7 @@ export const deedState = (v: unknown): Deed => (v === true ? 1 : v === 1 || v ==
 export const nextDeed = (v: unknown): Deed => ([1, 3, 3, 0] as const)[deedState(v)];
 
 /** Types de cases de santé qui blessent ; « Sain » est l'Armure Dure. */
-const WOUNDS = ['Contusion', 'Meurtri', 'Mutilé', 'Hors-Jeu'];
+const HURTS: readonly string[] = WOUNDS;
 /**
  * Coche ou décoche une case de santé. La cocher crée une Condition de Blessure active, que le joueur
  * renomme et remplit. La décocher rend la Blessure liée : à l'écran de proposer de la retirer.
@@ -110,7 +111,7 @@ export function tickHealth(d: Sheet, mark: HealthMark, type: string): Condition 
 	const linked = mark.blessure ? d.conditions.find((c) => c.blessure?.id === mark.blessure) : undefined;
 	if (!mark.checked) return linked;
 	if (linked) linked.check = true;
-	else if (WOUNDS.includes(type)) {
+	else if (HURTS.includes(type)) {
 		mark.blessure = newId('bls');
 		d.conditions.push({ name: mark.description, effet: '', resolution: '', check: true, blessure: { id: mark.blessure, sante: type } });
 	}
@@ -125,6 +126,32 @@ export function nameGuideCascade(d: Sheet, slot: GuideSkill, nom: string) {
 		slot.cascadeRef = newId('casc');
 		d.cascades.push({ id: slot.cascadeRef, nom, type: '', cout: '', effet: '' });
 	}
+}
+
+/** Une blessure envoyée par le MJ. */
+export interface Hurt {
+	id: string;
+	sante: Wound;
+	name: string;
+	from: string;
+}
+/** Barres de Vie où une case de ce niveau est encore libre, avec de quoi les distinguer. */
+export function freeSegments(d: Sheet, sante: Wound): { label: string; mark: HealthMark }[] {
+	const bars = d.formes.flatMap((f) => f.segments.map((s, i) => ({ f, s, i })));
+	return bars.flatMap(({ f, s, i }) => {
+		const mark = s.marks[sante].slice(0, segmentSize(f, sante)).find((m) => !m.checked);
+		if (!mark) return [];
+		return [{ label: [f.nom, f.segments.length > 1 && (s.nom || `Segment ${i + 1}`)].filter(Boolean).join(' · ') || 'Barre de Vie', mark }];
+	});
+}
+/** La blessure est déjà sur la fiche. */
+export const hasHurt = (d: Sheet, id: string) => d.conditions.some((c) => c.blessure?.id === id);
+/** Coche la case et crée la Blessure, qui porte l'identifiant de l'envoi. */
+export function takeHurt(d: Sheet, mark: HealthMark, h: Hurt) {
+	if (mark.checked || hasHurt(d, h.id)) return;
+	mark.checked = true;
+	mark.blessure = h.id;
+	d.conditions.push({ name: h.name || mark.description || h.sante, effet: h.from && `De la part de ${h.from}.`, resolution: '', check: true, blessure: { id: h.id, sante: h.sante } });
 }
 
 /** Nombre de cases d'un type de santé, bonus compris, et types qui en ont au moins une. */

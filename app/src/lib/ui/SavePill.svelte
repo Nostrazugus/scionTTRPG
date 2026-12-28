@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { SaveState } from '#lib/autosave.svelte.ts';
 
-	let { status }: { status: SaveState } = $props();
-	const LABELS = { saved: 'Enregistré ✓', pending: 'Enregistrement…', error: '⚠ Non enregistré', conflict: '⚠ Non enregistré' };
+	/** `short` : sur téléphone, le signe seul. */
+	let { status, short = false }: { status: SaveState; short?: boolean } = $props();
+	const LABELS = { saved: ['Enregistré', '✓'], pending: ['Enregistrement', '…'], error: ['Non enregistré', '⚠'], conflict: ['Non enregistré', '⚠'] };
 </script>
 
-<p class={['pill', status]} role="status">{LABELS[status]}</p>
+<p class={['pill', status, { short }]} role="status"><span>{LABELS[status][0]}{status === 'pending' ? '' : ' '}</span><i>{LABELS[status][1]}</i></p>
 
 <style>
 	.pill {
@@ -19,6 +20,27 @@
 		font-size: 0.875rem;
 		white-space: nowrap;
 		color: var(--sub);
+	}
+	i {
+		font-style: normal;
+	}
+	@media (max-width: 760px) {
+		.short {
+			position: relative;
+			display: grid;
+			place-items: center;
+			flex-shrink: 0;
+			width: 44px;
+			height: 44px;
+			padding: 0;
+		}
+		.short span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+		}
 	}
 	.pending {
 		color: var(--text);

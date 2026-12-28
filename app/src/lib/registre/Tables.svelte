@@ -28,7 +28,7 @@
 </script>
 
 <section class="card">
-	<div class="head"><h2>Tables aléatoires</h2>{#if !c.archived}<button type="button" class="btn primary" onclick={add}>Nouvelle table</button>{/if}</div>
+	<div class="head"><h2>Tables aléatoires</h2>{#if !c.archived}<button type="button" class="btn" onclick={add}>Nouvelle table</button>{/if}</div>
 	{#if tables.length}
 		<ul class="lines">
 			{#each tables as t (t.id)}

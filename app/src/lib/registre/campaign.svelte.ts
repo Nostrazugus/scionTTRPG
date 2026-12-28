@@ -344,7 +344,7 @@ export class Campaign {
 			// La partie continue ; l'onglet Outils dit pourquoi les versions manquent.
 		}
 	}
-	/** Ouvre une scène dans « En direct ». */
+	/** Ouvre une scène dans « Jouer ». */
 	play(scene: string) {
 		if (!this.archived) void this.#keepSession();
 		this.v2.scene = scene;

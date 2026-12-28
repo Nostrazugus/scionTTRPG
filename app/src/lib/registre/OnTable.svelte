@@ -19,7 +19,7 @@
 			<div class="stack" role="alert">
 				<p>La Table montre déjà ceci. Le remplacer par cette quête ?</p>
 				<blockquote class="prose">{asking.quest.body.trim() || 'Pas de texte.'}{#if asking.steps.length}<span class="sub">Étapes : {asking.steps.map((s) => s.body).join(', ')}</span>{/if}</blockquote>
-				<div class="row"><button type="button" class="btn primary" onclick={() => g.replace()}>Remplacer</button><button type="button" class="btn quiet" onclick={() => (g.asking = null)}>Garder ce texte</button></div>
+				<div class="row"><button type="button" class="btn danger" onclick={() => g.replace()}>Remplacer</button><button type="button" class="btn quiet" onclick={() => (g.asking = null)}>Garder ce texte</button></div>
 			</div>
 		{/if}
 	</div>

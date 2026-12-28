@@ -316,7 +316,7 @@
 			</div>
 			<div class="quick">
 				<button type="button" class="btn" onclick={toggleSession}>Mode séance</button>
-				{#if !locked}<button type="button" class="btn primary wide" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
+				{#if !locked}<button type="button" class={['btn wide', { primary: !tray.open }]} aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
 			</div>
 			<SheetMenu {editor} codex={codexHref} />
 		</header>
@@ -344,7 +344,7 @@
 		</nav>
 
 		<SectionBar families={withBadge(families, 'personnage')} family={family.id} sections={withBadge(family.sections, 'conditions')} section={section.id} {tabs} onfamily={onFamily} onsection={goto}>
-			{#if !locked}<button type="button" class="btn primary wide" aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
+			{#if !locked}<button type="button" class={['btn wide', { primary: !tray.open }]} aria-expanded={tray.open} onclick={() => (tray.open = !tray.open)}>Lancer les dés</button>{/if}
 		</SectionBar>
 
 		<div id="section-panel" class="body" bind:this={panel} role="tabpanel" aria-labelledby="section-{section.id}">

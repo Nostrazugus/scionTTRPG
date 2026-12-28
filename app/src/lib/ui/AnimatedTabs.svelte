@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Rangée d'onglets dont l'indicateur glisse vers l'onglet choisi
-	 * (pastille lumineuse ou soulignement). Flèches gauche/droite pour naviguer au clavier.
+	 * (soulignement ; `pill` : dans un cadre, pour la rangée principale). Flèches gauche/droite pour naviguer au clavier.
 	 */
 	interface Item {
 		id: string;
@@ -151,7 +151,7 @@
 		color: #fff;
 	}
 
-	/* Pastille lumineuse (rangée principale) */
+	/* Encadrée (rangée principale) */
 	.pill {
 		align-self: flex-start;
 		padding: 5px;
@@ -164,8 +164,7 @@
 		top: 5px;
 		bottom: 5px;
 		border-radius: 12px;
-		background: var(--acc);
-		box-shadow: 0 0 24px color-mix(in srgb, var(--acc) 40%, transparent);
+		background: linear-gradient(var(--acc), var(--acc)) bottom / calc(100% - 24px) 2px no-repeat var(--chip);
 	}
 	.pill button {
 		padding: 0 22px;
@@ -173,7 +172,7 @@
 		font-size: 0.9375rem;
 	}
 	.pill button.active {
-		color: var(--onacc);
+		color: var(--acc2);
 	}
 
 	/* Soulignement (rangée secondaire) */

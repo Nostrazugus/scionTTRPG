@@ -74,7 +74,7 @@
 					{#if inbox}
 						<div class="top edit-only">
 							{#if resolving === id}
-								<button type="button" class="btn primary" onclick={() => inbox.resolve(id)}>Confirmer, elle est résolue</button>
+								<button type="button" class="btn" onclick={() => inbox.resolve(id)}>Confirmer, elle est résolue</button>
 								<button type="button" class="btn" onclick={() => (resolving = '')}>Annuler</button>
 							{:else}
 								<button type="button" class="btn" onclick={() => (resolving = id)}>C’est résolu</button>

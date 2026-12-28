@@ -37,7 +37,7 @@
 			</ul>
 		{:else}<p class="sub">{empty}</p>{/if}
 		{#if !c.archived}<Chooser {c} {kinds} label="Ajouter" without={s![key]} onpick={(x) => x && (s![key] = [...s![key], x])} />{/if}
-		{#if key === 'qui' && npcs.length && !c.archived}<button type="button" class="btn primary" onclick={() => c.enter(npcs)}>Lancer le combat avec eux</button>{/if}
+		{#if key === 'qui' && npcs.length && !c.archived}<button type="button" class="btn" onclick={() => c.enter(npcs)}>Lancer le combat avec eux</button>{/if}
 	</section>
 	{#snippet drop(x: string, name: string)}{#if !c.archived}<button type="button" class="btn quiet" aria-label="Retirer {name}" onclick={() => (s![key] = without(s![key], x))}>Retirer</button>{/if}{/snippet}
 {/snippet}

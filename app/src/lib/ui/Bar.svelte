@@ -127,7 +127,7 @@
 		const id = tableId;
 		return watchSends({ table: id }, () => listSends({ table: id }).then((l) => id === tableId && (sends = l), quiet));
 	});
-	const waiting = (c: string) => sends.filter((s) => s.character === c && (s.content.kind === 'xp' ? s.status !== 'fini' : s.status === 'envoye')).length;
+	const waiting = (c: string) => sends.filter((s) => s.character === c && (s.content.kind === 'condition' ? s.status === 'envoye' : s.status !== 'fini')).length;
 	const sent = $derived(myIds.reduce((n, c) => n + waiting(c), 0));
 	const badge = (id: string) => (id === route ? 0 : id === '/journal' ? news : id === '/fiche' ? sent : 0);
 	let last = $state.raw(readLast());

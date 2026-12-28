@@ -17,7 +17,7 @@ interface Prefs {
 	placeCodex: Place;
 	/** Carte des lieux masquée dans le registre du MJ. */
 	sansCarte: boolean;
-	/** « Jets de la séance » replié dans « En direct ». */
+	/** « Jets de la séance » replié dans « Jouer ». */
 	sansJets: boolean;
 }
 function read(): Prefs {

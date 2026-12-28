@@ -482,8 +482,8 @@
 		border-color: var(--line);
 	}
 	.ghost.danger {
-		color: var(--onacc);
-		background: var(--acc);
+		color: var(--bad);
+		border-color: var(--bad);
 	}
 	.error {
 		margin: 0;
