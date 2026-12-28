@@ -11,7 +11,7 @@
 		color?: string;
 		/** Anneau noir : le lieu en contient d'autres. */
 		ring?: boolean;
-		/** Œil barré devant le nom : inconnu des PJ. */
+		/** Œil barré devant le nom : pas encore révélé dans le Journal. */
 		secret?: boolean;
 		/** Ce que disent la couleur et les signes, pour le survol et les lecteurs d'écran. */
 		hint?: string;

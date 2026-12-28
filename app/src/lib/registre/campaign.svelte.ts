@@ -13,7 +13,7 @@ import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.t
 import { removing } from '#lib/undoing.svelte.ts';
 import { formerPlayer, RANG_LABELS } from '#lib/fiche/types.ts';
 import { complain } from '#lib/ui/toasts.svelte.ts';
-import { revealable } from './reveal.ts';
+import { REVEAL_KIND, revealable, seenBy, type Revealable } from './reveal.ts';
 import { GroupQuest } from './groupe.svelte.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
@@ -36,7 +36,12 @@ export interface Item {
 	title: string;
 	sub: string;
 	text: string;
+	/** « Inconnu des PJ », coché par le MJ. */
 	hidden: boolean;
+	/** Aucun joueur ne le lit encore dans le Journal. Jamais vrai pour ce qui ne se révèle pas. */
+	veiled?: boolean;
+	/** Personnages à qui il est réservé dans le Journal. */
+	only?: string;
 }
 /** Un lien vu depuis l'élément affiché. */
 export interface Bound {
@@ -63,6 +68,8 @@ export class Campaign {
 	articles = $state.raw<Article[]>([]);
 	/** Ce que les joueurs voient déjà dans le Journal. */
 	reveals = $state.raw<Reveal[]>([]);
+	/** Le Journal a répondu : sans lui, rien ne dit ce qui est révélé ou non. */
+	journalRead = $state(false);
 	/** Lieux suggérés par les joueurs, traités ou non. */
 	suggestions = $state.raw<Suggestion[]>([]);
 	/** Style de la carte des lieux ; rien tant qu'il se lit. */
@@ -133,6 +140,7 @@ export class Campaign {
 	/** Joueurs et personnages arrivés, partis ou changés. */
 	async #look() {
 		if (document.visibilityState !== 'visible') return;
+		if (!this.journalRead) void this.readReveals().catch(() => {});
 		if (this.missing) return this.reload();
 		try {
 			const [who, marks] = await Promise.all([listMembers(this.table.id), characterMarks(this.table.id)]);
@@ -152,6 +160,7 @@ export class Campaign {
 	}
 	async readReveals() {
 		this.reveals = await listReveals(this.table.id);
+		this.journalRead = true;
 	}
 	/** Au mieux : sans le Journal, le registre continue. */
 	readSuggestions = async () => {
@@ -181,6 +190,8 @@ export class Campaign {
 		const back = () => {
 			if (document.visibilityState !== 'visible') return;
 			void this.reload();
+			// Retiré ou publié depuis le Journal, dans un autre onglet.
+			void this.readReveals().catch(() => {});
 			void this.readSuggestions();
 			void this.readMap();
 			void this.editor.refresh();
@@ -209,10 +220,21 @@ export class Campaign {
 	readonly archived = $derived(!!this.table.archived);
 
 	/* ---------- Éléments ---------- */
+	readonly #shown = $derived(new Map(this.reveals.map((r) => [`${r.kind}:${r.source}`, r])));
+	/** Ce que le Journal montre déjà de cet élément. */
+	revealOf = (kind: Revealable, id: string) => this.#shown.get(`${REVEAL_KIND[kind]}:${id}`);
+	#exposure(kind: EntityKind, id: string): Pick<Item, 'veiled' | 'only'> {
+		if (!this.journalRead || !(kind in REVEAL_KIND)) return {};
+		const r = this.revealOf(kind as Revealable, id);
+		// Fiches illisibles : on ne sait pas qui est encore là.
+		if (r && this.missing) return {};
+		const who = seenBy(r, this.pjs);
+		return who === 'tous' ? {} : { veiled: !who.length, only: who.map((p) => p.name).join(', ') };
+	}
 	readonly items: Item[] = $derived.by(() => {
 		const d = this.data;
 		const entity = <K extends EntityKind>(kind: K, sub: (e: Entities[K]) => (string | false)[], more: (e: Entities[K]) => string = () => '') =>
-			listOf(d, kind).map((e): Item => ({ kind, id: e.id, title: titleOf(kind, e), sub: sub(e).filter(Boolean).join(' · '), text: textOf(e) + more(e), hidden: e.cache }));
+			listOf(d, kind).map((e): Item => ({ kind, id: e.id, title: titleOf(kind, e), sub: sub(e).filter(Boolean).join(' · '), text: textOf(e) + more(e), hidden: e.cache, ...this.#exposure(kind, e.id) }));
 		return [
 			...this.pjs.map((p): Item => ({ kind: 'pj', id: p.id, title: p.name, sub: [RANG_LABELS[p.sheet.rangTier ?? ''], p.player].filter(Boolean).join(' · '), text: this.#pjText(p), hidden: false })),
 			...entity('pnj', (e) => [e.type !== 'À préciser' && e.type, e.attitude !== 'Inconnue' && e.attitude, (e.etat === 'Décédé' || e.etat === 'Disparu') && e.etat]),

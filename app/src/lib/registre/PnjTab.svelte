@@ -59,6 +59,7 @@
 			title="PNJ" {items} selected={id} action={!c.archived && 'Nouveau'} empty="Aucun PNJ.{c.archived ? '' : ' Crée le premier.'}"
 			onaction={() => (creating = true)} onopen={(x) => { creating = false; c.go('pnj', x); }}
 			picture={(x) => c.portrait(x)}
+			reveal={{ c, kind: 'pnj' }}
 			modes={[{ label: 'Tous' }, { label: 'Nature', group: by('type') }, { label: 'Attitude', group: by('attitude') }, { label: 'État', group: by('etat') }]}
 		/>
 	{/snippet}

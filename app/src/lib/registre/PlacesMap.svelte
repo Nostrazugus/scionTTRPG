@@ -15,7 +15,7 @@
 	let { c, selected, onhide }: { c: Campaign; selected: string; onhide?: () => void } = $props();
 
 	const parents = $derived(new Set(c.data.lieux.map((l) => l.dans).filter(Boolean)));
-	const places = $derived(c.data.lieux.map((l) => ({ id: l.id, name: l.nom.trim() || 'Sans nom', hidden: l.cache, type: placeType(l.type), full: parents.has(l.id), at: c.placeOf(l) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')));
+	const places = $derived(c.data.lieux.map((l) => ({ id: l.id, name: l.nom.trim() || 'Sans nom', veiled: !!c.item(l.id)?.veiled, type: placeType(l.type), full: parents.has(l.id), at: c.placeOf(l) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')));
 	/** Le lieu ouvert, s'il attend encore sa place. */
 	const unplaced = $derived(places.find((p) => p.id === selected && !p.at));
 	const placed = $derived(places.filter((p) => p.at));
@@ -25,8 +25,8 @@
 		const shown = placed.filter((p) => !off.includes(p.type) || p.id === selected);
 		const ids = new Set(shown.map((p) => p.id));
 		return shown.map((p) => ({
-			id: p.id, name: p.name, at: p.at!, color: placeColor(p.type), ring: p.full, secret: p.hidden,
-			hint: [p.type, p.full && 'contient d’autres lieux', p.hidden && 'inconnu des PJ'].filter(Boolean).join(', '),
+			id: p.id, name: p.name, at: p.at!, color: placeColor(p.type), ring: p.full, secret: p.veiled,
+			hint: [p.type, p.full && 'contient d’autres lieux', p.veiled && 'pas encore révélé dans le Journal'].filter(Boolean).join(', '),
 			parent: above(c.data.lieux, p.id).findLast((x) => ids.has(x.id))?.id
 		}));
 	});
@@ -149,7 +149,7 @@
 			{#if c.borders.ids.length}<button type="button" class={['btn', every ? 'on' : 'quiet']} aria-pressed={every} onclick={all}>Toutes les frontières</button>{/if}
 		</div>
 	{/if}
-	<PlaceLegend types={placed.map((p) => p.type)} bind:off rings={placed.some((p) => p.full)} secrets={placed.some((p) => p.hidden)} />
+	<PlaceLegend types={placed.map((p) => p.type)} bind:off rings={placed.some((p) => p.full)} secrets={placed.some((p) => p.veiled)} />
 	{#if !c.archived && (c.outdated.length || moving)}
 		<div class="row">
 			<p class="sub">{c.outdated.length > 1 ? `${c.outdated.length} lieux révélés ont changé` : 'Un lieu révélé a changé'} de place, de parent ou de frontière depuis.</p>

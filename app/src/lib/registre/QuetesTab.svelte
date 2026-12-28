@@ -34,6 +34,7 @@
 	{#snippet list()}
 		<Listing
 			title="Quêtes" {items} selected={id} action={!c.archived && 'Nouvelle'} empty="Aucune quête.{c.archived ? '' : ' Crée la première.'}" onaction={() => c.add('quetes', { statut: 'Active' })} onopen={(x) => c.go('quetes', x)}
+			reveal={{ c, kind: 'quetes' }}
 			modes={[{ label: 'En cours', keep: (i) => rank(i) < 3 }, { label: 'Statut', group: (i) => c.get('quetes', i.id)?.statut || '—' }, { label: 'Type', group: (i) => c.get('quetes', i.id)?.type || '—' }]}
 		/>
 	{/snippet}

@@ -9,7 +9,7 @@
 		off: string[];
 		/** Il y a des lieux qui en contiennent d'autres. */
 		rings?: boolean;
-		/** Il y a des lieux inconnus des PJ. */
+		/** Il y a des lieux pas encore révélés. */
 		secrets?: boolean;
 	}
 	let { types, off = $bindable(), rings = false, secrets = false }: Props = $props();
@@ -27,7 +27,7 @@
 		{#if rings || secrets}
 			<div class="line keys">
 				{#if rings}<span><i class="ring"></i>Contient d’autres lieux</span>{/if}
-				{#if secrets}<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 21 20 3" /><circle cx="12" cy="12" r="3" /></svg>Inconnu des PJ</span>{/if}
+				{#if secrets}<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 21 20 3" /><circle cx="12" cy="12" r="3" /></svg>Pas encore révélé</span>{/if}
 			</div>
 		{/if}
 	</div>

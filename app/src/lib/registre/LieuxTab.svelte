@@ -73,6 +73,7 @@
 			title="Lieux" {items} selected={id} action={!c.archived && 'Nouveau'} empty="Aucun lieu.{c.archived ? '' : ' Crée le premier.'}" onaction={() => c.add('lieux')} onopen={(x) => c.go('lieux', x)}
 			picture={(x) => c.portrait(x)}
 			first={c.suggested.length || zones.length ? first : undefined}
+			reveal={{ c, kind: 'lieux' }}
 			modes={[{ label: 'Tous', parent: (i) => c.get('lieux', i.id)?.dans }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }]}
 		/>
 	{/snippet}
