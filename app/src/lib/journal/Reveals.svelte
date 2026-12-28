@@ -47,7 +47,7 @@
 						{#if r.body}<ArticleText text={r.body} />{/if}
 						<p class="sub">Révélé le {longDate(r.revealed_at)}{#if j.isMj && r.everyone}{' à toute la table'}{/if}</p>
 						{#if !r.everyone}<span class="chip">{reserved(r)}</span>{/if}
-						{#if r.lat !== null}<button type="button" class="btn quiet onmap" onclick={() => onplace(r.id)}>Voir sur la carte</button>{/if}
+						{#if j.placed.includes(r)}<button type="button" class="btn quiet onmap" onclick={() => onplace(r.id)}>Voir sur la carte</button>{/if}
 						{#if j.isMj}<Remove label="Retirer du Journal" warn="Les joueurs ne le verront plus. Ton registre ne change pas." onremove={() => drop(r)} />{/if}
 					</article>
 				{/each}

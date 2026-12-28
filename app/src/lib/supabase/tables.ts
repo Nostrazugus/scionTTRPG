@@ -243,14 +243,14 @@ export async function updateTable(tableId: string, patch: Partial<Pick<TableRow,
 	ensureChanged(await supabase.from('tables').update(patch).eq('id', tableId).select('id'), 'la modification de la table');
 }
 
-/** Style de la carte des lieux. Sans son script (2026-12-28-style-carte.sql), ou s'il ne se lit pas : la carte actuelle. */
+/** Style de la carte des lieux. Sans son script (2026-12-28-image-carte.sql), ou s'il ne se lit pas : la carte actuelle. */
 export async function getMapStyle(tableId: string): Promise<MapStyle> {
 	const { data } = await supabase.from('tables').select('map_style').eq('id', tableId).maybeSingle();
 	return readMapStyle(data?.map_style);
 }
 export async function saveMapStyle(tableId: string, style: MapStyle) {
 	const res = await supabase.from('tables').update({ map_style: style }).eq('id', tableId).select('id');
-	if (res.error && /map_style/.test(res.error.message)) throw new Error('le script Supabase « 2026-12-28-style-carte.sql » n’a pas encore été lancé');
+	if (res.error && /map_style/.test(res.error.message)) throw new Error('le script Supabase « 2026-12-28-image-carte.sql » n’a pas encore été lancé');
 	ensureChanged(res, 'le style de la carte');
 }
 

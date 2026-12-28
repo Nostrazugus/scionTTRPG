@@ -3,9 +3,9 @@ import type { ScionData } from '#lib/data/scion-data.ts';
 import type { LiveTrack } from '#lib/initiative/live.svelte.ts';
 import type { Track } from '#lib/initiative/initiative.ts';
 import { getRegistre, listArticles, saveRegistre, type Article } from '#lib/supabase/registre.ts';
-import { listReveals, listSuggestions, refuseSuggestion, takeSuggestion, watchSuggestions, type Reveal, type Suggestion } from '#lib/supabase/journal.ts';
+import { listReveals, listSuggestions, refuseSuggestion, reveal, takeSuggestion, watchSuggestions, type Reveal, type Suggestion } from '#lib/supabase/journal.ts';
 import { stale, merged } from '#lib/table/people.ts';
-import { PLAIN_MAP, type MapStyle } from '#lib/ui/mapStyle.ts';
+import { onImage, PLAIN_MAP, shownImage, wrapped, type MapStyle } from '#lib/ui/mapStyle.ts';
 import { characterMarks, createNpcSheet, getMapStyle, listMembers, listTableCharacters, setCharacterStatus, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 import { listImages, registreFolder, removeImages, uploadImage } from '#lib/supabase/images.ts';
 import { keepVersion, listVersions, readVersion } from '#lib/supabase/versions.ts';
@@ -15,8 +15,8 @@ import { complain } from '#lib/ui/toasts.svelte.ts';
 import { GroupQuest } from './groupe.svelte.ts';
 import { bonds, deeds, describe, playerNotes, privileges, toPj, type Pj } from './pj.ts';
 import {
-	above, bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, plain, prepareRegistre, removeEntity, textOf, titleOf, upcoming, BLANK,
-	type Entities, type EntityKind, type Kind, type Lien, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
+	above, bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, place, plain, prepareRegistre, removeEntity, textOf, titleOf, upcoming, BLANK,
+	type Entities, type EntityKind, type Kind, type Lien, type Lieu, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
 } from './registre.ts';
 
 export const KINDS: Record<Kind, { one: string; many: string }> = {
@@ -87,8 +87,7 @@ export class Campaign {
 		const c = new Campaign(table, me, first, initiative, go, openInitiative, openDice);
 		// Sans le Journal, le registre s'ouvre quand même.
 		await Promise.all([c.reload(), c.readReveals().catch(() => {})]);
-		void getMapStyle(table.id).catch(() => PLAIN_MAP).then((s) => (c.mapStyle ??= s));
-		await c.readSuggestions();
+		await Promise.all([c.readMap(), c.readSuggestions()]);
 		return c;
 	}
 	private constructor(table: TableRow, me: string, first: Awaited<ReturnType<typeof getRegistre>>, initiative: LiveTrack, go: Campaign['go'], openInitiative: () => void, openDice: Campaign['openDice']) {
@@ -143,6 +142,12 @@ export class Campaign {
 			// On regardera de nouveau dans dix secondes.
 		}
 	}
+	/** Le style a pu changer sur un autre appareil ; un réglage fait entre-temps ici l'emporte. */
+	async readMap() {
+		const before = this.mapStyle;
+		const read = await getMapStyle(this.table.id).catch(() => before ?? PLAIN_MAP);
+		if (this.mapStyle === before && JSON.stringify(read) !== JSON.stringify(before)) this.mapStyle = read;
+	}
 	async readReveals() {
 		this.reveals = await listReveals(this.table.id);
 	}
@@ -159,7 +164,7 @@ export class Campaign {
 		const id = newId('lieux');
 		await takeSuggestion(s.id, id);
 		this.revealing = reveal ? id : '';
-		this.add('lieux', { id, nom: s.name, description: s.words, cache: true, ...(s.lat !== null && { lat: s.lat.toFixed(6), lng: s.lng!.toFixed(6) }) }, false);
+		this.add('lieux', { id, nom: s.name, description: s.words, cache: true, ...(s.lat !== null && this.at({ lat: s.lat, lng: s.lng! })) }, false);
 		await this.readSuggestions();
 	}
 	async refuse(s: Suggestion) {
@@ -172,6 +177,7 @@ export class Campaign {
 			if (document.visibilityState !== 'visible') return;
 			void this.reload();
 			void this.readSuggestions();
+			void this.readMap();
 			void this.editor.refresh();
 			if (this.group.id) void this.group.push();
 		};
@@ -228,6 +234,43 @@ export class Campaign {
 		return listOf(this.data, kind).find((e) => e.id === id);
 	}
 	of = (kind: Kind) => this.items.filter((i) => i.kind === kind);
+
+	/* ---------- Places sur la carte ---------- */
+	/** La table montre l'image du MJ, pas la carte du monde. */
+	readonly onImage = $derived(!!shownImage(this.mapStyle));
+	/** Où est ce lieu sur la carte que la table montre. */
+	placeOf(l: Lieu) {
+		if (this.onImage) return place({ lat: l.planLat, lng: l.planLng });
+		const at = place(l);
+		return at && wrapped(at);
+	}
+	/** Ce qu'il faut écrire dans un lieu pour l'y placer, ou l'en retirer. Sa place sur l'autre carte ne change pas. */
+	at(spot: { lat: number; lng: number } | null): Partial<Lieu> {
+		const [lat, lng] = spot ? [spot.lat.toFixed(6), spot.lng.toFixed(6)] : ['', ''];
+		return (spot ? onImage(spot) : this.onImage) ? { planLat: lat, planLng: lng } : { lat, lng };
+	}
+	/** Lieux révélés dont les joueurs voient une autre place que celle de cette carte. */
+	readonly outdated: Reveal[] = $derived(
+		this.reveals.filter((r) => {
+			const l = r.kind === 'lieu' && r.lat !== null && this.get('lieux', r.source);
+			const at = l && this.placeOf(l);
+			// Réservé à des personnages partis : rien à qui l'envoyer.
+			return at && (r.everyone || r.targets.length > 0) && this.moved(r, at);
+		})
+	);
+	moved = (r: Reveal, at: { lat: number; lng: number }) => Math.abs(r.lat! - at.lat) > 1e-6 || Math.abs(r.lng! - at.lng) > 1e-6;
+	/** Les joueurs voient ces lieux à leur place d'aujourd'hui. Rien d'autre ne change dans le Journal. */
+	async movePins() {
+		await this.readReveals();
+		try {
+			for (const r of this.outdated) {
+				const at = this.placeOf(this.get('lieux', r.source)!)!;
+				await reveal(this.table.id, { ...r, ...at, characters: r.everyone ? [] : r.targets.map((t) => t.character_id) });
+			}
+		} finally {
+			await this.readReveals().catch(() => {});
+		}
+	}
 
 	/** Notes du MJ sur un PJ : rien n'est écrit tant qu'elles sont vides. */
 	pjNote(id: string): PjNote {

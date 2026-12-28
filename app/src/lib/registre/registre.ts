@@ -72,6 +72,9 @@ export interface Lieu extends Base {
 	champ: string;
 	lat: string;
 	lng: string;
+	/** Sa place sur l'image du MJ, gardée à part de celle sur la carte du monde. */
+	planLat: string;
+	planLng: string;
 	/** Le lieu dont il fait partie. */
 	dans: string;
 	/** Chemins de ses images ; la première est la principale. */
@@ -166,6 +169,8 @@ export interface Registre {
 			toile: Record<string, { x: number; y: number }>;
 			/** Vue de départ de la carte des lieux. */
 			carte: { lat: number; lng: number; zoom: number } | null;
+			/** La même, sur l'image du MJ. */
+			cartePlan: { lat: number; lng: number; zoom: number } | null;
 			/** « Acte de groupe de la table » : la quête que montre la Table, et la date du texte qu'elle y a mis. */
 			groupe: { quete: string; date: string } | null;
 		};
@@ -229,7 +234,7 @@ export const BLANK: { [K in EntityKind]: () => Entities[K] } = {
 		...base('pnj'), nom: '', role: '', type: 'À préciser', pantheon: '', attitude: 'Inconnue', attVal: '', etat: '—', description: '', motivations: '', pouvoirs: '', codexRef: '',
 		antArch: '', antNombre: '', antLeg: '', antDrive: '', antPrim: '', antPrimUse: '', antSec: '', antSecUse: '', antDes: '', antSante: '', antDef: '', antInit: '', antQual: [], antEcl: [], antNotes: '', antDegs: []
 	}),
-	lieux: () => ({ ...base('lieux'), nom: '', zone: '', type: 'Lieu du Monde', description: '', ambiance: '', mythique: '', atmosphere: '', champ: '', lat: '', lng: '', dans: '' }),
+	lieux: () => ({ ...base('lieux'), nom: '', zone: '', type: 'Lieu du Monde', description: '', ambiance: '', mythique: '', atmosphere: '', champ: '', lat: '', lng: '', planLat: '', planLng: '', dans: '' }),
 	quetes: () => ({ ...base('quetes'), titre: '', type: 'Autre', statut: 'Idée', resume: '', accroche: '', objectifs: [], defis: [], recompenses: '' }),
 	seances: () => ({ ...base('seances'), numero: '', date: '', titre: '', resume: '', xp: { solo: {}, groupe: { tousCT: false, moitie: 0, pleine: 0, jalons: 0, histoire: false, autre: 0 } }, scenes: [], quetes: [] }),
 	scenes: () => ({ ...base('scenes'), titre: '', description: '', lieu: '', qui: [], quetes: [], defis: [], faite: false })
@@ -275,6 +280,8 @@ function prepareEntity<K extends EntityKind>(kind: K, raw: Obj): Entities[K] {
 	return e;
 }
 
+const viewOf = (v: unknown, zoom: number) => (isObject(v) && place(v) ? { ...place(v)!, zoom: num(v.zoom) || zoom } : null);
+
 export function prepareRegistre(source: RawRegistre | Registre | null): Registre {
 	const raw = structuredClone(source ?? {}) as Obj;
 	const meta = isObject(raw.meta) ? raw.meta : {};
@@ -295,7 +302,8 @@ export function prepareRegistre(source: RawRegistre | Registre | null): Registre
 				rapides: objects(v2.rapides).map((n) => fill({ id: '', at: '', texte: '', seance: '' }, n)).map((n) => (played.has(n.seance) ? n : { ...n, seance: '' })),
 				tables: objects(v2.tables).map((t) => fill({ id: '', nom: '', entrees: '' }, t)),
 				toile: Object.fromEntries(Object.entries(isObject(v2.toile) ? v2.toile : {}).filter(([, p]) => isObject(p) && Number.isFinite(p.x) && Number.isFinite(p.y))) as Registre['meta']['v2']['toile'],
-				carte: isObject(v2.carte) && place(v2.carte) ? { ...place(v2.carte)!, zoom: num(v2.carte.zoom) || 11 } : null,
+				carte: viewOf(v2.carte, 11),
+				cartePlan: viewOf(v2.cartePlan, 3),
 				groupe: isObject(v2.groupe) && v2.groupe.quete ? fill({ quete: '', date: '' }, v2.groupe) : null
 			}
 		},
@@ -538,7 +546,7 @@ export function textOf(e: object): string {
 	const walk = (v: unknown) => {
 		if (typeof v === 'string') parts.push(v);
 		else if (Array.isArray(v)) v.forEach(walk);
-		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'dans', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images'].includes(k)) walk(x);
+		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'dans', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images', 'planLat', 'planLng'].includes(k)) walk(x);
 	};
 	walk(e);
 	return plain(parts.join(' '));
