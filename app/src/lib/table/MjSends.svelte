@@ -1,15 +1,18 @@
 <script lang="ts">
+	import { WOUNDS, type Wound } from '#lib/fiche/wounds.ts';
 	import { keep } from '#lib/kept.svelte.ts';
 	import { cancelSend, listSends, sendTo, watchSends, type Send, type Sent } from '#lib/supabase/sends.ts';
 	import { say } from '#lib/ui/toasts.svelte.ts';
 	import { relativeTime } from '#lib/time.ts';
 
-	/** Pour le MJ : envoyer une Condition ou de l'XP sur les fiches, et voir ce que chacun en a fait. */
+	/** Pour le MJ : envoyer une Condition, une blessure ou de l'XP sur les fiches, et voir ce que chacun en a fait. */
 	interface Props {
 		tableId: string;
 		characters: { id: string; name: string; player: string }[];
+		/** PNJ du combat dont les joueurs voient le nom, celui qui joue en premier. */
+		foes?: string[];
 	}
-	let { tableId, characters }: Props = $props();
+	let { tableId, characters, foes = [] }: Props = $props();
 
 	let sends = $state.raw<Send[]>([]);
 	let unread = $state(false);
@@ -27,6 +30,7 @@
 	// svelte-ignore state_referenced_locally
 	const d = keep(`envoi ${tableId}`, {
 		kind: 'condition' as Sent['kind'], name: '', effet: '', resolution: '', chosen: [] as string[],
+		sante: 'Contusion' as Wound, wound: '', from: '',
 		label: '', amounts: {} as Record<string, number | null>
 	});
 	let error = $state('');
@@ -67,6 +71,20 @@
 			d.chosen = [];
 		}, `« ${content.name} » envoyée à ${names(targets.map((c) => c.id))}.`);
 	}
+	const uid = $props.id();
+	function sendWound(e: SubmitEvent) {
+		e.preventDefault();
+		if (!targets.length) return void (error = 'Choisis au moins un personnage.');
+		const content: Sent = { kind: 'blessure', sante: d.sante, name: d.wound.trim(), from: d.from.trim() };
+		void run(async () => {
+			await sendTo(tableId, targets.map((c) => ({ character: c.id, content })));
+			d.wound = '';
+			d.chosen = [];
+		}, `${content.sante} : envoyée à ${names(targets.map((c) => c.id))}.`);
+	}
+	/** Ce que montre une ligne de l'historique. */
+	const what = (s: Sent): [string, string] => (s.kind === 'xp' ? [`+${s.amount} XP`, s.label] : s.kind === 'blessure' ? [s.sante, [s.name, s.from && `de ${s.from}`].filter(Boolean).join(', ')] : [s.name, '']);
+
 	function sendXp(e: SubmitEvent) {
 		e.preventDefault();
 		if (!gains.length) return void (error = 'Donne de l’XP à au moins un personnage.');
@@ -78,18 +96,20 @@
 		}, `XP envoyée à ${names(gains.map((g) => g.character))}.`);
 	}
 
+	const TAKEN = { envoye: 'À prendre en compte', recu: 'À prendre en compte', fini: 'Prise en compte' };
 	const STATUS = {
 		condition: { envoye: 'Pas encore reçue', recu: 'Active', fini: 'Résolue' },
-		xp: { envoye: 'À prendre en compte', recu: 'À prendre en compte', fini: 'Prise en compte' }
+		xp: TAKEN,
+		blessure: TAKEN
 	};
-	/** Les Conditions actives et l'XP en attente d'abord ; le reste sous « Terminés ». */
+	/** Les Conditions actives, l'XP et les blessures en attente d'abord ; le reste sous « Terminés ». */
 	const open = $derived(sends.filter((s) => s.status !== 'fini'));
 	const closed = $derived(sends.filter((s) => s.status === 'fini'));
 </script>
 
 {#snippet row(s: Send)}
 	<li>
-		<span class="what"><b>{s.content.kind === 'xp' ? `+${s.content.amount} XP` : s.content.name}</b>{#if s.content.kind === 'xp' && s.content.label}<span>{s.content.label}</span>{/if}</span>
+		<span class="what"><b>{what(s.content)[0]}</b>{#if what(s.content)[1]}<span>{what(s.content)[1]}</span>{/if}</span>
 		<span>{names([s.character])}</span>
 		<span class={['state', s.status]}>{STATUS[s.content.kind][s.status]}</span>
 		<span class="date">{relativeTime(s.at)}</span>
@@ -97,9 +117,22 @@
 	</li>
 {/snippet}
 
+{#snippet who()}
+	<fieldset>
+		<legend>À qui</legend>
+		{#if characters.length > 1}
+			<label class={['who', { on: all }]}><input type="checkbox" checked={all} onchange={(e) => (d.chosen = e.currentTarget.checked ? characters.map((c) => c.id) : [])} /> Tout le groupe</label>
+		{/if}
+		{#each characters as c (c.id)}
+			<label class={['who', { on: d.chosen.includes(c.id) }]}><input type="checkbox" value={c.id} bind:group={d.chosen} /> {c.name} <span>{c.player}</span></label>
+		{/each}
+	</fieldset>
+{/snippet}
+
 <div class="sends">
 	<div class="kinds" role="group" aria-label="Quoi envoyer">
 		<button type="button" aria-pressed={d.kind === 'condition'} onclick={() => show('condition')}>Une Condition</button>
+		<button type="button" aria-pressed={d.kind === 'blessure'} onclick={() => { show('blessure'); d.from ||= foes[0] ?? ''; }}>Une blessure</button>
 		<button type="button" aria-pressed={d.kind === 'xp'} onclick={() => show('xp')}>De l’XP</button>
 	</div>
 
@@ -112,16 +145,23 @@
 				<label class="field">Description <textarea bind:value={d.effet} rows="3" maxlength="4000"></textarea></label>
 				<label class="field">Résolution <textarea bind:value={d.resolution} rows="3" maxlength="4000"></textarea></label>
 			</div>
-			<fieldset>
-				<legend>À qui</legend>
-				{#if characters.length > 1}
-					<label class={['who', { on: all }]}><input type="checkbox" checked={all} onchange={(e) => (d.chosen = e.currentTarget.checked ? characters.map((c) => c.id) : [])} /> Tout le groupe</label>
-				{/if}
-				{#each characters as c (c.id)}
-					<label class={['who', { on: d.chosen.includes(c.id) }]}><input type="checkbox" value={c.id} bind:group={d.chosen} /> {c.name} <span>{c.player}</span></label>
-				{/each}
-			</fieldset>
+			{@render who()}
 			<button class="btn primary" disabled={busy}>Envoyer la Condition</button>
+		</form>
+	{:else if d.kind === 'blessure'}
+		<form onsubmit={sendWound}>
+			<fieldset>
+				<legend>Niveau</legend>
+				{#each WOUNDS as w (w)}<label class={['who', { on: d.sante === w }]}><input type="radio" name="{uid}-sante" value={w} bind:group={d.sante} /> {w}</label>{/each}
+			</fieldset>
+			{@render who()}
+			<div class="two">
+				<label class="field">De la part de (facultatif) <input type="text" bind:value={d.from} maxlength="120" list="{uid}-foes" autocomplete="off" placeholder="Hrungr" /></label>
+				<label class="field">Nom de la Blessure (facultatif) <input type="text" bind:value={d.wound} maxlength="120" autocomplete="off" placeholder="Côtes fêlées" /></label>
+			</div>
+			<datalist id="{uid}-foes">{#each foes as f (f)}<option value={f}></option>{/each}</datalist>
+			<p class="hint">Le joueur coche la case d’un toucher : tu ne modifies pas sa fiche.</p>
+			<button class="btn primary" disabled={busy}>Envoyer la blessure</button>
 		</form>
 	{:else}
 		<form onsubmit={sendXp}>
@@ -167,6 +207,7 @@
 	}
 	.kinds {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 8px;
 	}
 	.kinds button {

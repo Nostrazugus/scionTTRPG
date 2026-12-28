@@ -88,7 +88,7 @@
 						<h2 class="title">{titleOf('seances', s)}</h2>
 						<div class="row">
 							{#if !c.archived}<button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button>{/if}
-							<button type="button" class="btn" onclick={() => { c.v2.seance = s.id; c.v2.scene = ''; c.go('direct'); }}>Ouvrir En direct</button>
+							<button type="button" class="btn" onclick={() => { c.v2.seance = s.id; c.v2.scene = ''; c.go('direct'); }}>Jouer cette séance</button>
 						</div>
 					</div>
 					<p class="sub">{s.date ? dateText(s.date) : 'Sans date'}{isComing(s) ? ' · à venir' : ''}</p>
@@ -137,7 +137,7 @@
 				<div class="two">
 					<div class="stack">
 						<h3>Notes prises en séance</h3>
-						{#each notes as n (n.id)}<p class="sub">{clock(n.at)} · {n.texte}</p>{:else}<p class="sub">Aucune. Elles se prennent dans « En direct ».</p>{/each}
+						{#each notes as n (n.id)}<p class="sub">{clock(n.at)} · {n.texte}</p>{:else}<p class="sub">Aucune. Elles se prennent dans « Jouer ».</p>{/each}
 						{#if notes.length && !c.archived}<button type="button" class="btn quiet" onclick={reuse}>Reprendre dans le résumé</button>{/if}
 					</div>
 					<div class="stack">
@@ -185,7 +185,7 @@
 					<p class="sub">Présence : {XP.presence}. Acte à court terme : {XP.ct}. Acte à long terme : {XP.lt}.</p>
 					{#if !c.archived}
 					<div class="row">
-						<button type="button" class="btn primary" disabled={!known || sending || !due.length} onclick={send}>{sending ? 'Envoi…' : 'Envoyer l’XP sur les fiches'}</button>
+						<button type="button" class="btn" disabled={!known || sending || !due.length} onclick={send}>{sending ? 'Envoi…' : 'Envoyer l’XP sur les fiches'}</button>
 						<span class="sub">{known && !due.length ? 'Rien à envoyer : chacun a déjà reçu son compte.' : due.map((x) => `${x.pj.name} +${x.amount}`).join(' · ')}</span>
 					</div>
 					{#if failed}<p role="alert">{failed}</p>{/if}

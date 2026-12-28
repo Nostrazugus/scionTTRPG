@@ -155,7 +155,7 @@ export interface Registre {
 		v2: {
 			scenes: Scene[];
 			rapides: NoteRapide[];
-			/** Séance et scène montrées dans « En direct ». */
+			/** Séance et scène montrées dans « Jouer ». */
 			seance: string;
 			scene: string;
 			/** Tension dépensée dans le combat en cours. */

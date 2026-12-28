@@ -56,7 +56,7 @@
 			<p class="sub">Aujourd’hui : {counts(c.data)}.</p>
 			{#if read.lost.length}<p class="sub">Sans fiche à leur nom sur cette table, leurs notes ne seront pas reprises : {read.lost.join(', ')}.</p>{/if}
 			<div class="row">
-				<button type="button" class="btn primary" onclick={replace}>Confirmer : remplacer</button>
+				<button type="button" class="btn danger" onclick={replace}>Confirmer : remplacer</button>
 				<button type="button" class="btn quiet" onclick={() => (read = null)}>Annuler</button>
 			</div>
 		</div>

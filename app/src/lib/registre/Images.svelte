@@ -56,7 +56,7 @@
 		{#snippet actions()}
 			{#if c.archived}<!-- Rien à changer. -->
 			{:else if asking}
-				<button type="button" class="btn primary" onclick={() => { c.dropImage(kind, e.id, shown); shown = ''; }}>Confirmer : supprimer</button>
+				<button type="button" class="btn danger" onclick={() => { c.dropImage(kind, e.id, shown); shown = ''; }}>Confirmer : supprimer</button>
 				<button type="button" class="btn quiet" onclick={() => (asking = false)}>Garder</button>
 			{:else}
 				{#if images[0] !== shown}<button type="button" class="btn" onclick={() => { e.images = [shown, ...images.filter((x) => x !== shown)]; shown = ''; }}>{kind === 'pnj' ? 'En faire son portrait' : 'En faire l’image principale'}</button>{/if}

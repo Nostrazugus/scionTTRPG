@@ -78,7 +78,7 @@
 		{:else}
 			<ArticleText text={c.body} {codex} short />
 			{#if is('remove', c.id)}
-				<div class="row"><button type="button" class="btn primary" disabled={busy} onclick={() => act(() => deleteComment(c.id))}>Confirmer : supprimer</button><button type="button" class="btn quiet" onclick={shut}>Garder</button></div>
+				<div class="row"><button type="button" class="btn danger" disabled={busy} onclick={() => act(() => deleteComment(c.id))}>Confirmer : supprimer</button><button type="button" class="btn quiet" onclick={shut}>Garder</button></div>
 			{:else}
 				<div class="acts">
 					<button type="button" class="go" onclick={() => start('reply', c)}>Répondre</button>

@@ -6,7 +6,7 @@
 
 {#if asking}
 	<div class="row">
-		<button type="button" class="btn primary" onclick={onremove}>Confirmer : supprimer</button>
+		<button type="button" class="btn danger" onclick={onremove}>Confirmer : supprimer</button>
 		<button type="button" class="btn quiet" onclick={() => (asking = false)}>Garder</button>
 		{#if warn}<span class="sub">{warn}</span>{/if}
 	</div>

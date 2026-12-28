@@ -19,7 +19,7 @@
 		color: var(--acc2);
 	}
 	.yours {
-		background: var(--acc);
-		color: var(--onacc);
+		box-shadow: inset 0 0 0 1px var(--acc), 0 0 20px color-mix(in srgb, var(--acc) 45%, transparent);
+		font-weight: 600;
 	}
 </style>

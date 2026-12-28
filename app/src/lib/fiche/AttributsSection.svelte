@@ -144,9 +144,9 @@
 		cursor: pointer;
 	}
 	.approche[aria-pressed='true'] {
-		background: var(--acc);
 		border-color: var(--acc);
-		color: var(--onacc);
+		color: var(--acc2);
+		font-weight: 600;
 	}
 	.approche:disabled {
 		cursor: default;

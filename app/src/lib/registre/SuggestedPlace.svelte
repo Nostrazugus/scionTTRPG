@@ -39,10 +39,10 @@
 	{:else}<p class="sub">Sans place sur la carte.</p>{/if}
 	{#if !c.archived}
 		{#if asking}
-			<div class="row"><button type="button" class="btn primary" disabled={busy} onclick={refuse}>Confirmer : ne pas retenir</button><button type="button" class="btn quiet" onclick={() => (asking = false)}>Garder</button><span class="sub">{c.nameOf(s.author_id)} verra « non retenue ».</span></div>
+			<div class="row"><button type="button" class="btn danger" disabled={busy} onclick={refuse}>Confirmer : ne pas retenir</button><button type="button" class="btn quiet" onclick={() => (asking = false)}>Garder</button><span class="sub">{c.nameOf(s.author_id)} verra « non retenue ».</span></div>
 		{:else}
 			<div class="row">
-				<button type="button" class="btn primary" disabled={busy} onclick={() => accept(false)}>Ajouter à mes lieux</button>
+				<button type="button" class="btn" disabled={busy} onclick={() => accept(false)}>Ajouter à mes lieux</button>
 				<button type="button" class="btn" disabled={busy} onclick={() => accept(true)}>Ajouter et révéler…</button>
 				<button type="button" class="btn quiet" disabled={busy} onclick={() => (asking = true)}>Ne pas retenir</button>
 			</div>

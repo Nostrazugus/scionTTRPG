@@ -2,9 +2,11 @@
 	import { tick } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import Go from './Go.svelte';
+	import { freeSegments } from './rules.ts';
+	import type { HealthMark } from './sheet.ts';
 	import type { Inbox } from './inbox.svelte.ts';
 
-	/** Ce que le MJ vient d'envoyer : l'XP à prendre en compte, et les Conditions pas encore lues. */
+	/** Ce que le MJ vient d'envoyer : l'XP et les blessures à prendre en compte, et les Conditions pas encore lues. */
 	interface Props {
 		inbox: Inbox;
 		ongoto: (section: string) => void;
@@ -22,10 +24,25 @@
 		await inbox.take(id, amount, label, add);
 		busy = false;
 	}
+	async function hurt(id: string, mark?: HealthMark) {
+		busy = true;
+		await inbox.hurt(id, mark);
+		busy = false;
+	}
 </script>
 
-{#if inbox.xp.length || inbox.fresh.length}
+{#if inbox.xp.length || inbox.fresh.length || inbox.hurts.length}
 	<ul aria-label="Envoyé par le MJ" aria-live="polite" transition:slide={{ duration: 250 }}>
+		{#each inbox.hurts as h (h.id)}
+			{const free = $derived(freeSegments(inbox.data, h.sante))}
+			<li>
+				<p><b class="hurt">{h.sante}</b> {[h.name, h.from && `de la part de ${h.from}`].filter(Boolean).join(', ')}{#if !free.length}<small>Aucune case « {h.sante} » libre. Coche celle qui convient, puis touche « C’est fait ».</small>{/if}</p>
+				<div class="acts">
+					<button type="button" class="quiet" disabled={busy} onclick={() => hurt(h.id)}>{free.length ? 'Déjà cochée' : 'C’est fait'}</button>
+					{#each free as f, i (i)}<button type="button" class="btn" disabled={busy} onclick={() => hurt(h.id, f.mark)}>{free.length > 1 ? `Cocher sur ${f.label}` : 'Cocher la case'}</button>{/each}
+				</div>
+			</li>
+		{/each}
 		{#each inbox.fresh as c (c.mj!.id)}
 			<li>
 				<p><b>Nouvelle Condition</b> {c.name}</p>
@@ -75,6 +92,14 @@
 		margin-right: 8px;
 		font-weight: 600;
 		color: var(--acc);
+	}
+	.hurt {
+		color: var(--bad);
+	}
+	small {
+		display: block;
+		font-size: 0.875rem;
+		color: var(--sub);
 	}
 	.acts {
 		display: flex;

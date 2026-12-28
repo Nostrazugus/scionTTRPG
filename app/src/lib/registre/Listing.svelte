@@ -58,7 +58,7 @@
 </script>
 
 <nav class="card list" aria-label={title} {@attach fill}>
-	<div class="head"><h2>{title}</h2>{#if action && icon}<button type="button" class="icon" title={action} aria-label={action} onclick={onaction}>{icon}</button>{:else if action}<button type="button" class="btn primary" onclick={onaction}>{action}</button>{/if}</div>
+	<div class="head"><h2>{title}</h2>{#if action && icon}<button type="button" class="icon" title={action} aria-label={action} onclick={onaction}>{icon}</button>{:else if action}<button type="button" class="btn" onclick={onaction}>{action}</button>{/if}</div>
 	<div class="row" role="group" aria-label="Ranger la liste">
 		{#each modes as m, i (m.label)}<button type="button" class={['btn', i === mode ? 'on' : 'quiet']} aria-pressed={i === mode} onclick={() => (mode = i)}>{m.label}</button>{/each}
 	</div>

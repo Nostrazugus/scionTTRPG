@@ -78,8 +78,9 @@
 	.mark {
 		padding: 2px 10px;
 		border-radius: 999px;
-		background: var(--acc);
-		color: var(--onacc);
+		background: none;
+		box-shadow: inset 0 0 0 1px var(--acc);
+		color: var(--acc2);
 		font-size: 0.75rem;
 		font-weight: 600;
 	}

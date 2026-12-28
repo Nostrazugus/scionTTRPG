@@ -86,7 +86,7 @@
 	<div class="buy edit-only">
 		<label class="field">Nouveau gain <input type="text" bind:value={gainLabel} placeholder="Séance 12" /></label>
 		<label class="field">XP gagnée <input type="number" min="1" inputmode="numeric" bind:value={gained} placeholder="0" /></label>
-		<button type="button" class="btn primary" disabled={!((gained ?? 0) >= 1)} onclick={earn}>Ajouter au total</button>
+		<button type="button" class="btn" disabled={!((gained ?? 0) >= 1)} onclick={earn}>Ajouter au total</button>
 	</div>
 {/snippet}
 

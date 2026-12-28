@@ -1,12 +1,17 @@
+import type { Wound } from '#lib/fiche/wounds.ts';
 import { supabase } from './client.ts';
 import { failure } from './failure.ts';
 
 const SCRIPT = 'des envois';
 
 /** Ce que le MJ envoie à un personnage. `seance` : celle du registre qui rapporte cette XP. */
-export type Sent = { kind: 'condition'; name: string; effet: string; resolution: string } | { kind: 'xp'; amount: number; label: string; seance?: string };
+export type Sent =
+	| { kind: 'condition'; name: string; effet: string; resolution: string }
+	| { kind: 'xp'; amount: number; label: string; seance?: string }
+	/** `name` : nom de la Blessure, facultatif ; `from` : qui l'a faite, facultatif. */
+	| { kind: 'blessure'; sante: Wound; name: string; from: string };
 
-/** `envoye` : la fiche ne l'a pas encore vu ; `recu` : Condition active sur la fiche ; `fini` : Condition résolue ou XP prise en compte. */
+/** `envoye` : la fiche ne l'a pas encore vu ; `recu` : Condition active sur la fiche ; `fini` : Condition résolue, XP ou blessure prise en compte. */
 export type SendStatus = 'envoye' | 'recu' | 'fini';
 
 export interface Send {
@@ -45,6 +50,8 @@ export async function listSends(scope: Scope): Promise<Send[]> {
 /** Réservé au MJ de la table. */
 export async function sendTo(tableId: string, items: { character: string; content: Sent }[]) {
 	const { error } = await supabase.from('character_sends').insert(items.map((i) => ({ table_id: tableId, character_id: i.character, content: i.content })));
+	// La base ne connaît pas encore les blessures : ce refus-là n'est pas une faute de saisie.
+	if (error?.code === '23514' && items.some((i) => i.content.kind === 'blessure')) throw new Error('le script Supabase des blessures n’a pas encore été lancé');
 	if (error) throw failure(error, SCRIPT);
 }
 

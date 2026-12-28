@@ -62,7 +62,7 @@
 					<div class="stack"><span>{v.kind === 'nommee' ? about(v) : when(v.created_at)}</span><span class="sub">{v.kind === 'nommee' ? `Gardée le ${when(v.created_at)}` : about(v)}</span></div>
 					{#if asking === v.id}
 						<div class="row">
-							<button type="button" class="btn primary" disabled={busy} onclick={() => restore(v)}>Confirmer : revenir</button>
+							<button type="button" class="btn danger" disabled={busy} onclick={() => restore(v)}>Confirmer : revenir</button>
 							<button type="button" class="btn quiet" disabled={busy} onclick={() => (asking = '')}>Annuler</button>
 						</div>
 						<p class="sub ask">Tout le registre redevient comme à ce moment-là. Celui d’aujourd’hui est d’abord gardé dans cette liste. Les images supprimées depuis ne reviennent pas.</p>

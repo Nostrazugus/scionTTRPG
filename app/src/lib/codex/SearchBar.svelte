@@ -335,12 +335,12 @@
 		align-items: center;
 		margin-block: 4px;
 		border-radius: 999px;
-		background: var(--acc);
-		color: var(--onacc);
+		background: none;
+		box-shadow: inset 0 0 0 1px var(--acc);
+		color: var(--acc2);
 		animation: focus 0.35s var(--ease-out);
 	}
 	.term.exclude {
-		background: none;
 		box-shadow: inset 0 0 0 1px var(--line2);
 		color: var(--sub);
 		text-decoration: line-through;

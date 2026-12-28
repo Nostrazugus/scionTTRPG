@@ -32,7 +32,7 @@
 	<div class="offer" role="status" transition:slide={{ duration: 250 }}>
 		<p><b>Un combat est en cours.</b> Le Mode séance montre ta santé, tes pouvoirs et tes jets sur un seul écran.</p>
 		<div>
-			<button type="button" class="btn primary" onclick={() => { answer(); onaccept(); }}>Passer en Mode séance</button>
+			<button type="button" class="btn" onclick={() => { answer(); onaccept(); }}>Passer en Mode séance</button>
 			<button type="button" class="btn" onclick={answer}>Rester ici</button>
 		</div>
 	</div>
