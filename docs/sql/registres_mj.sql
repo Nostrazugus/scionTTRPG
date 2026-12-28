@@ -37,7 +37,8 @@ grant select, insert, update, delete on public.registres_mj to authenticated;
 revoke all on public.registres_mj from anon;
 
 -- Le créateur d'une table ne peut plus être changé : personne ne peut se l'attribuer
--- pour obtenir l'accès au registre. (Pour transférer une table un jour, supprimer ce déclencheur.)
+-- pour obtenir l'accès au registre. Remplacé par 2026-12-28-passer-mj.sql, à relancer après ce script :
+-- le MJ peut passer son rôle à un joueur de sa table.
 create or replace function public.empeche_changement_createur()
 returns trigger language plpgsql as $$
 begin
