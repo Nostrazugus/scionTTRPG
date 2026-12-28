@@ -5,7 +5,8 @@ import {
 	type Article, type Draft, type Reveal, type Suggestion
 } from '#lib/supabase/journal.ts';
 import { merged, stale } from '#lib/table/people.ts';
-import type { Pin } from '#lib/ui/PinMap.svelte';
+import { Borders } from '#lib/ui/border.ts';
+import type { Area, Pin } from '#lib/ui/PinMap.svelte';
 import { placeColor, shownParents, shownType } from '#lib/ui/places.ts';
 import { onImage, PLAIN_MAP, shownImage, type MapStyle } from '#lib/ui/mapStyle.ts';
 import { characterMarks, getMapStyle, listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
@@ -146,6 +147,18 @@ export class Journal {
 			}
 			return { id: r.id, name: r.title, at: { lat: r.lat!, lng: r.lng! }, color: placeColor(type), ring, hint: [type, ring && 'contient d’autres lieux'].filter(Boolean).join(', '), parent: up === r.id ? undefined : up };
 		});
+	}
+	/** Les frontières montrées. Les voisins se nomment par leur identifiant du Registre ; un lieu inconnu d'ici ne découpe rien. */
+	readonly #borders = $derived.by(() => {
+		const source = new Map(this.places.map((r) => [r.id, r.source]));
+		return new Borders(this.placed.flatMap((r) => (r.border ? [{ id: r.source, text: r.border }] : [])), new Map([...this.#parents].map(([id, up]) => [source.get(id)!, source.get(up)!])));
+	});
+	readonly hasBorders = $derived(this.#borders.ids.length > 0);
+	/** Celle du lieu ouvert, ou toutes sauf les types masqués. */
+	areas(open: string, every: boolean, off: string[] = []): Area[] {
+		return this.placed
+			.filter((r) => this.#borders.has(r.source) && (r.id === open || (every && !off.includes(shownType(r.subtitle)))))
+			.map((r) => ({ id: r.id, name: r.title, shape: this.#borders.shape(r.source), color: placeColor(shownType(r.subtitle)), trait: this.#borders.border(r.source)!.trait, depth: this.#borders.depth(r.source) }));
 	}
 	placesOf = (entry: string) => this.places.filter((r) => r.entries.some((e) => e.entry_id === entry));
 	/** Ce qui s'est passé dans ce lieu, le plus récent d'abord. */

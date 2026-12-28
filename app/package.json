@@ -30,9 +30,12 @@
 		"vite": "^8.3.8"
 	},
 	"dependencies": {
+		"@mapbox/vector-tile": "^3.0.0",
 		"@maplibre/maplibre-gl-leaflet": "^0.1.4",
 		"@supabase/supabase-js": "2.120.1",
+		"clipper-lib": "^6.4.2",
 		"leaflet": "^1.9.4",
-		"maplibre-gl": "^6.23.1"
+		"maplibre-gl": "^6.23.1",
+		"pbf": "^5.2.1"
 	}
 }

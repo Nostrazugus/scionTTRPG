@@ -2,7 +2,7 @@
 	import { removeImages, uploadMap } from '#lib/supabase/images.ts';
 	import { saveMapStyle } from '#lib/supabase/tables.ts';
 	import ImageInput from '#lib/ui/ImageInput.svelte';
-	import { OLD_MAP, PLAIN_MAP, sameMap, type MapStyle } from '#lib/ui/mapStyle.ts';
+	import { ALL_ROADS, OLD_MAP, PLAIN_MAP, ROAD_LEVELS, sameMap, type MapStyle } from '#lib/ui/mapStyle.ts';
 	import type { Campaign } from './campaign.svelte.ts';
 	import Remove from './Remove.svelte';
 
@@ -53,7 +53,7 @@
 		if ((await set({ image: undefined, surImage: false })) && old) void removeImages([old.path]);
 	}
 	const PRESETS = [{ label: 'Actuelle', style: PLAIN_MAP }, { label: 'Ancienne', style: OLD_MAP }];
-	const CHECKS = [{ key: 'sansRoutes', label: 'Masquer les routes' }, { key: 'sansNoms', label: 'Masquer les noms et les icônes' }, { key: 'sansBatiments', label: 'Masquer les bâtiments et les frontières' }, { key: 'parchemin', label: 'Teintes parchemin' }] as const;
+	const CHECKS = [{ key: 'sansNoms', label: 'Masquer les noms et les icônes' }, { key: 'sansBatiments', label: 'Masquer les bâtiments et les frontières' }, { key: 'parchemin', label: 'Teintes parchemin' }] as const;
 </script>
 
 <details>
@@ -71,6 +71,11 @@
 		{:else}
 			<div class="row" role="group" aria-label="Styles tout prêts">
 				{#each PRESETS as p (p.label)}<button type="button" class={['btn', sameMap(style, p.style) ? 'on' : 'quiet']} aria-pressed={sameMap(style, p.style)} onclick={() => set(p.style)}>{p.label}</button>{/each}
+			</div>
+			<div class="row" role="group" aria-label="Routes montrées">
+				<span>Routes</span>
+				{#each ROAD_LEVELS as r (r.level)}<button type="button" class={['btn', style.routes === r.level ? 'on' : 'quiet']} aria-pressed={style.routes === r.level} onclick={() => set({ routes: r.level })}>{r.label}</button>{/each}
+				{#if style.routes === ALL_ROADS}<span class="sub">Pour l’instant, toutes les routes et les chemins sont montrés.</span>{/if}
 			</div>
 			<div class="checks">
 				{#each CHECKS as x (x.key)}<label class="check"><input type="checkbox" checked={style[x.key]} onchange={(e) => set({ [x.key]: e.currentTarget.checked })} />{x.label}</label>{/each}

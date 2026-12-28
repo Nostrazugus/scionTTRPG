@@ -71,6 +71,8 @@ export interface Reveal {
 	/** Sa place sur la carte, si le MJ la montre. */
 	lat: number | null;
 	lng: number | null;
+	/** Sa frontière, si le MJ la montre (voir ui/border.ts). */
+	border: string | null;
 	/** Articles qui en parlent, parmi ceux que je peux lire. */
 	entries: { entry_id: string }[];
 	/** Personnages dont le joueur le voit ; lisible par le MJ seul. */
@@ -84,6 +86,8 @@ export interface Suggestion {
 	words: string;
 	lat: number | null;
 	lng: number | null;
+	/** La frontière que le joueur a tracée. */
+	border: string | null;
 	entry_id: string | null;
 	status: 'attente' | 'revele' | 'refuse';
 	created_at: string;
@@ -180,22 +184,33 @@ export async function replyDraft(id: string, note: string) {
 	if (error) throw failure(error);
 }
 
-export async function listReveals(tableId: string): Promise<Reveal[]> {
-	const { data, error } = await supabase
-		.from('journal_reveals')
-		.select('id, kind, source, title, subtitle, body, image, everyone, revealed_at, lat, lng, entries:journal_entry_places(entry_id), targets:journal_reveal_targets(character_id)')
-		.eq('table_id', tableId)
-		.order('revealed_at', { ascending: false });
+/** Sans son script (2026-12-29-frontieres.sql), le Journal continue sans frontières. */
+let borderless = false;
+export const BORDER_SCRIPT = 'le script Supabase « 2026-12-29-frontieres.sql » n’a pas encore été lancé';
+export const canShowBorders = () => !borderless;
+type Read = PromiseLike<{ data: unknown; error: Refusal | null }>;
+async function withBorders<T extends { border: string | null }>(read: (border: string) => Read): Promise<T[]> {
+	let { data, error } = await read(', border');
+	borderless = !!error && missing(error) && /border/.test(error.message);
+	if (borderless) ({ data, error } = await read(''));
 	if (error) throw failure(error);
-	return (data ?? []) as Reveal[];
+	return ((data ?? []) as T[]).map((x) => ({ ...x, border: x.border ?? null }));
 }
-export interface RevealValues extends Pick<Reveal, 'kind' | 'source' | 'title' | 'subtitle' | 'body' | 'image' | 'lat' | 'lng'> {
+export const listReveals = (tableId: string) =>
+	withBorders<Reveal>((border) =>
+		supabase
+			.from('journal_reveals')
+			.select(`id, kind, source, title, subtitle, body, image, everyone, revealed_at, lat, lng${border}, entries:journal_entry_places(entry_id), targets:journal_reveal_targets(character_id)`)
+			.eq('table_id', tableId)
+			.order('revealed_at', { ascending: false })
+	);
+export interface RevealValues extends Pick<Reveal, 'kind' | 'source' | 'title' | 'subtitle' | 'body' | 'image' | 'lat' | 'lng' | 'border'> {
 	/** Aucun : toute la table. */
 	characters: string[];
 }
 /** Révèle, ou met à jour ce qui l'était déjà. */
 export async function reveal(tableId: string, v: RevealValues) {
-	const { error } = await supabase.rpc('scion_reveal', { tid: tableId, what: v.kind, src: v.source, name: v.title, role: v.subtitle, words: v.body, picture: v.image, chars: v.characters, at_lat: v.lat, at_lng: v.lng });
+	const { error } = await supabase.rpc('scion_reveal', { tid: tableId, what: v.kind, src: v.source, name: v.title, role: v.subtitle, words: v.body, picture: v.image, chars: v.characters, at_lat: v.lat, at_lng: v.lng, ...(!borderless && { at_border: v.border }) });
 	if (error) throw failure(error);
 }
 /** Le retire du Journal, avec sa copie de l'image. */
@@ -218,17 +233,16 @@ export async function linkPlaces(entryId: string, add: string[], drop: string[])
 	}
 }
 
-export async function listSuggestions(tableId: string): Promise<Suggestion[]> {
-	const { data, error } = await supabase
-		.from('journal_suggestions')
-		.select('id, author_id, name, words, lat, lng, entry_id, status, created_at, place:journal_suggestion_places(source)')
-		.eq('table_id', tableId)
-		.order('created_at', { ascending: false });
-	if (error) throw failure(error);
-	return (data ?? []) as unknown as Suggestion[];
-}
-export async function suggestPlace(tableId: string, v: Pick<Suggestion, 'name' | 'words' | 'lat' | 'lng'>): Promise<string> {
-	const { data, error } = await supabase.from('journal_suggestions').insert({ table_id: tableId, ...v }).select('id').single();
+export const listSuggestions = (tableId: string) =>
+	withBorders<Suggestion>((border) =>
+		supabase
+			.from('journal_suggestions')
+			.select(`id, author_id, name, words, lat, lng${border}, entry_id, status, created_at, place:journal_suggestion_places(source)`)
+			.eq('table_id', tableId)
+			.order('created_at', { ascending: false })
+	);
+export async function suggestPlace(tableId: string, { border, ...v }: Pick<Suggestion, 'name' | 'words' | 'lat' | 'lng' | 'border'>): Promise<string> {
+	const { data, error } = await supabase.from('journal_suggestions').insert({ table_id: tableId, ...v, ...(border && { border }) }).select('id').single();
 	if (error) throw failure(error);
 	return data.id as string;
 }

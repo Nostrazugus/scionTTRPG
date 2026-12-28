@@ -6,7 +6,8 @@ export interface MapImage {
 }
 /** Ce que le MJ masque sur la carte de sa table, et ses teintes. Rangé avec la table (`tables.map_style`). */
 export interface MapStyle {
-	sansRoutes: boolean;
+	/** Routes montrées : 0 aucune, puis un des `ROAD_LEVELS`. */
+	routes: number;
 	/** Noms et icônes. */
 	sansNoms: boolean;
 	/** Bâtiments, quartiers, aéroports et frontières. */
@@ -17,13 +18,26 @@ export interface MapStyle {
 	/** La table montre l'image, pas la carte du monde. */
 	surImage?: boolean;
 }
-const KEYS = ['sansRoutes', 'sansNoms', 'sansBatiments', 'parchemin'] as const;
-const all = (on: boolean): MapStyle => ({ sansRoutes: on, sansNoms: on, sansBatiments: on, parchemin: on });
+/** Toutes les routes, chemins et voies ferrées compris : une table qui n'a rien réglé. */
+export const ALL_ROADS = 4;
+export const ROAD_LEVELS = [
+	{ level: 0, label: 'Aucune' },
+	{ level: 1, label: 'Grands axes' },
+	{ level: 2, label: '+ routes secondaires' },
+	{ level: 3, label: '+ rues' }
+];
+const ROAD_CLASSES = [[], ['motorway', 'trunk', 'primary'], ['secondary', 'tertiary'], ['minor'], ['service', 'track', 'path', 'pedestrian']];
+/** Les sortes de routes d'OpenFreeMap que ce réglage montre. */
+export const roadClasses = (level: number) => ROAD_CLASSES.slice(0, level + 1).flat();
+const KEYS = ['sansNoms', 'sansBatiments', 'parchemin'] as const;
+const all = (on: boolean): MapStyle => ({ routes: on ? 0 : ALL_ROADS, sansNoms: on, sansBatiments: on, parchemin: on });
 export const PLAIN_MAP = all(false);
 export const OLD_MAP = all(true);
 export const readMapStyle = (raw: unknown): MapStyle => {
 	const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-	const style = Object.fromEntries(KEYS.map((k) => [k, r[k] === true])) as unknown as MapStyle;
+	// Avant ces réglages, une seule case masquait toutes les routes.
+	const routes = Number.isInteger(r.routes) && Number(r.routes) >= 0 && Number(r.routes) <= ALL_ROADS ? Number(r.routes) : r.sansRoutes === true ? 0 : ALL_ROADS;
+	const style = { routes, ...Object.fromEntries(KEYS.map((k) => [k, r[k] === true])) } as MapStyle;
 	const i = r.image as MapImage | undefined;
 	if (typeof i?.path === 'string' && i.path.startsWith('carte/') && i.w > 0 && i.h > 0) Object.assign(style, { image: { path: i.path, w: i.w, h: i.h }, surImage: r.surImage === true });
 	return style;
@@ -56,7 +70,7 @@ export function insideImage(at: At, image: MapImage): At {
 /** La même longitude, entre -180 et 180. */
 export const wrapped = (at: At): At => ({ lat: at.lat, lng: at.lng >= -180 && at.lng <= 180 ? at.lng : ((((at.lng + 180) % 360) + 360) % 360) - 180 });
 
-export const sameMap = (a: MapStyle, b: MapStyle) => KEYS.every((k) => a[k] === b[k]);
+export const sameMap = (a: MapStyle, b: MapStyle) => a.routes === b.routes && KEYS.every((k) => a[k] === b[k]);
 
 /** Un style MapLibre, réduit à ce qu'on y retouche. */
 interface Layer {
@@ -95,7 +109,8 @@ function parchment(l: Layer): Layer {
 export function restyle(base: GlStyle, s: MapStyle): GlStyle {
 	const layers = base.layers.filter((l) => {
 		const from = l['source-layer'] ?? '';
-		return !((s.sansRoutes && ROADS.includes(from)) || (s.sansNoms && l.type === 'symbol') || (s.sansBatiments && (BUILT.includes(from) || l.id === 'park_outline')));
+		return !((!s.routes && ROADS.includes(from)) || (s.sansNoms && l.type === 'symbol') || (s.sansBatiments && (BUILT.includes(from) || l.id === 'park_outline')));
 	});
-	return { ...base, layers: s.parchemin ? layers.map(parchment) : layers };
+	const shown = s.routes >= ALL_ROADS ? layers : layers.map((l) => (ROADS.includes(l['source-layer'] ?? '') ? { ...l, filter: ['all', l.filter ?? true, ['match', ['get', 'class'], roadClasses(s.routes), true, false]] } : l));
+	return { ...base, layers: s.parchemin ? shown.map(parchment) : shown };
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { Reveal } from '#lib/supabase/journal.ts';
 	import Lightbox from '#lib/ui/Lightbox.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
@@ -21,8 +22,8 @@
 	}
 	let { j, asked, onplace, onarticle, onwrite }: Props = $props();
 	const chosen = $derived(j.places.find((r) => r.id === asked));
-	/** Sans choix, l'écran large montre le lieu révélé le plus récent. */
-	const shown = $derived(chosen ?? j.reveals.find((r) => j.placed.includes(r)));
+	/** Sans choix, les derniers révélés se proposent. */
+	const latest = $derived(j.reveals.filter((r) => j.placed.includes(r)).slice(0, 6));
 	const unplaced = $derived(j.places.filter((r) => !j.placed.includes(r)));
 	let wide = $state(true);
 	$effect(() => {
@@ -35,34 +36,59 @@
 	/** Types masqués depuis la légende. */
 	let off = $state<string[]>([]);
 	const types = $derived([...new Set(j.placed.map((r) => shownType(r.subtitle)))]);
-	const at = $derived(wide ? shown?.id : asked);
-	const pins = $derived(j.pins(off, at));
+	const pins = $derived(j.pins(off, asked));
+	/** Toutes les frontières montrées, pas seulement celle du lieu choisi. */
+	let every = $state(false);
+	const areas = $derived(j.areas(asked, every, off));
+	let map: PinMap | undefined = $state();
+	/** Toucher de nouveau le lieu choisi le referme. */
+	const pick = (id: string) => onplace(id === asked ? '' : id);
+	async function all() {
+		every = !every;
+		await tick();
+		if (every) map?.seek();
+	}
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && asked && !document.querySelector('dialog[open]') && !(e.target as Element).closest?.('input, textarea, select')) onplace('');
+	}
 	const rings = $derived(j.pins().some((p) => p.ring));
-	const articles = $derived(shown ? j.articlesAt(shown) : []);
+	const articles = $derived(chosen ? j.articlesAt(chosen) : []);
 	let suggesting = $state(false);
 	let picture = $state<{ path: string; name: string } | null>(null);
 </script>
 
+<svelte:window {onkeydown} />
 <div class="cols">
 	<div class="left">
-		<PinMap look={j.mapStyle} label="Carte des lieux révélés" height="clamp(340px, 62vh, 620px)" {pins} selected={at} lift={!wide && !!chosen} onpick={onplace} />
+		<PinMap bind:this={map} look={j.mapStyle} label="Carte des lieux révélés" height="clamp(340px, 62vh, 620px)" {pins} {areas} selected={asked} lift={!wide && !!chosen} onpick={pick} onspot={asked ? () => onplace('') : undefined} />
 		{#if rings || types.some(Boolean)}<PlaceLegend {types} bind:off {rings} />{/if}
-		{#if !j.isMj}<div class="row"><button type="button" class="btn" onclick={() => (suggesting = true)}>Suggérer un lieu au MJ</button></div>{/if}
+		{#if j.hasBorders || !j.isMj}
+			<div class="row">
+				{#if j.hasBorders}<button type="button" class={['btn', every ? 'on' : 'quiet']} aria-pressed={every} onclick={all}>Toutes les frontières</button>{/if}
+				{#if !j.isMj}<button type="button" class="btn" onclick={() => (suggesting = true)}>Suggérer un lieu au MJ</button>{/if}
+			</div>
+		{/if}
 	</div>
-	{#if shown}
-		<aside class={['card', { open: chosen }]} aria-label={shown.title}>
+	{#if chosen}
+		<aside class={['card', 'open']} aria-label={chosen.title}>
 			<div class="row shut"><span class="sub">Lieu révélé</span><button type="button" class="btn quiet" onclick={() => onplace('')}>Fermer</button></div>
 			<div class="top">
-				{#if shown.image}<button type="button" class="see" aria-label="{shown.title}, voir l’image en grand" onclick={() => (picture = { path: shown.image!, name: shown.title })}><Picture path={shown.image} name={shown.title} size={84} /></button>{/if}
-				<div class="stack"><h2>{shown.title}</h2>{#if shown.subtitle}<p class="sub">{shown.subtitle}</p>{/if}</div>
+				{#if chosen.image}<button type="button" class="see" aria-label="{chosen.title}, voir l’image en grand" onclick={() => (picture = { path: chosen.image!, name: chosen.title })}><Picture path={chosen.image} name={chosen.title} size={84} /></button>{/if}
+				<div class="stack"><h2>{chosen.title}</h2>{#if chosen.subtitle}<p class="sub">{chosen.subtitle}</p>{/if}</div>
 			</div>
-			{#if shown.body}<ArticleText text={shown.body} />{/if}
-			<p class="sub">Révélé le {longDate(shown.revealed_at)}{#if !shown.everyone}, pas à toute la table{/if}{#if !j.placed.includes(shown)}. Sa place n’est pas connue.{/if}</p>
+			{#if chosen.body}<ArticleText text={chosen.body} />{/if}
+			<p class="sub">Révélé le {longDate(chosen.revealed_at)}{#if !chosen.everyone}, pas à toute la table{/if}{#if !j.placed.includes(chosen)}. Sa place n’est pas connue.{/if}</p>
 			<h3>{articles.length ? `Ce qui s’y est passé · ${plural(articles.length, 'article')}` : 'Aucun article n’en parle encore'}</h3>
 			{#each articles as a (a.id)}
 				<button type="button" class="article" onclick={() => onarticle(a.id)}><span>{a.title || KINDS[a.kind]}</span><span class="sub">{[KINDS[a.kind], j.signature(a), a.session_number !== null && `séance ${a.session_number}`].filter(Boolean).join(' · ')}</span></button>
 			{/each}
-			<div class="row"><button type="button" class="btn" onclick={() => onwrite(shown)}>Raconter ce lieu</button></div>
+			<div class="row"><button type="button" class="btn" onclick={() => onwrite(chosen)}>Raconter ce lieu</button></div>
+		</aside>
+	{:else if latest.length}
+		<aside class="card" aria-label="Aucun lieu choisi">
+			<p class="sub">Touche un lieu sur la carte pour lire ce que tu en sais. Le toucher de nouveau, ou toucher la carte à côté, le referme.</p>
+			<h3>Derniers lieux révélés</h3>
+			{#each latest as r (r.id)}<button type="button" class="article" onclick={() => onplace(r.id)}><span>{r.title}</span>{#if r.subtitle}<span class="sub">{r.subtitle}</span>{/if}</button>{/each}
 		</aside>
 	{/if}
 </div>
