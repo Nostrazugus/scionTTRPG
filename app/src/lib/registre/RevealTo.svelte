@@ -4,6 +4,7 @@
 	import { copyImage, journalFolder, removeImages } from '#lib/supabase/images.ts';
 	import PinMap from '#lib/ui/PinMap.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
+	import { placeColor, shownType } from '#lib/ui/places.ts';
 	import { say } from '#lib/ui/toasts.svelte.ts';
 	import Remove from './Remove.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
@@ -13,7 +14,7 @@
 	/** « Révéler aux joueurs » : choisir ce qu'ils verront dans le Journal, et qui le verra. */
 	let { c, kind, e }: { c: Campaign; kind: K; e: Entities[K] } = $props();
 	const before = $derived(c.reveals.find((r) => r.kind === REVEAL_KIND[kind] && r.source === e.id));
-	const what = $derived(revealable(kind, e));
+	const what = $derived(revealable(kind, e, 'dans' in e ? c.get('lieux', e.dans) : undefined));
 	const image = $derived(kind === 'quetes' ? undefined : c.portrait(e.id));
 
 	const at = $derived('lat' in e ? place(e) : null);
@@ -133,7 +134,7 @@
 			{#each what.parts as p (p.id)}{@render part(p)}{/each}
 			{#if at}
 				<label class="check"><input type="checkbox" bind:checked={mapped} />Sa place sur la carte du Journal</label>
-				{#if mapped}<PinMap label="Sa place" height="190px" pins={[{ id: e.id, name: name.trim() || 'Sans nom', at, look: 'known' }]} />
+				{#if mapped}<PinMap label="Sa place" height="190px" pins={[{ id: e.id, name: name.trim() || 'Sans nom', at, color: placeColor(on.includes(what.line.id) ? shownType(what.line.text) : '') }]} />
 				{:else}<p class="sub">Le lieu sera dans « Révélés », sans son emplacement.</p>{/if}
 				{#if moved}<p class="sub">Tu as déplacé ce lieu depuis : les joueurs voient encore l’ancienne place.</p>{/if}
 			{/if}

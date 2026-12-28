@@ -62,6 +62,7 @@ export interface Pnj extends Base {
 }
 export interface Lieu extends Base {
 	nom: string;
+	/** Ancienne « Zone ou ville », jusqu'à ce que le MJ la range : « Fait partie de » la remplace. */
 	zone: string;
 	type: string;
 	description: string;
@@ -193,7 +194,6 @@ export type Kind = 'pj' | EntityKind;
 export const TYPES_PNJ = ['À préciser', 'Mortel', 'Scion', 'Divinité', 'Titan', 'Dragon', 'Mythos', 'Créature', 'Esprit / âme', 'Autre'];
 export const ATTITUDES = ['Inconnue', 'Alliée', 'Amicale', 'Neutre', 'Méfiante', 'Hostile'];
 export const ETATS = ['—', 'Vivant', 'Décédé', 'Disparu'];
-export const TYPES_LIEU = ['Lieu du Monde', 'Terra Incognita', 'Outre-Monde', 'Enfer', 'Sanctuaire', 'Royaume', 'Autre'];
 export const TYPES_QUETE = [
 	{ label: 'Actes', options: ['Acte à court terme', 'Acte à long terme', 'Acte de groupe', 'Acte Mythos', 'Acte de Couvée', 'Acte Mémoriel', 'Acte Draconique', 'Remémoration'] },
 	{ label: 'Apothéose', options: ['Second Appel', 'La Séparation', 'Le Seuil', 'La Descente', 'Théophanie'] },
@@ -351,6 +351,58 @@ export function within(lieux: Pick<Lieu, 'id' | 'dans'>[], id: string): string[]
 	const all = [id];
 	for (const x of all) all.push(...lieux.filter((l) => l.dans === x && !all.includes(l.id)).map((l) => l.id));
 	return all;
+}
+/** Les lieux qui le contiennent, du plus grand au plus proche. */
+export function above<T extends Pick<Lieu, 'id' | 'dans'>>(lieux: T[], id: string): T[] {
+	const seen = new Set([id]);
+	const path: T[] = [];
+	let at = lieux.find((l) => l.id === id);
+	while (at?.dans && !seen.has(at.dans)) {
+		seen.add(at.dans);
+		at = lieux.find((l) => l.id === at!.dans);
+		if (at) path.unshift(at);
+	}
+	return path;
+}
+export interface Zone {
+	name: string;
+	/** Lieux qui la portent encore. */
+	places: Lieu[];
+	/** Le lieu du même nom, s'il existe. */
+	into?: Lieu;
+}
+/** Les zones écrites avant « Fait partie de », à ranger. */
+export function zonesOf(lieux: Lieu[]): Zone[] {
+	const zones = new Map<string, Zone>();
+	for (const l of lieux) {
+		const name = l.zone.trim();
+		const key = plain(name);
+		if (!key) continue;
+		const z = zones.get(key) ?? { name, places: [], into: lieux.find((x) => plain(x.nom.trim()) === key) };
+		z.places.push(l);
+		zones.set(key, z);
+	}
+	return [...zones.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+/**
+ * Range les lieux d'une zone dans le lieu du même nom, créé au besoin. Un lieu qui fait déjà partie d'un autre
+ * garde son parent : la zone devient une étiquette, sauf si l'un de ses parents porte déjà ce nom.
+ */
+export function settleZone(r: Pick<Registre, 'lieux'>, name: string) {
+	const zone = zonesOf(r.lieux).find((z) => plain(z.name) === plain(name.trim()));
+	if (!zone) return;
+	let into = zone.into;
+	if (!into && zone.places.some((l) => !l.dans)) {
+		// Connu des joueurs dès que l'un de ses lieux l'est : ils en lisaient déjà la zone.
+		into = { ...BLANK.lieux(), nom: zone.name, cache: zone.places.every((l) => l.cache) };
+		r.lieux.push(into);
+	}
+	for (const l of zone.places) {
+		l.zone = '';
+		if (l.id === into?.id || above(r.lieux, l.id).some((x) => plain(x.nom.trim()) === plain(zone.name))) continue;
+		if (into && !l.dans && !within(r.lieux, l.id).includes(into.id)) l.dans = into.id;
+		else if (!l.tags.some((t) => plain(t) === plain(zone.name))) l.tags.push(zone.name);
+	}
 }
 /** Range chaque élément sous celui qui le contient, dans l'ordre reçu. Un parent absent de la liste ne compte pas. */
 export function nested<T extends { id: string }>(items: T[], parentOf: (item: T) => string | undefined): { item: T; depth: number }[] {

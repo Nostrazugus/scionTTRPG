@@ -17,15 +17,16 @@
 	import Txt from './Txt.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { moment } from '#lib/journal/journal.ts';
-	import { place, TYPES_LIEU, within } from './registre.ts';
+	import { TYPES_LIEU } from '#lib/ui/places.ts';
+	import { above, place, settleZone, within, zonesOf } from './registre.ts';
 
 	let { c, id, editing, onedit }: { c: Campaign; id: string; editing: boolean; onedit: (on: boolean) => void } = $props();
 	const l = $derived(c.get('lieux', id));
 	const remove = getRemover();
 	const items = $derived(c.of('lieux').sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true })));
 	const suggestion = $derived(l ? undefined : c.suggested.find((s) => s.id === id));
-	const zones = $derived([...new Set(c.data.lieux.map((x) => x.zone).filter(Boolean))]);
-	const parent = $derived(l && c.get('lieux', l.dans));
+	const zones = $derived(c.archived ? [] : zonesOf(c.data.lieux));
+	const path = $derived(l ? above(c.data.lieux, l.id) : []);
 	const inside = $derived(l ? items.flatMap((i) => c.get('lieux', i.id) ?? []).filter((x) => x.dans === l.id) : []);
 
 	/** Sur téléphone, la carte est au-dessus de la liste, et la fiche ouverte la montre à la demande. */
@@ -36,6 +37,21 @@
 {#snippet map()}
 	{#if tray.prefs.sansCarte}<button type="button" class="btn quiet show" onclick={() => tray.setPref('sansCarte', false)}>Afficher la carte</button>
 	{:else}<PlacesMap {c} selected={id} onhide={() => tray.setPref('sansCarte', true)} />{/if}
+{/snippet}
+
+{#snippet first()}
+	{#if zones.length}
+		<div class="zones">
+			<h3>Zones à ranger · {zones.length}</h3>
+			<p class="sub">« Fait partie de » remplace « Zone ou ville ». Chaque zone devient le lieu qui contient les siens.</p>
+			<ul>
+				{#each zones as z (z.name)}
+					<li class="zone"><span class="stack"><span>{z.name}</span><span class="sub">{z.places.length} {z.places.length > 1 ? 'lieux' : 'lieu'} · {z.into ? 'ce lieu existe déjà' : z.places.some((x) => !x.dans) ? 'lieu à créer' : 'deviendra une étiquette'}</span></span><button type="button" class="btn" aria-label="Ranger la zone {z.name}" onclick={() => remove(`la zone « ${z.name} »`, () => settleZone(c.data, z.name), 'Rangé')}>Ranger</button></li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+	{#if c.suggested.length}{@render suggested()}{/if}
 {/snippet}
 
 {#snippet suggested()}
@@ -56,8 +72,8 @@
 		<Listing
 			title="Lieux" {items} selected={id} action={!c.archived && 'Nouveau'} empty="Aucun lieu.{c.archived ? '' : ' Crée le premier.'}" onaction={() => c.add('lieux')} onopen={(x) => c.go('lieux', x)}
 			picture={(x) => c.portrait(x)}
-			first={c.suggested.length ? suggested : undefined}
-			modes={[{ label: 'Tous', parent: (i) => c.get('lieux', i.id)?.dans }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }, { label: 'Zone', group: (i) => c.get('lieux', i.id)?.zone || 'Sans zone' }]}
+			first={c.suggested.length || zones.length ? first : undefined}
+			modes={[{ label: 'Tous', parent: (i) => c.get('lieux', i.id)?.dans }, { label: 'Type', group: (i) => c.get('lieux', i.id)?.type || '—' }]}
 		/>
 	{/snippet}
 	{#if phone.current && l && peek}<PlacesMap {c} selected={id} />{/if}
@@ -68,7 +84,6 @@
 					<EditHead title="Lieu" what="le lieu" warn="Les liens qui mènent à lui partent aussi.{inside.length ? ' Les lieux qu’il contient restent.' : ''}" onremove={() => c.remove('lieux', l.id)} ondone={() => onedit(false)} />
 					<div class="two">
 						<Txt label="Nom" bind:value={l.nom} />
-						<Txt label="Zone ou ville" bind:value={l.zone} hints={zones} />
 						<Txt label="Type" bind:value={l.type} options={TYPES_LIEU} />
 						<Chooser {c} kinds={['lieux']} label="Fait partie de" value={l.dans} none="Aucun autre lieu" without={within(c.data.lieux, l.id)} onpick={(x) => (l.dans = x)} />
 					</div>
@@ -86,13 +101,13 @@
 				<section class="card">
 					<div class="head">
 						<div class="stack">
+							{#if path.length}<nav class="path" aria-label="Fait partie de">{#each path as x (x.id)}<button type="button" class="go" onclick={() => c.go('lieux', x.id)}>{x.nom || 'Sans nom'}</button><span aria-hidden="true">›</span>{/each}<span>{l.nom || 'Sans nom'}</span></nav>{/if}
 							<h2 class="title">{l.nom || 'Sans nom'}</h2>
 							<div class="row">
 								<span class="chip">{l.type}</span>
 								{#if l.zone}<span class="chip">{l.zone}</span>{/if}
 								{#if l.cache}<span class="chip secret">Inconnu des PJ</span>{/if}
 								{#each l.tags as t (t)}<span class="chip">#{t}</span>{/each}
-								{#if parent}<span class="sub">Fait partie de <button type="button" class="go" onclick={() => c.go('lieux', parent.id)}>{parent.nom || 'Sans nom'}</button></span>{/if}
 							</div>
 						</div>
 						{#if !c.archived}<div class="row"><button type="button" class="btn primary" onclick={() => onedit(true)}>Modifier</button><RevealTo {c} kind="lieux" e={l} /></div>{/if}
@@ -143,6 +158,31 @@
 	.head > .stack {
 		flex: 1 1 280px;
 		gap: 10px;
+	}
+	.path {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+		color: var(--sub);
+		overflow-wrap: anywhere;
+	}
+	.zones {
+		padding-bottom: 8px;
+	}
+	.zone {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		overflow-wrap: anywhere;
+	}
+	.zone .stack {
+		gap: 2px;
+		min-width: 0;
+	}
+	.zone .sub {
+		font-size: 0.8125rem;
 	}
 	.show {
 		align-self: flex-start;

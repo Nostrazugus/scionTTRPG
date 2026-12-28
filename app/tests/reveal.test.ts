@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLANK } from '../src/lib/registre/registre.ts';
+import { placeColor, shownType } from '../src/lib/ui/places.ts';
 import { bodyOf, revealable, ticked } from '../src/lib/registre/reveal.ts';
 
 test('révéler : seulement les textes prévus, cases retrouvées à la mise à jour', () => {
@@ -13,4 +14,11 @@ test('révéler : seulement les textes prévus, cases retrouvées à la mise à 
 	assert.deepEqual(ticked(r, { subtitle: 'Jarl', body: bodyOf(r.parts.slice(0, 1)) }), ['ligne', 'description']);
 	assert.deepEqual(ticked(r, { subtitle: '', body: '' }), []);
 	assert.deepEqual(revealable('quetes', { ...BLANK.quetes(), titre: 'Gleipnir', accroche: 'Un gel' }).parts.map((x) => [x.id, !!x.main]), [['accroche', false]]);
+});
+
+test('révéler un lieu : son parent inconnu des PJ n’est pas nommé', () => {
+	const l = { ...BLANK.lieux(), nom: 'Porte', type: 'Enfer', zone: 'Nîmes' };
+	const line = (parent?: { nom: string; cache: boolean }) => revealable('lieux', l, parent).line.text;
+	assert.deepEqual([line(), line({ nom: 'Hadès', cache: false }), line({ nom: 'Hadès', cache: true })], ['Enfer · Nîmes', 'Enfer · Hadès', 'Enfer']);
+	assert.deepEqual([shownType('Enfer · Hadès'), shownType('constructor'), shownType(''), placeColor('')], ['Enfer', '', '', 'var(--acc)']);
 });

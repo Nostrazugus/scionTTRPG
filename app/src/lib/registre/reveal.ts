@@ -19,7 +19,7 @@ export interface Revealed {
 	parts: Part[];
 }
 /** Ce qui peut être révélé. Notes, secrets, pouvoirs et combat n'en font jamais partie. */
-export function revealable<K extends Revealable>(kind: K, e: Entities[K]): Revealed {
+export function revealable<K extends Revealable>(kind: K, e: Entities[K], parent?: Pick<Entities['lieux'], 'nom' | 'cache'>): Revealed {
 	const all = (name: string, line: [string, string], parts: [id: string, label: string, text: string][]): Revealed => ({
 		name: flat(name),
 		line: { id: 'ligne', label: line[0], text: flat(line[1]) },
@@ -31,7 +31,9 @@ export function revealable<K extends Revealable>(kind: K, e: Entities[K]): Revea
 	}
 	if (kind === 'lieux') {
 		const l = e as Entities['lieux'];
-		return all(l.nom, ['Type et zone', [l.type, l.zone].filter(Boolean).join(' · ')], [['description', 'Description', l.description], ['ambiance', 'Ambiance', l.ambiance], ['mythique', 'Résonance mythique', l.mythique]]);
+		// Un lieu parent inconnu des PJ n'est jamais nommé.
+		const inside = parent ? !parent.cache && parent.nom : l.zone;
+		return all(l.nom, ['Type et lieu parent', [l.type, inside].filter(Boolean).join(' · ')], [['description', 'Description', l.description], ['ambiance', 'Ambiance', l.ambiance], ['mythique', 'Résonance mythique', l.mythique]]);
 	}
 	const q = e as Entities['quetes'];
 	return all(q.titre, ['Type', q.type], [['resume', 'Résumé', q.resume], ['accroche', 'Accroche', q.accroche], ['recompenses', 'Récompenses', q.recompenses]]);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyArchetype, BLANK, bySession, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nested, nextName, onTable, poolSize, prepareRegistre, removeEntity, search, textOf, upcoming, within, xpFor, xpGroup, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
+import { above, applyArchetype, BLANK, bySession, citations, combatText, copyEntity, fromCodex, hit, isComing, momentumMax, nested, nextName, onTable, poolSize, prepareRegistre, removeEntity, search, settleZone, textOf, upcoming, within, xpFor, xpGroup, zonesOf, type Pnj, type Seance } from '../src/lib/registre/registre.ts';
 import { ARCHETYPES } from '../src/lib/registre/archetypes.ts';
 import { conditions } from '../src/lib/registre/pj.ts';
 import { prepareSheet } from '../src/lib/fiche/sheet.ts';
@@ -132,4 +132,24 @@ test('supprimer une séance garde ses notes rapides, et celles déjà perdues re
 
 test('réserves d’un PNJ : le nombre de dés est lu au début du texte', () => {
 	assert.deepEqual(['9', '7 dés', '', '—'].map(poolSize), [9, 7, 0, 0]);
+});
+
+test('zones à ranger : un lieu parent, sans toucher à ceux qui en ont déjà un', () => {
+	const r = prepareRegistre({
+		lieux: [
+			{ id: 'v', nom: 'Montpellier', zone: 'montpellier' }, { id: 'a', nom: 'Bar', zone: 'Montpellier' }, { id: 'b', nom: 'Cave', zone: 'Montpellier ', dans: 'a' },
+			{ id: 'c', nom: 'Autel', zone: 'Nord', cache: true }, { id: 'd', nom: 'Puits', zone: 'nord', dans: 'c', cache: true }, { id: 'e', nom: 'Seuil', zone: 'Lyon', dans: 'c' }, { id: 'f', nom: 'France' }
+		]
+	});
+	assert.deepEqual(zonesOf(r.lieux).map((z) => [z.name, z.places.length, z.into?.id]), [['Lyon', 1, undefined], ['montpellier', 3, 'v'], ['Nord', 2, undefined]]);
+	for (const z of zonesOf(r.lieux)) settleZone(r, z.name);
+	const by = (id: string) => r.lieux.find((l) => l.id === id)!;
+	assert.deepEqual([by('v').dans, by('a').dans, by('b').dans, by('b').tags], ['', 'v', 'a', []]);
+	const north = r.lieux.find((l) => l.nom === 'Nord')!;
+	assert.deepEqual([by('c').dans, by('d').dans, by('d').tags, north.cache], [north.id, 'c', [], true]);
+	assert.deepEqual([by('e').dans, by('e').tags, r.lieux.some((l) => l.nom === 'Lyon')], ['c', ['Lyon'], false]);
+	assert.deepEqual([zonesOf(r.lieux), r.lieux.length], [[], 8]);
+	assert.deepEqual(above(r.lieux, 'b').map((l) => l.id), ['v', 'a']);
+	by('v').dans = 'b';
+	assert.deepEqual(above(r.lieux, 'b').map((l) => l.id), ['v', 'a']);
 });
