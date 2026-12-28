@@ -1,7 +1,10 @@
 <script lang="ts">
 	import Remove from '#lib/registre/Remove.svelte';
-	import { dropSuggestion, suggestPlace, type Suggestion } from '#lib/supabase/journal.ts';
+	import { canShowBorders, dropSuggestion, suggestPlace, type Suggestion } from '#lib/supabase/journal.ts';
 	import PinMap, { type Spot } from '#lib/ui/PinMap.svelte';
+	import { Borders } from '#lib/ui/border.ts';
+	import { BorderEditor } from '#lib/ui/border.svelte.ts';
+	import BorderTools from '#lib/ui/BorderTools.svelte';
 	import { say } from '#lib/ui/toasts.svelte.ts';
 	import { moment } from './journal.ts';
 	import type { Journal } from './live.svelte.ts';
@@ -17,6 +20,22 @@
 	let name = $state('');
 	let words = $state('');
 	let spot = $state.raw<Spot | null>(null);
+	/** Sa frontière, tracée à la main : l'ajuster est l'affaire du MJ. */
+	let border = $state('');
+	let editor = $state.raw<BorderEditor>();
+	const borders = $derived(new Borders([{ id: 'idee', text: border }], new Map()));
+	const areas = $derived(borders.has('idee') ? [{ id: 'idee', name: 'Ton idée', shape: borders.shape('idee'), color: 'var(--acc)', trait: borders.border('idee')!.trait, depth: 0 }] : []);
+	const outlineIt = () => (editor = new BorderEditor({ text: border, onsave: (text) => (border = text ?? ''), plan: j.onImage, roads: () => 0, simple: true }));
+	function unplace() {
+		spot = null;
+		border = '';
+		editor = undefined;
+	}
+	// Un tracé fait sur l'autre carte n'a plus de sens sur celle-ci.
+	$effect(() => {
+		void j.onImage;
+		return unplace;
+	});
 	let link = $state(true);
 	let busy = $state(false);
 	let error = $state('');
@@ -28,7 +47,7 @@
 		busy = true;
 		error = '';
 		try {
-			const id = await suggestPlace(j.table.id, { name: name.trim(), words: words.trim(), lat: spot?.lat ?? null, lng: spot?.lng ?? null });
+			const id = await suggestPlace(j.table.id, { name: name.trim(), words: words.trim(), lat: spot?.lat ?? null, lng: spot?.lng ?? null, border: spot && border ? border : null });
 			if (link) onlink?.(id);
 			say('Suggestion envoyée au MJ.');
 			onclose();
@@ -51,11 +70,13 @@
 		<label class="field">Nom du lieu <input type="text" bind:value={name} maxlength="200" autocomplete="off" required /></label>
 		<label class="field">Ce que tu en sais, si tu veux <textarea bind:value={words} maxlength="5000" rows="3"></textarea></label>
 		<h3>Où est-ce, si tu le sais ?</h3>
-		<PinMap look={j.mapStyle} label="Où est ce lieu ?" height="220px" {pins} {spot} spotName="Ton idée" onspot={(at) => (spot = at)} />
+		<PinMap look={j.mapStyle} label="Où est ce lieu ?" height="clamp(220px, 38vh, 340px)" {pins} {spot} {areas} {editor} spotName="Ton idée" onspot={(at) => (spot = at)} />
 		<div class="row">
-			<p class="sub">{spot ? 'Touche ailleurs pour déplacer le point.' : 'Touche la carte pour poser le point.'} Seul le MJ le verra.</p>
-			{#if spot}<button type="button" class="btn quiet" onclick={() => (spot = null)}>Retirer le point</button>{/if}
+			<p class="sub">{editor ? 'Sa frontière est facultative. Seul le MJ la verra.' : `${spot ? 'Touche ailleurs pour déplacer le point.' : 'Touche la carte pour poser le point.'} Seul le MJ le verra.`}</p>
+			{#if spot}<button type="button" class="btn quiet" onclick={unplace}>Retirer le point</button>{/if}
+			{#if spot && !editor && canShowBorders()}<button type="button" class="btn quiet" onclick={outlineIt}>{border ? 'Retoucher sa frontière' : 'Tracer sa frontière'}</button>{/if}
 		</div>
+		{#if spot && editor}<BorderTools e={editor} center={() => [spot!.lat, spot!.lng]} ondone={() => (editor = undefined)} />{/if}
 		{#if onlink}<label class="check"><input type="checkbox" bind:checked={link} />Relier mon article à ce lieu s’il est révélé</label>{/if}
 		{#if error}<p role="alert">{error}</p>{/if}
 		<div class="row">

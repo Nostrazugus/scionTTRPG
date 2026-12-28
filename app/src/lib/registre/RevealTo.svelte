@@ -1,9 +1,10 @@
 <script lang="ts" generics="K extends Revealable">
 	import { untrack } from 'svelte';
-	import { reveal, unreveal } from '#lib/supabase/journal.ts';
+	import { BORDER_SCRIPT, canShowBorders, reveal, unreveal } from '#lib/supabase/journal.ts';
 	import { copyImage, journalFolder, removeImages } from '#lib/supabase/images.ts';
 	import PinMap from '#lib/ui/PinMap.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
+	import { Borders } from '#lib/ui/border.ts';
 	import { onImage } from '#lib/ui/mapStyle.ts';
 	import { placeColor, shownType } from '#lib/ui/places.ts';
 	import { say } from '#lib/ui/toasts.svelte.ts';
@@ -22,6 +23,15 @@
 	/** L'épingle des joueurs n'est plus là où le registre place le lieu. */
 	const moved = $derived(!!at && before?.lat != null && c.moved(before, at));
 
+	/** Sa frontière, telle que les joueurs la recevraient. */
+	const contour = $derived(at && 'contour' in e ? c.contourToShow(e) : null);
+	const areas = $derived.by(() => {
+		if (!contour) return [];
+		// Seule ici : les voisins que les joueurs connaissent la découperont dans le Journal.
+		const all = new Borders([{ id: e.id, text: contour }], new Map());
+		return [{ id: e.id, name, shape: all.shape(e.id), color: placeColor(on.includes(what.line.id) ? shownType(what.line.text) : ''), trait: all.border(e.id)!.trait, depth: 0 }];
+	});
+
 	/** Personnages à qui c'est réservé ; vide si toute la table le voit. */
 	const only = $derived(before && !before.everyone ? c.pjs.filter((p) => before.targets.some((t) => t.character_id === p.id)).map((p) => p.name).join(', ') || 'personne' : '');
 
@@ -30,6 +40,7 @@
 	let on = $state<string[]>([]);
 	let picture = $state(false);
 	let mapped = $state(false);
+	let bordered = $state(false);
 	let everyone = $state(true);
 	let chosen = $state<string[]>([]);
 	let busy = $state(false);
@@ -45,6 +56,7 @@
 			picture = before ? !!before.image : true;
 			// Déjà révélé sans sa place : elle ne part pas par mégarde.
 			mapped = !!at && (!before || before.lat !== null);
+			bordered = !!contour && canShowBorders() && (!before || !!before.border);
 			everyone = before?.everyone ?? true;
 			chosen = before?.targets.map((t) => t.character_id).filter((id) => c.pjs.some((p) => p.id === id)) ?? [];
 			open = true;
@@ -87,6 +99,7 @@
 				image: copy,
 				lat: spot ? spot.lat : null,
 				lng: spot ? spot.lng : null,
+				border: at ? (mapped && bordered && canShowBorders() ? contour : null) : spot && before ? before.border : null,
 				characters: everyone ? [] : $state.snapshot(chosen)
 			});
 			if (old) void removeImages([old]);
@@ -137,9 +150,11 @@
 			{#each what.parts as p (p.id)}{@render part(p)}{/each}
 			{#if at}
 				<label class="check"><input type="checkbox" bind:checked={mapped} />Sa place sur la carte du Journal</label>
-				{#if mapped}<PinMap look={c.mapStyle} label="Sa place" height="190px" pins={[{ id: e.id, name: name.trim() || 'Sans nom', at, color: placeColor(on.includes(what.line.id) ? shownType(what.line.text) : '') }]} />
+				{#if mapped && contour}<label class="check"><input type="checkbox" bind:checked={bordered} disabled={!canShowBorders()} /><span class="stack"><span>Sa frontière</span>{#if !canShowBorders()}<span class="sub">Impossible pour l’instant : {BORDER_SCRIPT}.</span>{/if}</span></label>{/if}
+				{#if mapped}<PinMap look={c.mapStyle} label="Sa place" height="190px" areas={bordered ? areas : []} selected={e.id} pins={[{ id: e.id, name: name.trim() || 'Sans nom', at, color: placeColor(on.includes(what.line.id) ? shownType(what.line.text) : '') }]} />
 				{:else}<p class="sub">Le lieu sera dans « Révélés », sans son emplacement.</p>{/if}
 				{#if moved}<p class="sub">Ce lieu a changé de place depuis : les joueurs n’ont encore que l’ancienne.</p>{/if}
+				{#if before?.border && contour !== before.border && !moved}<p class="sub">Sa frontière a changé depuis : les joueurs ont encore l’ancienne.</p>{/if}
 			{/if}
 			{#if leaks.length}<p role="alert">Ce texte nomme {leaks.join(', ')}, encore marqué « Inconnu des PJ ».</p>{/if}
 			<h3>Qui le voit</h3>

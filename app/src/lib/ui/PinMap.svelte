@@ -18,6 +18,16 @@
 		/** L'épingle derrière laquelle celle-ci se range quand la carte est vue de loin. */
 		parent?: string;
 	}
+	/** Une frontière à montrer, déjà arrêtée à celles de ses voisins. */
+	export interface Area {
+		id: string;
+		name: string;
+		shape: Pt[][];
+		color: string;
+		trait: Trait;
+		/** Combien de frontières la contiennent : plus foncée, et au-dessus. */
+		depth: number;
+	}
 	export interface View extends Spot {
 		zoom: number;
 	}
@@ -25,8 +35,11 @@
 
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
-	import type { Layer, LeafletMouseEvent, Map as LeafletMap, Marker } from 'leaflet';
+	import type { LatLngBounds, Layer, LeafletMouseEvent, Map as LeafletMap, Marker } from 'leaflet';
 	import { untrack } from 'svelte';
+	import type { BorderEditor } from './border.svelte.ts';
+	import { shade, veil, type Pt, type Trait } from './border.ts';
+	import { editLayer } from './borderLayer.ts';
 	import { imageBounds, insideImage, IMAGE_REACH, PLAIN_MAP, restyle, sameMap, shownImage, wrapped, type GlStyle, type MapImage, type MapStyle } from './mapStyle.ts';
 	import { pictures } from './pictures.svelte.ts';
 
@@ -45,11 +58,16 @@
 		height?: string;
 		/** L'épingle choisie se place en haut de la carte, au-dessus d'un volet. */
 		lift?: boolean;
+		areas?: Area[];
+		/** La frontière en cours de tracé : rien d'autre ne se touche en attendant. */
+		editor?: BorderEditor;
 		onpick?: (id: string) => void;
+		/** L'intérieur de la frontière choisie ; sinon, comme son épingle. */
+		oninside?: (at: Spot) => void;
 		onmove?: (id: string, at: Spot) => void;
 		onspot?: (at: Spot) => void;
 	}
-	let { pins, label, look, selected = '', start, spot = null, spotName = 'Ici', height = 'clamp(260px, 44vh, 400px)', lift = false, onpick, onmove, onspot }: Props = $props();
+	let { pins, label, look, selected = '', start, spot = null, spotName = 'Ici', height = 'clamp(260px, 44vh, 400px)', lift = false, areas = [], editor, onpick, oninside, onmove, onspot }: Props = $props();
 	/** Montpellier, comme sur l'ancien site, tant que rien n'est placé. */
 	const HOME: View = { lat: 43.6109, lng: 3.8772, zoom: 11 };
 
@@ -78,6 +96,11 @@
 		else if (points.length > 1) m.fitBounds(points, { padding: [40, 40], maxZoom: 15 });
 		else m.setView(points[0] ?? spot ?? HOME, points.length || spot ? 14 : HOME.zoom);
 	}
+	const boundsOf = (list: Area[]): LatLngBounds => L!.latLngBounds(list.flatMap((a) => a.shape.flat()));
+	/** Va voir les frontières, si aucune n'est à l'écran. */
+	export function seek() {
+		if (map && areas.length && !areas.some((a) => map!.getBounds().intersects(boundsOf([a])))) map.fitBounds(boundsOf(areas), { padding: [24, 24] });
+	}
 	/** Ce que la carte montre maintenant. */
 	export function view(): View | undefined {
 		if (!map) return;
@@ -97,9 +120,15 @@
 				if (gone) return;
 				L = lib.default ?? lib;
 				made = plan ? L.map(el, { crs: L.CRS.Simple, minZoom: 1, maxZoom: 8, zoomSnap: 0.25, maxBounds: IMAGE_REACH }) : L.map(el, { maxZoom: 19 });
+				// Au-dessus de l'image du MJ, sous les épingles.
+				made.createPane('frontieres').style.zIndex = '450';
 				home(made);
 				made.on('click', (e: LeafletMouseEvent) => {
-					if (!plan || L!.latLngBounds(imageBounds(plan)).contains(e.latlng)) onspot?.(kept(e.latlng));
+					if (editor) {
+						const at = kept(e.latlng);
+						if (!editor.open) editor.letGo();
+						else if (!editor.hand) editor.add([at.lat, at.lng]);
+					} else if (!plan || L!.latLngBounds(imageBounds(plan)).contains(e.latlng)) onspot?.(kept(e.latlng));
 				});
 				sizes.observe(el);
 				const seen = made;
@@ -168,6 +197,48 @@
 		return () => on.remove();
 	});
 
+	$effect(() => {
+		if (!map) return;
+		const m = map;
+		const free = !editor && !!(onpick || oninside);
+		const on = selected;
+		const order = areas.toSorted((a, b) => a.depth - b.depth || Number(a.id === on) - Number(b.id === on));
+		const drawn = order.flatMap((a) => {
+			const main = a.id === on;
+			const base = { pane: 'frontieres', color: a.color, interactive: false };
+			const area = L!.polygon(a.shape.map((r) => [r]), { ...base, weight: main ? 4 : 2, opacity: a.trait === 'flou' ? 0 : 1, dashArray: a.trait === 'pointille' ? (main ? '1 9' : '1 6') : undefined, fillOpacity: veil(a.depth) + (main ? 0.08 : 0), interactive: free, bubblingMouseEvents: false });
+			// Un bord flou : des traits de plus en plus larges et pâles.
+			const soft = a.trait === 'flou' ? (main ? [22, 14, 7] : [14, 9, 4]).map((weight) => L!.polygon(a.shape.map((r) => [r]), { ...base, weight, opacity: 0.22, fill: false })) : [];
+			area.on('click', (e) => (main && oninside ? oninside(kept(e.latlng)) : onpick?.(a.id)));
+			const all = [area, ...soft];
+			for (const x of all) {
+				x.addTo(m);
+				const el = x.getElement() as SVGElement | undefined;
+				// Une couleur du thème ne se lit que dans un style.
+				if (el) {
+					el.style.stroke = shade(a.color, a.depth);
+					if (x === area) Object.assign(el.style, { fill: shade(a.color, a.depth) });
+					el.dataset.lieu = a.id;
+				}
+			}
+			return all;
+		});
+		return () => drawn.forEach((x) => x.remove());
+	});
+	$effect(() => {
+		if (map && editor) return editLayer(L!, map, editor, zoom, (at) => {
+			const p = kept(at);
+			return [p.lat, p.lng];
+		});
+	});
+	$effect(() => {
+		const e = editor;
+		if (!e || !map) return;
+		e.zoom = zoom;
+		// D'un autre zoom, d'autres lignes sont à portée.
+		untrack(() => e.side >= 0 && !e.busy && !e.plan && void e.look());
+	});
+
 	/** Épingles rangées derrière une autre, et combien chacune en cache. */
 	const folded = $derived.by(() => {
 		const behind = new Map<string, string>();
@@ -212,7 +283,7 @@
 			const on = p.id === selected;
 			const more = count.get(p.id) ?? 0;
 			const title = [p.name, p.hint, more && `${more} ${more > 1 ? 'lieux rangés' : 'lieu rangé'} derrière, zoome pour ${more > 1 ? 'les' : 'le'} voir`].filter(Boolean).join(', ');
-			const mark = L!.marker(p.at, { icon: icon(p.name, [p.ring && 'ring', on && 'on'].filter(Boolean).join(' '), { secret: p.secret, count: more }), draggable: !!onmove, interactive: !!(onpick || onmove), title, alt: title, zIndexOffset: on ? 1000 : 0 });
+			const mark = L!.marker(p.at, { icon: icon(p.name, [p.ring && 'ring', on && 'on'].filter(Boolean).join(' '), { secret: p.secret, count: more }), draggable: !!onmove && !editor, interactive: !editor && !!(onpick || onmove), title, alt: title, zIndexOffset: on ? 1000 : 0 });
 			mark.on('click', () => onpick?.(p.id));
 			mark.on('dragend', () => onmove?.(p.id, kept(mark.getLatLng())));
 			mark.addTo(m);
@@ -233,6 +304,15 @@
 		const up = lift;
 		if (!m) return;
 		untrack(() => {
+			const area = areas.find((a) => a.id === id);
+			if (area) {
+				const bounds = boundsOf([area]);
+				const size = m.getSize();
+				const [a, b] = [m.latLngToContainerPoint(bounds.getNorthWest()), m.latLngToContainerPoint(bounds.getSouthEast())];
+				const seen = m.getBounds().contains(bounds) && Math.max((b.x - a.x) / size.x, (b.y - a.y) / size.y) > 0.3;
+				if (up || !seen) m.fitBounds(bounds, { paddingTopLeft: [24, 24], paddingBottomRight: [24, up ? size.y * 0.6 : 24] });
+				return;
+			}
 			const at = pins.find((p) => p.id === id)?.at;
 			if (!at) return;
 			const zoom = image ? m.getZoom() : Math.max(m.getZoom(), 12);
@@ -247,7 +327,8 @@
 {#if failed}
 	<p class="sub" role="alert">La carte ne se charge pas. La liste des lieux reste utilisable.</p>
 {:else}
-	<div class="map" style:height bind:this={box} role="application" aria-label={label}></div>
+	<!-- Leaflet ajoute ses propres classes sur la carte : les nôtres changent autour. -->
+	<div class={{ still: editor?.busy, drawing: !!editor?.open }}><div class="map" style:height bind:this={box} role="application" aria-label={label}></div></div>
 	{#if image && (broken || url === '')}<p class="sub" role="alert">L’image de cette carte ne se charge pas. Les épingles restent à leur place.</p>{/if}
 {/if}
 
@@ -273,6 +354,38 @@
 	.map :global(.pin.new) {
 		outline: 3px solid #b3801f;
 		outline-offset: 1.5px;
+	}
+	.map :global(.grip) {
+		display: grid;
+		place-items: center;
+	}
+	.map :global(.grip::after) {
+		content: '';
+		width: 16px;
+		height: 16px;
+		border: 3px solid #14121c;
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 0 0 1.5px #fff;
+	}
+	.map :global(.grip.half::after) {
+		width: 10px;
+		height: 10px;
+		border-width: 2px;
+		opacity: 0.75;
+	}
+	.map :global(.grip.sel::after) {
+		background: #ffd98a;
+	}
+	.still :global(.leaflet-marker-pane) {
+		pointer-events: none;
+	}
+	.drawing :global(.pin) {
+		opacity: 0.55;
+	}
+	.drawing .map,
+	.drawing :global(.leaflet-interactive) {
+		cursor: crosshair;
 	}
 	.map :global(.pin b) {
 		position: absolute;

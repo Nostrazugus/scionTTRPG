@@ -75,6 +75,9 @@ export interface Lieu extends Base {
 	/** Sa place sur l'image du MJ, gardée à part de celle sur la carte du monde. */
 	planLat: string;
 	planLng: string;
+	/** Sa frontière sur la carte du monde, et celle sur l'image du MJ (voir ui/border.ts). */
+	contour: string;
+	planContour: string;
 	/** Le lieu dont il fait partie. */
 	dans: string;
 	/** Chemins de ses images ; la première est la principale. */
@@ -234,7 +237,7 @@ export const BLANK: { [K in EntityKind]: () => Entities[K] } = {
 		...base('pnj'), nom: '', role: '', type: 'À préciser', pantheon: '', attitude: 'Inconnue', attVal: '', etat: '—', description: '', motivations: '', pouvoirs: '', codexRef: '',
 		antArch: '', antNombre: '', antLeg: '', antDrive: '', antPrim: '', antPrimUse: '', antSec: '', antSecUse: '', antDes: '', antSante: '', antDef: '', antInit: '', antQual: [], antEcl: [], antNotes: '', antDegs: []
 	}),
-	lieux: () => ({ ...base('lieux'), nom: '', zone: '', type: 'Lieu du Monde', description: '', ambiance: '', mythique: '', atmosphere: '', champ: '', lat: '', lng: '', planLat: '', planLng: '', dans: '' }),
+	lieux: () => ({ ...base('lieux'), nom: '', zone: '', type: 'Lieu du Monde', description: '', ambiance: '', mythique: '', atmosphere: '', champ: '', lat: '', lng: '', planLat: '', planLng: '', contour: '', planContour: '', dans: '' }),
 	quetes: () => ({ ...base('quetes'), titre: '', type: 'Autre', statut: 'Idée', resume: '', accroche: '', objectifs: [], defis: [], recompenses: '' }),
 	seances: () => ({ ...base('seances'), numero: '', date: '', titre: '', resume: '', xp: { solo: {}, groupe: { tousCT: false, moitie: 0, pleine: 0, jalons: 0, histoire: false, autre: 0 } }, scenes: [], quetes: [] }),
 	scenes: () => ({ ...base('scenes'), titre: '', description: '', lieu: '', qui: [], quetes: [], defis: [], faite: false })
@@ -434,6 +437,8 @@ export function copyEntity<K extends EntityKind>(e: Entities[K], kind: K, name: 
 	const copy = { ...structuredClone(e), id: newId(kind) };
 	if (kind === 'pnj') (copy as Pnj).antDegs = [];
 	if (kind === 'scenes') (copy as Scene).faite = false;
+	// Deux frontières identiques se cacheraient l'une l'autre.
+	if (kind === 'lieux') Object.assign(copy, { contour: '', planContour: '' });
 	if ('nom' in copy) copy.nom = name;
 	else copy.titre = name;
 	return copy;
@@ -546,7 +551,7 @@ export function textOf(e: object): string {
 	const walk = (v: unknown) => {
 		if (typeof v === 'string') parts.push(v);
 		else if (Array.isArray(v)) v.forEach(walk);
-		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'dans', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images', 'planLat', 'planLng'].includes(k)) walk(x);
+		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'dans', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images', 'planLat', 'planLng', 'contour', 'planContour'].includes(k)) walk(x);
 	};
 	walk(e);
 	return plain(parts.join(' '));

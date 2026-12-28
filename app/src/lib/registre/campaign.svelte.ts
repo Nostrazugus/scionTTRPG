@@ -4,6 +4,7 @@ import type { LiveTrack } from '#lib/initiative/live.svelte.ts';
 import type { Track } from '#lib/initiative/initiative.ts';
 import { getRegistre, listArticles, saveRegistre, type Article } from '#lib/supabase/registre.ts';
 import { listReveals, listSuggestions, refuseSuggestion, reveal, takeSuggestion, watchSuggestions, type Reveal, type Suggestion } from '#lib/supabase/journal.ts';
+import { Borders, middle, readBorder, shownBorder, writeBorder } from '#lib/ui/border.ts';
 import { stale, merged } from '#lib/table/people.ts';
 import { onImage, PLAIN_MAP, shownImage, wrapped, type MapStyle } from '#lib/ui/mapStyle.ts';
 import { characterMarks, createNpcSheet, getMapStyle, listMembers, listTableCharacters, setCharacterStatus, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
@@ -165,7 +166,10 @@ export class Campaign {
 		const id = newId('lieux');
 		await takeSuggestion(s.id, id);
 		this.revealing = reveal ? id : '';
-		this.add('lieux', { id, nom: s.name, description: s.words, cache: true, ...(s.lat !== null && this.at({ lat: s.lat, lng: s.lng! })) }, false);
+		const at = s.lat !== null && { lat: s.lat, lng: s.lng! };
+		// Sa frontière devient celle du lieu, et passe après celles que le MJ avait déjà tracées.
+		const border = readBorder(s.border);
+		this.add('lieux', { id, nom: s.name, description: s.words, cache: true, ...(at && this.at(at)), ...(at && border && { [onImage(at) ? 'planContour' : 'contour']: writeBorder({ ...border, n: Date.now(), cede: [] }) }) }, false);
 		await this.readSuggestions();
 	}
 	async refuse(s: Suggestion) {
@@ -248,10 +252,34 @@ export class Campaign {
 	/** Ce qu'il faut écrire dans un lieu pour l'y placer, ou l'en retirer. Sa place sur l'autre carte ne change pas. */
 	at(spot: { lat: number; lng: number } | null): Partial<Lieu> {
 		const [lat, lng] = spot ? [spot.lat.toFixed(6), spot.lng.toFixed(6)] : ['', ''];
-		return (spot ? onImage(spot) : this.onImage) ? { planLat: lat, planLng: lng } : { lat, lng };
+		const plan = spot ? onImage(spot) : this.onImage;
+		// Retiré de la carte, il n'y garde pas de frontière.
+		return { ...(plan ? { planLat: lat, planLng: lng } : { lat, lng }), ...(!spot && { [plan ? 'planContour' : 'contour']: '' }) };
 	}
-	/** Ce que le Journal devrait montrer d'un lieu révélé, s'il a changé de place ou de parent depuis. */
-	#late(r: Reveal): Pick<Reveal, 'lat' | 'lng' | 'subtitle'> | undefined {
+	/** Sa frontière sur la carte que la table montre. */
+	contourOf = (l: Lieu) => (this.onImage ? l.planContour : l.contour);
+	/** L'écrit, ou l'efface. Un lieu sans place se pose au milieu. */
+	setContour(id: string, text: string | null) {
+		const l = this.get('lieux', id);
+		if (!l) return;
+		const b = readBorder(text);
+		if (b && !this.placeOf(l)) {
+			const [lat, lng] = middle(b);
+			Object.assign(l, this.at({ lat, lng }));
+		}
+		l[this.onImage ? 'planContour' : 'contour'] = b ? text! : '';
+	}
+	/** Toutes les frontières de cette carte. */
+	readonly borders = $derived(new Borders(this.data.lieux.map((l) => ({ id: l.id, text: this.contourOf(l) })), new Map(this.data.lieux.map((l) => [l.id, l.dans]))));
+	/** Les lieux que toute la table connaît. */
+	readonly #common = $derived(new Set(this.reveals.filter((r) => r.kind === 'lieu' && r.everyone).map((r) => r.source)));
+	/** Ce que les joueurs reçoivent de sa frontière : aucun voisin qu'ils ne connaissent pas n'y est cité. */
+	contourToShow(l: Lieu): string | null {
+		const b = readBorder(this.contourOf(l));
+		return b && shownBorder(b, (id) => this.#common.has(id));
+	}
+	/** Ce que le Journal devrait montrer d'un lieu révélé, s'il a changé de place, de parent ou de frontière depuis. */
+	#late(r: Reveal): Pick<Reveal, 'lat' | 'lng' | 'subtitle' | 'border'> | undefined {
 		const l = r.kind === 'lieu' && this.get('lieux', r.source);
 		// Réservé à des personnages partis : rien à qui l'envoyer.
 		if (!l || (!r.everyone && !r.targets.length)) return;
@@ -259,11 +287,13 @@ export class Campaign {
 		const spot = at && this.moved(r, at) ? at : { lat: r.lat, lng: r.lng };
 		// Le parent n'est nommé que si toute la table le connaît déjà, et si le MJ montre cette ligne.
 		const parent = this.get('lieux', l.dans);
-		const known = !!parent && !parent.cache && this.reveals.some((x) => x.kind === 'lieu' && x.source === parent.id && x.everyone);
+		const known = !!parent && !parent.cache && this.#common.has(parent.id);
 		const subtitle = r.subtitle && known ? revealable('lieux', l, parent).line.text.slice(0, 500) : r.subtitle;
-		if (spot.lat !== r.lat || spot.lng !== r.lng || subtitle !== r.subtitle) return { lat: spot.lat, lng: spot.lng, subtitle };
+		// Une frontière que le MJ n'a pas montrée ne part jamais d'ici.
+		const border = r.border && at ? this.contourToShow(l) : r.border;
+		if (spot.lat !== r.lat || spot.lng !== r.lng || subtitle !== r.subtitle || border !== r.border) return { lat: spot.lat, lng: spot.lng, subtitle, border };
 	}
-	/** Lieux révélés que le Journal montre encore à leur ancienne place, ou dans leur ancien parent. */
+	/** Lieux révélés que le Journal montre encore à leur ancienne place, dans leur ancien parent ou avec leur ancienne frontière. */
 	readonly outdated: Reveal[] = $derived(this.reveals.filter((r) => this.#late(r)));
 	moved = (r: Reveal, at: { lat: number; lng: number }) => Math.abs(r.lat! - at.lat) > 1e-6 || Math.abs(r.lng! - at.lng) > 1e-6;
 	/** Les joueurs voient ces lieux là où ils sont aujourd'hui. Rien d'autre ne change dans le Journal. */
