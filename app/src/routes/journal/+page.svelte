@@ -79,7 +79,7 @@
 			? [
 					{ id: 'articles', label: 'Articles' },
 					...(j.reveals.length ? [{ id: 'reveles', label: count('Révélés', j.reveals.length) }] : []),
-					...(j.placed.length ? [{ id: 'carte', label: count('Carte', j.placed.length) }] : []),
+					...(j.hasMap ? [{ id: 'carte', label: count('Carte', j.placed.length) }] : []),
 					{ id: 'preparation', label: count(j.isMj ? 'En préparation' : 'Mes brouillons', toPrepare) }
 				]
 			: []
@@ -111,7 +111,7 @@
 	});
 
 	/** Le lieu sur la carte ; dans « Révélés » si aucun lieu n'y a sa place. */
-	const goPlace = (id: string) => go(j?.placed.length ? 'carte' : 'reveles', '', id);
+	const goPlace = (id: string) => go(j?.hasMap ? 'carte' : 'reveles', '', id);
 
 	let writing = $state.raw<Writing | null>(null);
 	let exporting = $state(false);

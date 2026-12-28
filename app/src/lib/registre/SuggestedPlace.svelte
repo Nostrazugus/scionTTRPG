@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { moment } from '#lib/journal/journal.ts';
 	import type { Suggestion } from '#lib/supabase/journal.ts';
+	import { onImage } from '#lib/ui/mapStyle.ts';
 	import PinMap from '#lib/ui/PinMap.svelte';
 	import { say } from '#lib/ui/toasts.svelte.ts';
 	import type { Campaign } from './campaign.svelte.ts';
@@ -8,6 +9,9 @@
 	/** Un lieu suggéré par un joueur : le MJ en fait un lieu du registre, ou non. */
 	let { c, s }: { c: Campaign; s: Suggestion } = $props();
 	const article = $derived(c.articles.find((a) => a.id === s.entry_id));
+	/** La carte où le joueur a posé son point, même si la table en montre une autre depuis. */
+	const look = $derived(c.mapStyle && { ...c.mapStyle, surImage: onImage(s) });
+	const lost = $derived(onImage(s) && !!c.mapStyle && !c.mapStyle.image);
 	let busy = $state(false);
 	let asking = $state(false);
 	let error = $state('');
@@ -35,7 +39,8 @@
 	<h2 class="title">{s.name}</h2>
 	<div class="row"><span class="chip gold">Suggestion</span><span class="sub">de {c.nameOf(s.author_id)}, le {moment(s.created_at)}{#if article}, pour « {article.title || 'un article sans titre'} »{/if}</span></div>
 	{#if s.words}<p class="prose">{s.words}</p>{/if}
-	{#if s.lat !== null}<PinMap look={c.mapStyle} label="Place suggérée" pins={[{ id: s.id, name: `Idée de ${c.nameOf(s.author_id)}`, at: { lat: s.lat, lng: s.lng! } }]} />
+	{#if lost}<p class="sub">Placé sur une carte que tu as supprimée depuis.</p>
+	{:else if s.lat !== null}<PinMap {look} label="Place suggérée" pins={[{ id: s.id, name: `Idée de ${c.nameOf(s.author_id)}`, at: { lat: s.lat, lng: s.lng! } }]} />
 	{:else}<p class="sub">Sans place sur la carte.</p>{/if}
 	{#if !c.archived}
 		{#if asking}

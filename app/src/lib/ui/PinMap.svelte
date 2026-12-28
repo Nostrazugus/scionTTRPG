@@ -27,9 +27,10 @@
 	import 'leaflet/dist/leaflet.css';
 	import type { Layer, LeafletMouseEvent, Map as LeafletMap, Marker } from 'leaflet';
 	import { untrack } from 'svelte';
-	import { PLAIN_MAP, restyle, sameMap, type GlStyle, type MapStyle } from './mapStyle.ts';
+	import { imageBounds, insideImage, IMAGE_REACH, PLAIN_MAP, restyle, sameMap, shownImage, wrapped, type GlStyle, type MapImage, type MapStyle } from './mapStyle.ts';
+	import { pictures } from './pictures.svelte.ts';
 
-	/** Une carte OpenStreetMap et ses épingles. */
+	/** Une carte OpenStreetMap, ou l'image du MJ, et ses épingles. */
 	interface Props {
 		pins: Pin[];
 		label: string;
@@ -61,25 +62,33 @@
 	const NEAR = 48;
 	/** De si près, plus rien ne se range : deux lieux au même endroit restent atteignables. */
 	const CLOSE = 16;
+	const CLOSE_IMAGE = 7;
+	/** L'image et sa taille : la carte se refait quand elles changent. */
+	const imageKey = $derived(look && JSON.stringify(shownImage(look) ?? null));
+	const image = $derived(imageKey ? (JSON.parse(imageKey) as MapImage | null) : null);
+	/** Une place que cette carte peut montrer. */
+	const kept = (at: Spot): Spot => (image ? insideImage(at, image) : wrapped(at));
 
 	/** Revient à la vue de départ. */
 	export function home(m = map) {
 		if (!m) return;
 		const points = pins.map((p) => [p.at.lat, p.at.lng] as [number, number]);
 		if (start) m.setView(start, start.zoom);
+		else if (image) m.fitBounds(imageBounds(image));
 		else if (points.length > 1) m.fitBounds(points, { padding: [40, 40], maxZoom: 15 });
 		else m.setView(points[0] ?? spot ?? HOME, points.length || spot ? 14 : HOME.zoom);
 	}
 	/** Ce que la carte montre maintenant. */
 	export function view(): View | undefined {
 		if (!map) return;
-		const at = map.getCenter().wrap();
+		const at = kept(map.getCenter());
 		return { lat: at.lat, lng: at.lng, zoom: map.getZoom() };
 	}
 
 	$effect(() => {
-		if (!box) return;
+		if (!box || !imageKey) return;
 		const el = box;
+		const plan = image;
 		let made: LeafletMap | undefined;
 		let gone = false;
 		const sizes = new ResizeObserver(() => made?.invalidateSize());
@@ -87,9 +96,11 @@
 			(lib) => {
 				if (gone) return;
 				L = lib.default ?? lib;
-				made = L.map(el, { maxZoom: 19 });
+				made = plan ? L.map(el, { crs: L.CRS.Simple, minZoom: 1, maxZoom: 8, zoomSnap: 0.25, maxBounds: IMAGE_REACH }) : L.map(el, { maxZoom: 19 });
 				home(made);
-				made.on('click', (e: LeafletMouseEvent) => onspot?.(e.latlng.wrap()));
+				made.on('click', (e: LeafletMouseEvent) => {
+					if (!plan || L!.latLngBounds(imageBounds(plan)).contains(e.latlng)) onspot?.(kept(e.latlng));
+				});
 				sizes.observe(el);
 				const seen = made;
 				zoom = seen.getZoom();
@@ -125,7 +136,7 @@
 	}
 	const wanted = $derived(look && JSON.stringify(look));
 	$effect(() => {
-		if (!map || !wanted) return;
+		if (!map || !wanted || image) return;
 		const m = map;
 		const style = JSON.parse(wanted) as MapStyle;
 		let on: Layer | undefined;
@@ -145,11 +156,23 @@
 		};
 	});
 
+	const url = $derived(image ? pictures.url(image.path) : undefined);
+	let broken = $state(false);
+	$effect(() => {
+		if (image) pictures.want(image.path);
+	});
+	$effect(() => {
+		broken = false;
+		if (!map || !image || !url) return;
+		const on = L!.imageOverlay(url, imageBounds(image)).on('error', () => (broken = true)).addTo(map);
+		return () => on.remove();
+	});
+
 	/** Épingles rangées derrière une autre, et combien chacune en cache. */
 	const folded = $derived.by(() => {
 		const behind = new Map<string, string>();
 		const count = new Map<string, number>();
-		if (!map || zoom >= CLOSE) return { behind, count };
+		if (!map || zoom >= (image ? CLOSE_IMAGE : CLOSE)) return { behind, count };
 		const all = new Map(pins.map((p) => [p.id, p]));
 		for (const p of pins) {
 			const up = all.get(p.parent ?? '');
@@ -191,7 +214,7 @@
 			const title = [p.name, p.hint, more && `${more} ${more > 1 ? 'lieux rangés' : 'lieu rangé'} derrière, zoome pour ${more > 1 ? 'les' : 'le'} voir`].filter(Boolean).join(', ');
 			const mark = L!.marker(p.at, { icon: icon(p.name, [p.ring && 'ring', on && 'on'].filter(Boolean).join(' '), { secret: p.secret, count: more }), draggable: !!onmove, interactive: !!(onpick || onmove), title, alt: title, zIndexOffset: on ? 1000 : 0 });
 			mark.on('click', () => onpick?.(p.id));
-			mark.on('dragend', () => onmove?.(p.id, mark.getLatLng().wrap()));
+			mark.on('dragend', () => onmove?.(p.id, kept(mark.getLatLng())));
 			mark.addTo(m);
 			if (p.color) mark.getElement()?.style.setProperty('--pin', p.color);
 			return mark;
@@ -212,7 +235,7 @@
 		untrack(() => {
 			const at = pins.find((p) => p.id === id)?.at;
 			if (!at) return;
-			const zoom = Math.max(m.getZoom(), 12);
+			const zoom = image ? m.getZoom() : Math.max(m.getZoom(), 12);
 			if (up) {
 				const size = m.getSize();
 				m.setView(m.unproject(m.project(at, zoom).add([0, size.y * 0.32]), zoom), zoom);
@@ -225,6 +248,7 @@
 	<p class="sub" role="alert">La carte ne se charge pas. La liste des lieux reste utilisable.</p>
 {:else}
 	<div class="map" style:height bind:this={box} role="application" aria-label={label}></div>
+	{#if image && (broken || url === '')}<p class="sub" role="alert">L’image de cette carte ne se charge pas. Les épingles restent à leur place.</p>{/if}
 {/if}
 
 <style>

@@ -1,3 +1,9 @@
+/** Une image du MJ, et sa taille en pixels. */
+export interface MapImage {
+	path: string;
+	w: number;
+	h: number;
+}
 /** Ce que le MJ masque sur la carte de sa table, et ses teintes. Rangé avec la table (`tables.map_style`). */
 export interface MapStyle {
 	sansRoutes: boolean;
@@ -6,6 +12,10 @@ export interface MapStyle {
 	/** Bâtiments, quartiers, aéroports et frontières. */
 	sansBatiments: boolean;
 	parchemin: boolean;
+	/** Sa propre carte, gardée même quand la carte du monde est montrée. */
+	image?: MapImage;
+	/** La table montre l'image, pas la carte du monde. */
+	surImage?: boolean;
 }
 const KEYS = ['sansRoutes', 'sansNoms', 'sansBatiments', 'parchemin'] as const;
 const all = (on: boolean): MapStyle => ({ sansRoutes: on, sansNoms: on, sansBatiments: on, parchemin: on });
@@ -13,8 +23,39 @@ export const PLAIN_MAP = all(false);
 export const OLD_MAP = all(true);
 export const readMapStyle = (raw: unknown): MapStyle => {
 	const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-	return Object.fromEntries(KEYS.map((k) => [k, r[k] === true])) as unknown as MapStyle;
+	const style = Object.fromEntries(KEYS.map((k) => [k, r[k] === true])) as unknown as MapStyle;
+	const i = r.image as MapImage | undefined;
+	if (typeof i?.path === 'string' && i.path.startsWith('carte/') && i.w > 0 && i.h > 0) Object.assign(style, { image: { path: i.path, w: i.w, h: i.h }, surImage: r.surImage === true });
+	return style;
 };
+/** L'image que la table montre à la place de la carte du monde. */
+export const shownImage = (s: MapStyle | undefined) => (s?.surImage ? s.image : undefined);
+
+interface At {
+	lat: number;
+	lng: number;
+}
+/**
+ * Les places sur une image : son plus long côté fait 80 unités, à partir de la longitude 200.
+ * La carte du monde s'arrête à 180 : une place dit d'elle-même sur laquelle des deux elle est.
+ */
+const SIDE = 80;
+const WEST = 200;
+/** Jusqu'où la vue s'éloigne de l'image : assez pour montrer une épingle au-dessus d'un volet. */
+export const IMAGE_REACH: [[number, number], [number, number]] = [[-1.5 * SIDE, WEST - SIDE], [1.5 * SIDE, WEST + 2 * SIDE]];
+export const onImage = (at: { lng: number | null }) => (at.lng ?? 0) > 180;
+export function imageBounds({ w, h }: MapImage): [[number, number], [number, number]] {
+	const k = SIDE / Math.max(w, h);
+	return [[(-h * k) / 2, WEST], [(h * k) / 2, WEST + w * k]];
+}
+/** La place la plus proche dans l'image. */
+export function insideImage(at: At, image: MapImage): At {
+	const [[south, west], [north, east]] = imageBounds(image);
+	return { lat: Math.min(north, Math.max(south, at.lat)), lng: Math.min(east, Math.max(west, at.lng)) };
+}
+/** La même longitude, entre -180 et 180. */
+export const wrapped = (at: At): At => ({ lat: at.lat, lng: at.lng >= -180 && at.lng <= 180 ? at.lng : ((((at.lng + 180) % 360) + 360) % 360) - 180 });
+
 export const sameMap = (a: MapStyle, b: MapStyle) => KEYS.every((k) => a[k] === b[k]);
 
 /** Un style MapLibre, réduit à ce qu'on y retouche. */

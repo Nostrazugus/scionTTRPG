@@ -4,11 +4,12 @@
 	import { copyImage, journalFolder, removeImages } from '#lib/supabase/images.ts';
 	import PinMap from '#lib/ui/PinMap.svelte';
 	import Picture from '#lib/ui/Picture.svelte';
+	import { onImage } from '#lib/ui/mapStyle.ts';
 	import { placeColor, shownType } from '#lib/ui/places.ts';
 	import { say } from '#lib/ui/toasts.svelte.ts';
 	import Remove from './Remove.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
-	import { citations, place, type Entities } from './registre.ts';
+	import { citations, type Entities } from './registre.ts';
 	import { bodyOf, REVEAL_KIND, revealable, ticked, type Part, type Revealable } from './reveal.ts';
 
 	/** « Révéler aux joueurs » : choisir ce qu'ils verront dans le Journal, et qui le verra. */
@@ -17,9 +18,9 @@
 	const what = $derived(revealable(kind, e, 'dans' in e ? c.get('lieux', e.dans) : undefined));
 	const image = $derived(kind === 'quetes' ? undefined : c.portrait(e.id));
 
-	const at = $derived('lat' in e ? place(e) : null);
+	const at = $derived('lat' in e ? c.placeOf(e) : null);
 	/** L'épingle des joueurs n'est plus là où le registre place le lieu. */
-	const moved = $derived(!!at && before?.lat != null && (Math.abs(before.lat - at.lat) > 1e-6 || Math.abs(before.lng! - at.lng) > 1e-6));
+	const moved = $derived(!!at && before?.lat != null && c.moved(before, at));
 
 	/** Personnages à qui c'est réservé ; vide si toute la table le voit. */
 	const only = $derived(before && !before.everyone ? c.pjs.filter((p) => before.targets.some((t) => t.character_id === p.id)).map((p) => p.name).join(', ') || 'personne' : '');
@@ -70,6 +71,8 @@
 		if (busy || !ready) return;
 		busy = true;
 		error = '';
+		// Pas encore placé sur cette carte : sa place sur l'autre reste connue.
+		const spot = at ? mapped && at : before && before.lat !== null && onImage(before) !== c.onImage && { lat: before.lat, lng: before.lng };
 		const old = before?.image;
 		let copy: string | null = null;
 		try {
@@ -82,8 +85,8 @@
 				subtitle: on.includes(what.line.id) ? what.line.text.slice(0, 500) : '',
 				body: bodyOf(parts),
 				image: copy,
-				lat: mapped && at ? at.lat : null,
-				lng: mapped && at ? at.lng : null,
+				lat: spot ? spot.lat : null,
+				lng: spot ? spot.lng : null,
 				characters: everyone ? [] : $state.snapshot(chosen)
 			});
 			if (old) void removeImages([old]);
@@ -136,7 +139,7 @@
 				<label class="check"><input type="checkbox" bind:checked={mapped} />Sa place sur la carte du Journal</label>
 				{#if mapped}<PinMap look={c.mapStyle} label="Sa place" height="190px" pins={[{ id: e.id, name: name.trim() || 'Sans nom', at, color: placeColor(on.includes(what.line.id) ? shownType(what.line.text) : '') }]} />
 				{:else}<p class="sub">Le lieu sera dans « Révélés », sans son emplacement.</p>{/if}
-				{#if moved}<p class="sub">Tu as déplacé ce lieu depuis : les joueurs voient encore l’ancienne place.</p>{/if}
+				{#if moved}<p class="sub">Ce lieu a changé de place depuis : les joueurs n’ont encore que l’ancienne.</p>{/if}
 			{/if}
 			{#if leaks.length}<p role="alert">Ce texte nomme {leaks.join(', ')}, encore marqué « Inconnu des PJ ».</p>{/if}
 			<h3>Qui le voit</h3>

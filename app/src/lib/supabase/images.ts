@@ -1,9 +1,10 @@
 import { supabase } from './client.ts';
+import type { MapImage } from '#lib/ui/mapStyle.ts';
 import { french, type Refusal } from './failure.ts';
 
 /**
  * Images privées, en JPEG : `registre/<table>/…` pour le MJ, `personnages/<personnage>/…` pour qui peut lire la fiche,
- * `journal/<table>/<auteur>/…` pour qui peut lire l'article.
+ * `journal/<table>/<auteur>/…` pour qui peut lire l'article, `carte/<table>/…` pour les joueurs quand le MJ la montre.
  */
 const files = () => supabase.storage.from('scion-images');
 /** Côté le plus long, comme les images du Journal. */
@@ -33,7 +34,7 @@ function draw(image: HTMLImageElement, width: number, height: number, from: { x:
 	g.drawImage(image, from.x, from.y, from.w, from.h, 0, 0, width, height);
 	return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('image illisible'))), 'image/jpeg', 0.82));
 }
-async function shrink(file: File): Promise<{ large: Blob; small: Blob }> {
+async function opened<T>(file: File, use: (image: HTMLImageElement) => Promise<T>): Promise<T> {
 	const url = URL.createObjectURL(file);
 	try {
 		const image = new Image();
@@ -41,6 +42,13 @@ async function shrink(file: File): Promise<{ large: Blob; small: Blob }> {
 		await image.decode().catch(() => {
 			throw new Error('ce fichier n’est pas une image que ton navigateur sait lire (essaie en JPEG ou PNG)');
 		});
+		return await use(image);
+	} finally {
+		URL.revokeObjectURL(url);
+	}
+}
+const shrink = (file: File): Promise<{ large: Blob; small: Blob }> =>
+	opened(file, async (image) => {
 		const [w, h] = [image.naturalWidth, image.naturalHeight];
 		const k = Math.min(1, LARGE / Math.max(w, h));
 		const side = Math.min(w, h);
@@ -49,10 +57,7 @@ async function shrink(file: File): Promise<{ large: Blob; small: Blob }> {
 			// En hauteur, le visage est plutôt vers le haut.
 			small: await draw(image, SMALL, SMALL, { x: (w - side) / 2, y: (h - side) * 0.2, w: side, h: side })
 		};
-	} finally {
-		URL.revokeObjectURL(url);
-	}
-}
+	});
 
 /** Réduit et range une image ; rend son chemin. */
 export async function uploadImage(folder: string, file: File): Promise<string> {
@@ -67,6 +72,26 @@ export async function uploadImage(folder: string, file: File): Promise<string> {
 		throw failure(second.error);
 	}
 	return path;
+}
+/** Côtés essayés pour une carte, qui se regarde de près, jusqu'à tenir dans la limite du stockage (4 Mo). */
+const MAP_SIDES = [4096, 3000, 2200, LARGE];
+const MAX_BYTES = 4_000_000;
+/** Range la carte du MJ, sans vignette. */
+export async function uploadMap(tableId: string, file: File): Promise<MapImage> {
+	const made = await opened(file, async (image) => {
+		const [w, h] = [image.naturalWidth, image.naturalHeight];
+		for (const side of MAP_SIDES) {
+			const k = Math.min(1, side / Math.max(w, h));
+			const size = { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+			const blob = await draw(image, size.w, size.h, { x: 0, y: 0, w, h });
+			if (blob.size <= MAX_BYTES) return { blob, ...size };
+		}
+		throw new Error('cette image reste trop lourde, même réduite');
+	});
+	const path = `carte/${tableId}/${crypto.randomUUID()}.jpg`;
+	const { error } = await files().upload(path, made.blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+	if (error) throw /row-level security/i.test(error.message) ? new Error('le script Supabase « 2026-12-28-image-carte.sql » n’a pas encore été lancé') : failure(error);
+	return { path, w: made.w, h: made.h };
 }
 /** Range une copie de l'image, et de sa vignette, dans un autre dossier ; rend son chemin. */
 export async function copyImage(from: string, folder: string): Promise<string> {

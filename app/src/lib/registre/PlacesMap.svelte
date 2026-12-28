@@ -2,15 +2,16 @@
 	import PinMap, { type Pin, type Spot } from '#lib/ui/PinMap.svelte';
 	import PlaceLegend from '#lib/ui/PlaceLegend.svelte';
 	import { placeColor, placeType } from '#lib/ui/places.ts';
+	import { say } from '#lib/ui/toasts.svelte.ts';
 	import type { Campaign } from './campaign.svelte.ts';
 	import MapStyleForm from './MapStyleForm.svelte';
-	import { above, place } from './registre.ts';
+	import { above } from './registre.ts';
 
 	/** Une épingle par lieu. Un clic sur la carte propose d'y créer ou d'y placer un lieu. */
 	let { c, selected, onhide }: { c: Campaign; selected: string; onhide?: () => void } = $props();
 
 	const parents = $derived(new Set(c.data.lieux.map((l) => l.dans).filter(Boolean)));
-	const places = $derived(c.data.lieux.map((l) => ({ id: l.id, name: l.nom.trim() || 'Sans nom', hidden: l.cache, type: placeType(l.type), full: parents.has(l.id), at: place(l) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')));
+	const places = $derived(c.data.lieux.map((l) => ({ id: l.id, name: l.nom.trim() || 'Sans nom', hidden: l.cache, type: placeType(l.type), full: parents.has(l.id), at: c.placeOf(l) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')));
 	/** Le lieu ouvert, s'il attend encore sa place. */
 	const unplaced = $derived(places.find((p) => p.id === selected && !p.at));
 	const placed = $derived(places.filter((p) => p.at));
@@ -30,24 +31,37 @@
 	/** Endroit cliqué, en attente d'un lieu. */
 	let spot = $state.raw<Spot | null>(null);
 	let kept = $state(false);
-	const round = (v: number) => v.toFixed(6);
+	const round = (v: number) => Number(v.toFixed(6));
 
 	function put(id: string, at: Spot) {
 		const l = c.get('lieux', id);
-		if (l) Object.assign(l, { lat: round(at.lat), lng: round(at.lng) });
+		if (l) Object.assign(l, c.at(at));
 		spot = null;
 	}
 	function create() {
 		const at = spot!;
 		spot = null;
-		c.add('lieux', { lat: round(at.lat), lng: round(at.lng) });
+		c.add('lieux', c.at(at));
 	}
 	function keepView() {
 		const at = map?.view();
 		if (!at) return;
-		c.v2.carte = { lat: Number(round(at.lat)), lng: Number(round(at.lng)), zoom: at.zoom };
+		c.v2[c.onImage ? 'cartePlan' : 'carte'] = { lat: round(at.lat), lng: round(at.lng), zoom: at.zoom };
 		kept = true;
 		setTimeout(() => (kept = false), 2500);
+	}
+	// Un endroit cliqué sur l'autre carte n'a plus de sens sur celle-ci.
+	$effect(() => {
+		void c.onImage;
+		return () => (spot = null);
+	});
+	let moving = $state(false);
+	let error = $state('');
+	async function movePins() {
+		moving = true;
+		error = '';
+		await c.movePins().then(() => say('Places mises à jour dans le Journal.'), (e: Error) => (error = `Places non mises à jour : ${e.message}.`));
+		moving = false;
 	}
 </script>
 
@@ -60,8 +74,15 @@
 			{#if onhide}<button type="button" class="btn quiet" onclick={onhide}>Masquer la carte</button>{/if}
 		</div>
 	</div>
-	<PinMap bind:this={map} look={c.mapStyle} label="Carte des lieux" {pins} {selected} {spot} start={c.v2.carte ?? undefined} onpick={(id) => c.go('lieux', id)} onmove={c.archived ? undefined : put} onspot={c.archived ? undefined : (at) => (spot = at)} />
+	<PinMap bind:this={map} look={c.mapStyle} label="Carte des lieux" {pins} {selected} {spot} start={(c.onImage ? c.v2.cartePlan : c.v2.carte) ?? undefined} onpick={(id) => c.go('lieux', id)} onmove={c.archived ? undefined : put} onspot={c.archived ? undefined : (at) => (spot = at)} />
 	<PlaceLegend types={placed.map((p) => p.type)} bind:off rings={placed.some((p) => p.full)} secrets={placed.some((p) => p.hidden)} />
+	{#if !c.archived && (c.outdated.length || moving)}
+		<div class="row">
+			<p class="sub">{c.outdated.length > 1 ? `${c.outdated.length} lieux révélés n’ont pas` : 'Un lieu révélé n’a pas'} cette place dans le Journal.</p>
+			<button type="button" class="btn" disabled={moving} onclick={movePins}>{moving ? 'Un instant…' : 'Montrer ces places aux joueurs'}</button>
+		</div>
+	{/if}
+	{#if error}<p role="alert">{error}</p>{/if}
 	{#if !c.archived}<MapStyleForm {c} />{/if}
 	{#if c.archived}
 		<p class="sub">Une épingle s’ouvre d’un clic.</p>

@@ -18,7 +18,7 @@
 	import type { Campaign } from './campaign.svelte.ts';
 	import { moment } from '#lib/journal/journal.ts';
 	import { TYPES_LIEU } from '#lib/ui/places.ts';
-	import { above, place, settleZone, within, zonesOf } from './registre.ts';
+	import { above, settleZone, within, zonesOf } from './registre.ts';
 
 	let { c, id, editing, onedit }: { c: Campaign; id: string; editing: boolean; onedit: (on: boolean) => void } = $props();
 	const l = $derived(c.get('lieux', id));
@@ -65,7 +65,7 @@
 
 <Split open={!!l || !!suggestion} back="Les lieux" onback={() => c.go('lieux')}>
 	{#snippet beside()}
-		{#if l && (place(l) || !c.archived)}<button type="button" class="btn quiet" aria-expanded={peek} onclick={() => (peek = !peek)}>{peek ? 'Masquer la carte' : place(l) ? 'Voir sur la carte' : 'Placer sur la carte'}</button>{/if}
+		{#if l && (c.placeOf(l) || !c.archived)}<button type="button" class="btn quiet" aria-expanded={peek} onclick={() => (peek = !peek)}>{peek ? 'Masquer la carte' : c.placeOf(l) ? 'Voir sur la carte' : 'Placer sur la carte'}</button>{/if}
 	{/snippet}
 	{#snippet list()}
 		{#if phone.current && !l && !suggestion}{@render map()}{/if}
@@ -124,7 +124,7 @@
 					<Images {c} kind="lieux" e={l} />
 					{#if !c.archived}<div class="row">
 						<button type="button" class="btn quiet" onclick={() => c.copy('lieux', l.id)}>Copier</button>
-						{#if place(l)}<button type="button" class="btn quiet" onclick={() => remove(`la place de « ${l.nom || 'ce lieu'} » sur la carte`, () => (l.lat = l.lng = ''))}>Retirer de la carte</button>{/if}
+						{#if c.placeOf(l)}<button type="button" class="btn quiet" onclick={() => remove(`la place de « ${l.nom || 'ce lieu'} » sur la carte`, () => Object.assign(l, c.at(null)))}>Retirer de la carte</button>{/if}
 					</div>{/if}
 				</section>
 				{#if inside.length}

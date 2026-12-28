@@ -5,7 +5,7 @@ import {
 	type Article, type Draft, type Reveal, type Suggestion
 } from '#lib/supabase/journal.ts';
 import { merged, stale } from '#lib/table/people.ts';
-import { PLAIN_MAP, type MapStyle } from '#lib/ui/mapStyle.ts';
+import { onImage, PLAIN_MAP, shownImage, type MapStyle } from '#lib/ui/mapStyle.ts';
 import { characterMarks, getMapStyle, listMembers, listTableCharacters, type Member, type TableCharacter, type TableRow } from '#lib/supabase/tables.ts';
 
 /** Tout ce que le Journal d'une table montre, tenu à jour en direct. */
@@ -33,7 +33,6 @@ export class Journal {
 		const members = await listMembers(table.id);
 		if (table.created_by !== me && !members.some((m) => m.user_id === me)) return null;
 		const j = new Journal(table, me, members);
-		void getMapStyle(table.id).catch(() => PLAIN_MAP).then((s) => (j.mapStyle = s));
 		[j.characters] = await Promise.all([listTableCharacters(table.id), j.#read()]);
 		return j;
 	}
@@ -46,7 +45,7 @@ export class Journal {
 	}
 	async #read() {
 		const asked = ++this.#asked;
-		const [articles, drafts, reveals, suggestions, pinned] = await Promise.all([listArticles(this.table.id), listDrafts(this.table.id), listReveals(this.table.id), listSuggestions(this.table.id), getPinned(this.table.id)]);
+		const [articles, drafts, reveals, suggestions, pinned, mapStyle] = await Promise.all([listArticles(this.table.id), listDrafts(this.table.id), listReveals(this.table.id), listSuggestions(this.table.id), getPinned(this.table.id), getMapStyle(this.table.id).catch(() => this.mapStyle ?? PLAIN_MAP)]);
 		// Une réponse plus récente est déjà affichée.
 		if (asked !== this.#asked) return;
 		this.articles = articles;
@@ -54,6 +53,7 @@ export class Journal {
 		this.reveals = reveals;
 		this.suggestions = suggestions;
 		this.pinned = pinned;
+		this.mapStyle = mapStyle;
 		if (document.visibilityState === 'visible') markVisit(this.table.id);
 	}
 	/** Joueurs et personnages arrivés, partis ou changés. Au mieux : sans eux, le Journal continue. */
@@ -120,7 +120,12 @@ export class Journal {
 
 	/* ---------- Lieux ---------- */
 	readonly places = $derived(this.reveals.filter((r) => r.kind === 'lieu').sort((a, b) => a.title.localeCompare(b.title, 'fr')));
-	readonly placed = $derived(this.places.filter((r) => r.lat !== null));
+	/** La table montre l'image du MJ, pas la carte du monde. */
+	readonly onImage = $derived(!!shownImage(this.mapStyle));
+	/** Ceux qui ont leur place sur la carte montrée. */
+	readonly placed = $derived(this.places.filter((r) => r.lat !== null && onImage(r) === this.onImage));
+	/** Une carte du MJ se regarde même sans épingle. */
+	readonly hasMap = $derived(this.placed.length > 0 || this.onImage);
 	placesOf = (entry: string) => this.places.filter((r) => r.entries.some((e) => e.entry_id === entry));
 	/** Ce qui s'est passé dans ce lieu, le plus récent d'abord. */
 	articlesAt = (r: Reveal) => this.shown.filter((a) => r.entries.some((e) => e.entry_id === a.id));

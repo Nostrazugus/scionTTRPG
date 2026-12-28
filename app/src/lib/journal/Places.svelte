@@ -22,8 +22,8 @@
 	let { j, asked, onplace, onarticle, onwrite }: Props = $props();
 	const chosen = $derived(j.places.find((r) => r.id === asked));
 	/** Sans choix, l'écran large montre le lieu révélé le plus récent. */
-	const shown = $derived(chosen ?? j.reveals.find((r) => r.kind === 'lieu' && r.lat !== null));
-	const unplaced = $derived(j.places.filter((r) => r.lat === null));
+	const shown = $derived(chosen ?? j.reveals.find((r) => j.placed.includes(r)));
+	const unplaced = $derived(j.places.filter((r) => !j.placed.includes(r)));
 	let wide = $state(true);
 	$effect(() => {
 		const q = matchMedia('(min-width: 861px)');
@@ -57,7 +57,7 @@
 				<div class="stack"><h2>{shown.title}</h2>{#if shown.subtitle}<p class="sub">{shown.subtitle}</p>{/if}</div>
 			</div>
 			{#if shown.body}<ArticleText text={shown.body} />{/if}
-			<p class="sub">Révélé le {longDate(shown.revealed_at)}{#if !shown.everyone}, pas à toute la table{/if}{#if shown.lat === null}. Sa place n’est pas connue.{/if}</p>
+			<p class="sub">Révélé le {longDate(shown.revealed_at)}{#if !shown.everyone}, pas à toute la table{/if}{#if !j.placed.includes(shown)}. Sa place n’est pas connue.{/if}</p>
 			<h3>{articles.length ? `Ce qui s’y est passé · ${plural(articles.length, 'article')}` : 'Aucun article n’en parle encore'}</h3>
 			{#each articles as a (a.id)}
 				<button type="button" class="article" onclick={() => onarticle(a.id)}><span>{a.title || KINDS[a.kind]}</span><span class="sub">{[KINDS[a.kind], j.signature(a), a.session_number !== null && `séance ${a.session_number}`].filter(Boolean).join(' · ')}</span></button>
