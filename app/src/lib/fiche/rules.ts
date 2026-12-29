@@ -36,32 +36,75 @@ const PRIORITY_POINTS: Record<string, number> = { '1': 3, '2': 2, '3': 1 };
 /** Chemins ouverts : les deux premiers, et ceux dont l'interrupteur est allumé. */
 const openChemins = (d: Sheet) => CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]);
 
-/**
- * Compétences choisies dans les Chemins : case cochée et 3, 2 ou 1 points verrouillés selon la priorité
- * (la meilleure l'emporte). Les points du joueur se décalent juste après ; au-delà du cinquième, ils sont gardés
- * de côté et reviennent quand la place se libère. Un Chemin dont l'interrupteur est éteint ne compte pas.
- */
-export function applyChemins(d: Sheet) {
-	const points = new Map<string, number>();
-	for (const { key } of openChemins(d))
+/** Points que chaque Chemin ouvert donne à chaque Compétence (par son nom). */
+export function cheminSources(d: Sheet): Map<string, { chemin: string; points: number }[]> {
+	const sources = new Map<string, { chemin: string; points: number }[]>();
+	for (const { key, title } of openChemins(d)) {
+		const points = PRIORITY_POINTS[String(d.chemins[key].priorite)] ?? 0;
 		for (const f of COMP_FIELDS) {
 			const name = d.chemins[key][f];
-			if (name) points.set(name, Math.max(points.get(name) ?? 0, PRIORITY_POINTS[String(d.chemins[key].priorite)] ?? 0));
+			if (name) sources.set(name, [...(sources.get(name) ?? []), { chemin: shortChemin(title), points }]);
 		}
+	}
+	return sources;
+}
+export const shortChemin = (title: string) => title.replace(/^Chemin (de |du |d')?/, '');
+/** Les points de deux Chemins s'additionnent, sans dépasser cinq. */
+export const cheminPoints = (sources: { points: number }[] = []) => Math.min(5, sources.reduce((n, s) => n + s.points, 0));
+
+/**
+ * Compétences choisies dans les Chemins : case cochée et 3, 2 ou 1 points verrouillés selon la priorité,
+ * cumulés (Scion Origin p. 97). Les points du joueur se décalent juste après ; au-delà du cinquième, ils sont
+ * gardés de côté et reviennent quand la place se libère. Un Chemin dont l'interrupteur est éteint ne compte pas.
+ */
+export function applyChemins(d: Sheet) {
+	const sources = cheminSources(d);
 	for (const [key, name] of COMPETENCES) {
 		const c = d.comp[key];
 		const before = c.cheminLocked.filter(Boolean).length;
-		const now = points.get(name) ?? 0;
+		const now = cheminPoints(sources.get(name));
 		if (now !== before) {
 			const own = [...c.v.slice(before), ...(c.reste ?? [])].filter((v) => v > 0);
 			c.v = Array.from({ length: 5 }, (_, i) => own[i - now] ?? 0);
 			if (own.length > 5 - now) c.reste = own.slice(5 - now);
 			else delete c.reste;
 		}
-		c.check = points.has(name);
+		c.check = sources.has(name);
 		c.cheminLocked = Array.from({ length: 5 }, (_, i) => i < now);
 	}
 }
+
+/** Ce que « Recalculer » changerait à une fiche remplie avant le cumul : la fiche n'est pas touchée. */
+export function cheminGaps(d: Sheet) {
+	const next = { ...d, comp: JSON.parse(JSON.stringify(d.comp)) as Sheet['comp'] };
+	applyChemins(next);
+	const read = (c: Sheet['comp'][string]) => {
+		const red = c.cheminLocked.filter(Boolean).length;
+		return { red, total: red + c.v.filter((v, i) => v && !c.cheminLocked[i]).length, aside: c.reste?.length ?? 0 };
+	};
+	return COMPETENCES.flatMap(([key, name]) => {
+		const before = read(d.comp[key]);
+		const after = read(next.comp[key]);
+		return before.red === after.red ? [] : [{ key, name, before, after }];
+	});
+}
+
+/** Priorités prises deux fois parmi les trois Chemins du livre ; un quatrième en reprend forcément une. */
+export function samePriority(d: Sheet): { priorite: string; chemins: string[] }[] {
+	const first = openChemins(d).slice(0, 3);
+	return ['1', '2', '3'].flatMap((priorite) => {
+		const chemins = first.filter((c) => String(d.chemins[c.key].priorite) === priorite).map((c) => shortChemin(c.title));
+		return chemins.length > 1 ? [{ priorite, chemins }] : [];
+	});
+}
+
+/** Points « création » (or) posés par le joueur, y compris ceux gardés de côté. Le livre en donne cinq de libres. */
+export const FREE_SKILL_DOTS = 5;
+export const freeSkillDots = (d: Sheet) =>
+	COMPETENCES.reduce((n, [key]) => {
+		const c = d.comp[key];
+		return n + [...c.v.filter((_, i) => !c.cheminLocked[i]), ...(c.reste ?? [])].filter((v) => v === 1).length;
+	}, 0);
 
 /** Une Compétence ne se prend pas deux fois sur un même Chemin, ni sur plus de deux Chemins. */
 export function competenceTaken(d: Sheet, chemin: string, field: CompField, name: string): boolean {
