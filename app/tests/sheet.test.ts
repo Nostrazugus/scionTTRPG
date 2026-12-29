@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyChemins, competenceTaken, deedState, nameGuideCascade, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
+import { applyChemins, cheminGaps, competenceTaken, freeSkillDots, samePriority, deedState, nameGuideCascade, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
 import { COMPETENCES, prepareSheet, readExport, sameContent, fitSegments } from '../src/lib/fiche/sheet.ts';
 import { of } from '../src/lib/fiche/types.ts';
 
@@ -31,19 +31,19 @@ test('fiche vide ou ancienne : nom repris, anciens niveaux chiffrés convertis',
 	assert.equal(Object.keys(d.comp).length, COMPETENCES.length);
 });
 
-test('Chemins : points verrouillés, meilleure priorité, points du joueur décalés', () => {
+test('Chemins : points verrouillés, cumulés et plafonnés, points du joueur décalés', () => {
 	const d = prepareSheet(null);
 	d.comp.culture.v = [1, 2, 3, 0, 0];
 	d.chemins.origine = { ...d.chemins.origine, priorite: '3', comp1: 'Culture' };
 	d.chemins.role = { ...d.chemins.role, priorite: '1', comp1: 'Culture' };
 	applyChemins(d);
-	assert.deepEqual(d.comp.culture.cheminLocked, [true, true, true, false, false]);
-	assert.deepEqual(d.comp.culture.v, [0, 0, 0, 1, 2]);
+	assert.deepEqual(d.comp.culture.cheminLocked, [true, true, true, true, false]);
+	assert.deepEqual(d.comp.culture.v, [0, 0, 0, 0, 1]);
 	assert.equal(d.comp.culture.check, true);
 	assert.ok(competenceTaken(d, 'pantheon', 'comp1', 'Culture'));
 	assert.ok(competenceTaken(d, 'role', 'comp2', 'Culture'));
 	assert.ok(!competenceTaken(d, 'role', 'comp1', 'Culture'));
-	assert.deepEqual(d.comp.culture.reste, [3], 'le sixième point attend de côté');
+	assert.deepEqual(d.comp.culture.reste, [2, 3], 'ce qui dépasse cinq attend de côté');
 	d.chemins.role.comp1 = '';
 	applyChemins(d);
 	assert.deepEqual(d.comp.culture.v, [0, 1, 2, 3, 0], 'et revient');
@@ -175,4 +175,22 @@ test('Barre de Vie : réduire les cases ne perd pas les Blessures déjà notées
 
 test('nom d’un personnage après « de »', () => {
 	assert.deepEqual(['Brann', 'Aliénor', 'Éole', 'Hilda', 'Œdipe'].map(of), ['de Brann', 'd’Aliénor', 'd’Éole', 'de Hilda', 'd’Œdipe']);
+});
+
+test('Chemins : une fiche d’avant le cumul signale l’écart sans être modifiée', () => {
+	const d = prepareSheet(null);
+	d.chemins.origine = { ...d.chemins.origine, priorite: '2', comp1: 'Culture' };
+	d.chemins.role = { ...d.chemins.role, priorite: '1', comp1: 'Culture' };
+	d.comp.culture.cheminLocked = [true, true, true, false, false];
+	d.comp.culture.v = [0, 0, 0, 1, 0];
+	const [gap] = cheminGaps(d);
+	assert.deepEqual([gap.name, gap.before, gap.after], ['Culture', { red: 3, total: 4, aside: 0 }, { red: 5, total: 5, aside: 1 }]);
+	assert.deepEqual(d.comp.culture.v, [0, 0, 0, 1, 0]);
+	assert.equal(freeSkillDots(d), 1);
+	applyChemins(d);
+	assert.deepEqual(cheminGaps(d), []);
+	assert.equal(freeSkillDots(d), 1, 'le point mis de côté compte toujours');
+	assert.deepEqual(samePriority(d), []);
+	d.chemins.role.priorite = '2';
+	assert.deepEqual(samePriority(d), [{ priorite: '2', chemins: ['Origine', 'Rôle'] }]);
 });

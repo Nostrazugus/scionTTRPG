@@ -5,7 +5,7 @@
 	import Dots from './Dots.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import RollName from './RollName.svelte';
-	import { nextDot, setApproche } from './rules.ts';
+	import { applyChemins, cheminGaps, cheminPoints, cheminSources, FREE_SKILL_DOTS, freeSkillDots, nextDot, setApproche } from './rules.ts';
 	import { APPROCHES, ATTR_NAMES, COMPETENCES, type Dot } from './sheet.ts';
 
 	import { canRaise, costOf, raise, xpLeft, type Raised } from './xp.ts';
@@ -26,6 +26,16 @@
 	/** Champs ouverts : un texte effacé pour être réécrit ne referme pas le sien. */
 	const writing: Record<string, boolean> = $state({});
 	let asked = '';
+	const sources = $derived(cheminSources(d));
+	const gaps = $derived(cheminGaps(d));
+	const free = $derived(freeSkillDots(d));
+	/** « Chemins : Rôle 3 + Origine 2 » ; sans détail tant que la fiche n'est pas recalculée. */
+	const origin = (name: string, red: number) => {
+		const from = sources.get(name) ?? [];
+		const sum = from.reduce((n, s) => n + s.points, 0);
+		if (!red || cheminPoints(from) !== red) return undefined;
+		return `Chemins : ${from.filter((s) => s.points).map((s) => `${s.chemin} ${s.points}`).join(' + ')}${sum > 5 ? ', limité à 5' : ''}`;
+	};
 	const skills = $derived(
 		COMPETENCES.flatMap(([key, name]): Fact[] => {
 			const c = d.comp[key];
@@ -84,18 +94,32 @@
 	</div>
 </Bloc>
 
+{#if gaps.length}
+	<section class="card gaps" aria-label="Points des Chemins à recalculer">
+		<p><b>Les points de tes Chemins s’additionnent désormais.</b> Voici ce qui changerait :</p>
+		<ul>
+			{#each gaps as g (g.key)}
+				<li>{g.name} : {g.before.red} rouge{g.before.red > 1 ? 's' : ''} ({g.before.total} au total) → <b>{g.after.red} rouge{g.after.red > 1 ? 's' : ''} ({g.after.total} au total)</b>{g.after.aside > g.before.aside ? `, ${g.after.aside - g.before.aside} de tes points mis de côté` : ''}</li>
+			{/each}
+		</ul>
+		<p class="hint">Tes points or, violets et verts se placent après les rouges. Si tu en avais ajouté pour compenser, retire-les ensuite.</p>
+		<button type="button" class="btn primary edit-only" onclick={() => applyChemins(d)}>Recalculer</button>
+	</section>
+{/if}
+
 <Bloc id="competences" title="Compétences" empty="Aucun point"
-	help="Les points rouges viennent de tes Chemins et suivent leur priorité. Une Compétence à 3 points ou plus grâce aux Chemins gagne une Spécialité. Touche un nom pour le lancer aux dés."
+	help="Les points rouges viennent de tes Chemins : 3, 2 ou 1 selon la priorité, additionnés, 5 au plus. Une Compétence à 3 points ou plus gagne une Spécialité. À la création, tu as en plus 5 points libres (or). Touche un nom pour le lancer aux dés."
 	resume={[skills]}
 >
 	{@render origins(true)}
+	<p class={['free', { over: free > FREE_SKILL_DOTS }]}>Points libres de création (or) : <b>{free} sur {FREE_SKILL_DOTS}</b>{free > FREE_SKILL_DOTS ? `, ${free - FREE_SKILL_DOTS} de trop` : ''}</p>
 	<div class={['comps', { buying }]}>
 		{#each COMPETENCES as [key, name] (key)}
 			{const c = $derived(d.comp[key])}
 			<div class="comp">
 				<button type="button" class={['tick', { on: c.check }]} aria-label="{name}, liée à un Chemin" aria-pressed={c.check} onclick={() => (c.check = !c.check)}></button>
 				<span class="name"><RollName trait={{ kind: 'comp', key }} /></span>
-				<Dots label={name} dots={c.v} locked={c.cheminLocked} onpick={(i) => (c.v[i] = nextDot(c.v[i]))} />
+				<Dots label={name} dots={c.v} locked={c.cheminLocked} origin={origin(name, c.cheminLocked.filter(Boolean).length)} onpick={(i) => (c.v[i] = nextDot(c.v[i]))} />
 				{#if c.spec || writing[key] || earned(c)}
 					<input class="plain" type="text" bind:value={c.spec} placeholder="Spécialité" aria-label="Spécialité, {name}" onfocus={() => (writing[key] = true)} {@attach (el) => { if (asked === key) el.focus(); asked = ''; }} />
 				{:else}
@@ -108,6 +132,18 @@
 </Bloc>
 
 <style>
+	.gaps ul {
+		margin: 8px 0;
+		padding-left: 20px;
+	}
+	.free {
+		margin: 0 0 8px;
+		font-size: 0.875rem;
+		color: var(--muted);
+	}
+	.free.over {
+		color: var(--bad);
+	}
 	.attrs {
 		display: flex;
 		flex-direction: column;

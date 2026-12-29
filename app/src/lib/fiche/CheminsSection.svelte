@@ -4,7 +4,7 @@
 	import Choice from './Choice.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import { openTalents } from './powers.ts';
-	import { applyChemins, competenceTaken, type CompField } from './rules.ts';
+	import { applyChemins, competenceTaken, samePriority, shortChemin, type CompField } from './rules.ts';
 	import { CHEMINS, COMPETENCES } from './sheet.ts';
 	import VocationField from './VocationField.svelte';
 
@@ -42,9 +42,12 @@
 	resume={CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]).map((def) => {
 		const c = d.chemins[def.key];
 		const more = [...(c.priorite ? [{ label: 'Priorité', value: c.priorite }] : []), ...list(FIELDS.map((f) => c[f]))];
-		return c.nom || more.length ? [{ label: def.title.replace(/^Chemin (de |du |d')?/, ''), value: c.nom }, ...more] : [];
+		return c.nom || more.length ? [{ label: shortChemin(def.title), value: c.nom }, ...more] : [];
 	})}
 >
+	{#each samePriority(d) as same (same.priorite)}
+		<p class="same" role="status">{same.chemins.join(' et ')} ont la même priorité ({same.priorite}). Le livre classe les Chemins en 1, 2 et 3.</p>
+	{/each}
 	<div class="blocks">
 		{#each CHEMINS.filter((c) => !c.onlyIf || d[c.onlyIf]) as def (def.key)}
 			{const c = $derived(d.chemins[def.key])}
@@ -76,6 +79,9 @@
 </Bloc>
 
 <style>
+	.same {
+		color: var(--bad);
+	}
 	.blocks {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
