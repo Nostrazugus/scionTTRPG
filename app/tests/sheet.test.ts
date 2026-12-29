@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyChemins, cheminGaps, competenceTaken, freeSkillDots, samePriority, deedState, nameGuideCascade, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
+import { applyChemins, cheminGaps, competenceTaken, samePriority, deedState, nameGuideCascade, nextDeed, openTalentSlots, removeEchelle, setApproche, setRang, tickHealth } from '../src/lib/fiche/rules.ts';
 import { COMPETENCES, prepareSheet, readExport, sameContent, fitSegments } from '../src/lib/fiche/sheet.ts';
 import { of } from '../src/lib/fiche/types.ts';
 
@@ -186,10 +186,8 @@ test('Chemins : une fiche d’avant le cumul signale l’écart sans être modif
 	const [gap] = cheminGaps(d);
 	assert.deepEqual([gap.name, gap.before, gap.after], ['Culture', { red: 3, total: 4, aside: 0 }, { red: 5, total: 5, aside: 1 }]);
 	assert.deepEqual(d.comp.culture.v, [0, 0, 0, 1, 0]);
-	assert.equal(freeSkillDots(d), 1);
 	applyChemins(d);
 	assert.deepEqual(cheminGaps(d), []);
-	assert.equal(freeSkillDots(d), 1, 'le point mis de côté compte toujours');
 	assert.deepEqual(samePriority(d), []);
 	d.chemins.role.priorite = '2';
 	assert.deepEqual(samePriority(d), [{ priorite: '2', chemins: ['Origine', 'Rôle'] }]);

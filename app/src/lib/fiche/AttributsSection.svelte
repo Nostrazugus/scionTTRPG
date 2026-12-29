@@ -5,7 +5,7 @@
 	import Dots from './Dots.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import RollName from './RollName.svelte';
-	import { applyChemins, cheminGaps, cheminPoints, cheminSources, FREE_SKILL_DOTS, freeSkillDots, nextDot, setApproche } from './rules.ts';
+	import { applyChemins, cheminGaps, cheminPoints, cheminSources, nextDot, setApproche } from './rules.ts';
 	import { APPROCHES, ATTR_NAMES, COMPETENCES, type Dot } from './sheet.ts';
 
 	import { canRaise, costOf, raise, xpLeft, type Raised } from './xp.ts';
@@ -28,7 +28,6 @@
 	let asked = '';
 	const sources = $derived(cheminSources(d));
 	const gaps = $derived(cheminGaps(d));
-	const free = $derived(freeSkillDots(d));
 	/** « Chemins : Rôle 3 + Origine 2 » ; sans détail tant que la fiche n'est pas recalculée. */
 	const origin = (name: string, red: number) => {
 		const from = sources.get(name) ?? [];
@@ -108,11 +107,10 @@
 {/if}
 
 <Bloc id="competences" title="Compétences" empty="Aucun point"
-	help="Les points rouges viennent de tes Chemins : 3, 2 ou 1 selon la priorité, additionnés, 5 au plus. Une Compétence à 3 points ou plus gagne une Spécialité. À la création, tu as en plus 5 points libres (or). Touche un nom pour le lancer aux dés."
+	help="Les points rouges viennent de tes Chemins : 3, 2 ou 1 selon la priorité, additionnés, 5 au plus. Une Compétence à 3 points ou plus gagne une Spécialité. Touche un nom pour le lancer aux dés."
 	resume={[skills]}
 >
 	{@render origins(true)}
-	<p class={['free', { over: free > FREE_SKILL_DOTS }]}>Points libres de création (or) : <b>{free} sur {FREE_SKILL_DOTS}</b>{free > FREE_SKILL_DOTS ? `, ${free - FREE_SKILL_DOTS} de trop` : ''}</p>
 	<div class={['comps', { buying }]}>
 		{#each COMPETENCES as [key, name] (key)}
 			{const c = $derived(d.comp[key])}
@@ -135,14 +133,6 @@
 	.gaps ul {
 		margin: 8px 0;
 		padding-left: 20px;
-	}
-	.free {
-		margin: 0 0 8px;
-		font-size: 0.875rem;
-		color: var(--muted);
-	}
-	.free.over {
-		color: var(--bad);
 	}
 	.attrs {
 		display: flex;

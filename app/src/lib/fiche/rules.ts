@@ -98,14 +98,6 @@ export function samePriority(d: Sheet): { priorite: string; chemins: string[] }[
 	});
 }
 
-/** Points « création » (or) posés par le joueur, y compris ceux gardés de côté. Le livre en donne cinq de libres. */
-export const FREE_SKILL_DOTS = 5;
-export const freeSkillDots = (d: Sheet) =>
-	COMPETENCES.reduce((n, [key]) => {
-		const c = d.comp[key];
-		return n + [...c.v.filter((_, i) => !c.cheminLocked[i]), ...(c.reste ?? [])].filter((v) => v === 1).length;
-	}, 0);
-
 /** Une Compétence ne se prend pas deux fois sur un même Chemin, ni sur plus de deux Chemins. */
 export function competenceTaken(d: Sheet, chemin: string, field: CompField, name: string): boolean {
 	const own = d.chemins[chemin];
