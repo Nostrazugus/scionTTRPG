@@ -33,6 +33,8 @@
 	const active = $derived(tray.active);
 	const same = (a: Trait | null, b: Trait) => a?.kind === b.kind && a.key === b.key;
 	const base = $derived(tray.slots.reduce((n, t) => n + (t ? traitValue(d, t) : 0), 0));
+	/** Le seul trait choisi, quand l'autre emplacement est vide. */
+	const lone = $derived(tray.slots[0] && tray.slots[1] ? null : (tray.slots[0] ?? tray.slots[1]));
 	const usual = $derived(threshold(d.rangTier));
 	/** Seuils changés par un pouvoir ; sinon ceux du Rang et de la règle. */
 	let ownGoal = $state<number | null>(null);
@@ -201,18 +203,20 @@
 			{const n = $derived(i as 0 | 1)}
 			{#if i}<span aria-hidden="true">+</span>{/if}
 			<button type="button" class={['slot', { on: active === i, full: t }]} aria-expanded={active === i} onclick={() => (tray.active = active === i ? null : n)}>
-				{#if t}<span>{traitName(t)}</span><b>{traitValue(d, t)}</b>{:else}<span>{i ? 'Attribut' : 'Compétence'}</span>{/if}
+				{#if t}<span>{traitName(t)}</span><b>{traitValue(d, t)}</b>{:else if lone && active === null}<span>{lone.kind === 'comp' ? 'Aucun Attribut' : 'Aucune Compétence'}</span>{:else}<span>{i ? 'Attribut' : 'Compétence'}</span>{/if}
 			</button>
 		{/each}
 	</div>
 
 	{#if active !== null}
 		<div class="picker">
+			{#if lone}<button type="button" class="btn" onclick={() => (tray.active = null)}>Continuer avec {traitName(lone)} seulement</button>{/if}
 			<div class="switch" role="group" aria-label="Liste affichée">
 				{#each ['comp', 'attr'] as const as k (k)}
 					<button type="button" aria-pressed={kinds[active] === k} onclick={() => (kinds[active] = k)}>{TITLES[k]}</button>
 				{/each}
 			</div>
+			{#if tray.slots[active]}<button type="button" class="none" onclick={() => tray.drop(active)}>Aucun</button>{/if}
 			<div class={['traits', kinds[active]]}>
 				{#each TRAITS[kinds[active]] as t (t.key)}
 					<button type="button" class={{ on: same(tray.slots[active], t) }} disabled={same(tray.slots[active ? 0 : 1], t)} onclick={() => tray.put(active, t)}><span>{traitName(t)}</span><b>{traitValue(d, t)}</b></button>
@@ -482,6 +486,18 @@
 	}
 	.traits.attr {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.none {
+		min-height: 44px;
+		border: 1px dashed var(--line2);
+		border-radius: 12px;
+		background: none;
+		font-size: 0.875rem;
+		color: var(--sub);
+		cursor: pointer;
+	}
+	.none:hover {
+		border-color: var(--acc);
 	}
 	.traits button {
 		min-height: 44px;

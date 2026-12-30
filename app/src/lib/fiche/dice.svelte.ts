@@ -44,6 +44,12 @@ class DiceTray {
 		this.active = this.slots[0] ? (this.slots[1] ? null : 1) : 0;
 		this.turn++;
 	}
+	/** Vide un emplacement ; si l'autre est rempli, le jet se fait avec lui seul. */
+	drop(i: 0 | 1) {
+		this.slots[i] = null;
+		this.active = this.slots[i ? 0 : 1] ? null : i;
+		this.turn++;
+	}
 	/** Depuis la fiche : une Compétence va dans le premier emplacement, un Attribut dans le second. */
 	pick(t: Trait) {
 		this.open = true;
