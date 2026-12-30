@@ -1,4 +1,6 @@
 <script lang="ts">
+	import StateChoice from '#lib/initiative/StateChoice.svelte';
+	import StateWord from '#lib/initiative/StateWord.svelte';
 	import { back, next, position, taker } from '#lib/initiative/initiative.ts';
 	import { tray } from '#lib/fiche/dice.svelte.ts';
 	import RemoveButton from '#lib/fiche/RemoveButton.svelte';
@@ -59,19 +61,23 @@
 							{#if c.pictured}<Picture path={c.portrait(who.id)} name={who.name} size={48} />{/if}
 							<div class="stack">
 								{#if npc}<button type="button" class="go" onclick={() => c.go('pnj', npc.id)}>{who.name}</button>{:else}<span>{who.name}</span>{/if}
-								<span class="sub">{[s.side === 'pj' ? 'Joueur' : 'PNJ', npc?.antArch, def && `Défense ${def}`].filter(Boolean).join(' · ')}</span>
+								<span class="sub">{[s.side === 'pj' ? 'Joueur' : 'PNJ', npc?.antArch, def && `Défense ${def}`].filter(Boolean).join(' · ')}{#if who.state}{' · '}<StateWord state={who.state} />{/if}</span>
 								{#if npc && !npc.vie?.on}<Health p={npc} locked={c.archived} />{/if}
 							</div>
 							{#if npc}<div class="row pools"><Pools {c} p={npc} small /></div>{/if}
 							{#if s.id === track.current}<span class="chip gold">En cours</span>{/if}
 							{#if npc?.vie?.on}<div class="bar"><Health p={npc} locked={c.archived} /></div>{/if}
+							{#if npc && !c.archived}<div class="tell"><StateChoice {track} states={c.states} {who} onchange={(t) => c.setTrack(t)} /></div>{/if}
 						</li>
 					{/each}
 				</ol>
 				{#if !c.archived}
 					<p class="sub">Tension dépensée dans ce combat : {c.v2.depensee}. <button type="button" class="ask" aria-label="Comment marquer une blessure" aria-expanded={help} onclick={() => (help = !help)}>?</button></p>
-					<button type="button" class="btn quiet manage" onclick={() => c.openInitiative()}>Modifier la piste ou finir le combat</button>
-					{#if help}<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. « + » et « − » changent son nombre de cases. En barre détaillée, le bleu est l’Armure Dure, puis les blessures vont de la plus légère à la plus grave. Touche une réserve pour la lancer aux dés.</p>{/if}
+					<div class="row">
+						<button type="button" class="btn quiet" onclick={() => c.openInitiative()}>Modifier la piste ou finir le combat</button>
+						<StateChoice {track} states={c.states} onchange={(t) => c.setTrack(t)} />
+					</div>
+					{#if help}<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois les cases des adversaires. Avec « Montrer son état aux joueurs », ils lisent un seul mot dans l’initiative : Indemne, Blessé, Mal en point ou Hors combat. « + » et « − » changent son nombre de cases. En barre détaillée, le bleu est l’Armure Dure, puis les blessures vont de la plus légère à la plus grave. Touche une réserve pour la lancer aux dés.</p>{/if}
 				{/if}
 			{:else}
 				<div class="head"><h2>Combat</h2>{#if !c.archived}<button type="button" class="btn" onclick={() => c.openInitiative()}>Préparer un combat</button>{/if}</div>
@@ -244,6 +250,13 @@
 		flex: 1 0 100%;
 		min-width: 0;
 	}
+	.tell {
+		order: 3;
+		flex: 1 0 100%;
+	}
+	.tell:empty {
+		display: none;
+	}
 	.score {
 		min-width: 26px;
 		font: 400 1.5rem/1 var(--disp);
@@ -286,7 +299,6 @@
 		color: var(--sub);
 		cursor: pointer;
 	}
-	.manage,
 	.start {
 		align-self: flex-start;
 	}

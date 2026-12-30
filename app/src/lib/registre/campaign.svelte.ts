@@ -1,7 +1,8 @@
 import { AutoSaver } from '#lib/autosave.svelte.ts';
 import type { ScionData } from '#lib/data/scion-data.ts';
 import type { LiveTrack } from '#lib/initiative/live.svelte.ts';
-import type { Track } from '#lib/initiative/initiative.ts';
+import { tell, type Track } from '#lib/initiative/initiative.ts';
+import { untrack } from 'svelte';
 import { getRegistre, listArticles, saveRegistre, type Article } from '#lib/supabase/registre.ts';
 import { listReveals, listSuggestions, refuseSuggestion, reveal, takeSuggestion, watchSuggestions, type Reveal, type Suggestion } from '#lib/supabase/journal.ts';
 import { Borders, middle, readBorder, shownBorder, writeBorder } from '#lib/ui/border.ts';
@@ -20,7 +21,7 @@ import {
 	above, bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, place, plain, prepareRegistre, removeEntity, textOf, titleOf, upcoming, BLANK,
 	type Entities, type EntityKind, type Kind, type Lien, type Lieu, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
 } from './registre.ts';
-import { initiativeOf } from './vie.ts';
+import { initiativeOf, stateOf } from './vie.ts';
 
 export const KINDS: Record<Kind, { one: string; many: string }> = {
 	pj: { one: 'PJ', many: 'PJ' },
@@ -496,6 +497,22 @@ export class Campaign {
 		if (!this.initiative.track || !t) this.v2.depensee = 0;
 		this.initiative.set(t);
 	}
+	/** L'état de chaque PNJ en un mot ; vide s'il n'a pas de cases. */
+	readonly states: Map<string, string> = $derived(new Map(this.data.pnj.map((p) => [p.id, stateOf(p)])));
+	/** Dans un $effect : le mot que les joueurs lisent suit les blessures cochées. */
+	followStates() {
+		const now = this.states;
+		const before = this.#told;
+		this.#told = now;
+		untrack(() => {
+			const t = this.initiative.track;
+			if (!t || !before || this.archived) return;
+			// Seulement ce qui vient de changer ici : un registre ouvert ailleurs, pas encore à jour, ne remet pas l'ancien mot.
+			const late = t.fighters.filter((f) => f.state !== undefined && now.has(f.id) && now.get(f.id) !== before.get(f.id) && now.get(f.id) !== f.state);
+			if (late.length) this.setTrack(tell(t, new Map(late.map((f) => [f.id, now.get(f.id)!]))));
+		});
+	}
+	#told: Map<string, string> | undefined;
 	/** Ces PNJ attendent leur initiative dans la fenêtre du combat. */
 	enter(npcs: Pnj[]) {
 		const known = new Set([...this.waiting.map((w) => w.id), ...(this.initiative.track?.fighters ?? []).map((f) => f.id)]);

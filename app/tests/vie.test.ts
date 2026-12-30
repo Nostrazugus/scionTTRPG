@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ARCHETYPES } from '../src/lib/registre/archetypes.ts';
 import { applyArchetype, BLANK, combatText, copyEntity, prepareRegistre, resize, textOf, type Pnj } from '../src/lib/registre/registre.ts';
-import { activeForme, addForme, defenseOf, detail, dropForme, dropSegment, formeOut, healVie, isHurt, makeSegments, markKey, penalty, segmentOut, takeModel, ticked, toggle, toModel } from '../src/lib/registre/vie.ts';
+import { activeForme, addForme, defenseOf, detail, dropForme, dropSegment, formeOut, healVie, isHurt, makeSegments, markKey, penalty, segmentOut, stateOf, takeModel, ticked, toggle, toModel } from '../src/lib/registre/vie.ts';
 
 const npc = (more: Partial<Pnj> = {}): Pnj => ({ ...BLANK.pnj(), nom: 'Hydre', antSante: '3', antDef: '4', ...more });
 
@@ -103,4 +103,25 @@ test('texte, et archétype qui laisse la barre détaillée', () => {
 	f.segments[0].nom = 'Tête gauche';
 	assert.match(combatText(p), /Vie ; 3 Segments \(Tête gauche, Segment 2, Segment 3\), chacun : Contusion 6/);
 	assert.ok(!combatText(p).includes('Santé :'));
+});
+
+test('état montré aux joueurs : quatre mots, sans l’Armure Dure, sur la Forme active', () => {
+	const words = [0, 1, 2, 3, 4].map((n) => stateOf(npc({ antSante: '4', antDegs: [n] })));
+	assert.deepEqual(words, ['Indemne', 'Blessé', 'Mal en point', 'Mal en point', 'Hors combat']);
+	assert.equal(stateOf(npc({ antSante: '' })), '');
+	const p = npc({ antSante: '3' });
+	detail(p);
+	const f = activeForme(p.vie!);
+	f.segmentDefinition.Sain.count = 5;
+	toggle(f, markKey(0, f.segments[0].id, 'Sain', 0));
+	assert.equal(stateOf(p), 'Indemne');
+	toggle(f, markKey(0, f.segments[0].id, 'Contusion', 0));
+	assert.equal(stateOf(p), 'Blessé');
+	addForme(p.vie!);
+	assert.equal(stateOf(p), 'Indemne');
+});
+
+test('état d’un groupe : toutes ses cases réunies, et combien sont debout', () => {
+	const group = (antDegs: number[]) => stateOf(npc({ antSante: '2', antNombre: '3', antDegs }));
+	assert.deepEqual([group([]), group([2]), group([2, 1]), group([2, 2, 2])], ['Indemne · 3 debout', 'Blessé · 2 debout', 'Mal en point · 2 debout', 'Hors combat']);
 });

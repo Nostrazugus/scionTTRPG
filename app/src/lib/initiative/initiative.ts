@@ -6,6 +6,8 @@ export interface Fighter {
 	side: Side;
 	/** Son nom est montré aux joueurs ; sinon ils lisent « PNJ ». */
 	shown: boolean;
+	/** Son état en un mot, si le MJ le montre aux joueurs. */
+	state?: string;
 }
 export interface Slot {
 	id: string;
@@ -90,3 +92,11 @@ export function leave(t: Track, slot: string): Track | null {
 	return { ...moved, slots: moved.slots.filter((x) => x.id !== slot), fighters: moved.fighters.filter((f) => f.id !== s.by) };
 }
 export const show = (t: Track, fighter: string, shown: boolean): Track => ({ ...t, fighters: t.fighters.map((f) => (f.id === fighter ? { ...f, shown } : f)) });
+/** Montre ces états aux joueurs ; `null` cache celui du combattant. Les autres ne changent pas. */
+export const tell = (t: Track, states: Map<string, string | null>): Track => ({
+	...t,
+	fighters: t.fighters.map((f) => {
+		const state = states.get(f.id);
+		return state === undefined ? f : { ...f, state: state ?? undefined };
+	})
+});
