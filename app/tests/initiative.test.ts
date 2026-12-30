@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, leave, move, next, setScore, start, swaps, take, taker, type Track } from '../src/lib/initiative/initiative.ts';
+import { add, leave, move, next, setScore, start, swaps, take, taker, tell, type Track } from '../src/lib/initiative/initiative.ts';
 
 const pj = (id: string, score: number) => ({ id, name: id, side: 'pj' as const, shown: true, score });
 const pnj = (id: string, score: number) => ({ id, name: id, side: 'pnj' as const, shown: false, score });
@@ -47,4 +47,12 @@ test('quitter le combat : le tour passe au suivant, et le dernier sorti finit la
 	assert.deepEqual([order(t), t.current], ['bo,ana,loup', t.slots[1].id]);
 	while (t && t.slots.length > 1) t = leave(t, t.current);
 	assert.equal(leave(t!, t!.slots[0].id), null);
+});
+
+test('montrer ou cacher un état ne touche ni les autres, ni l’ordre', () => {
+	const t = fight();
+	const told = tell(t, new Map([['loup', 'Blessé']]));
+	assert.deepEqual(told.fighters.map((f) => f.state), ['Blessé', undefined, undefined, undefined]);
+	assert.equal(order(told), order(t));
+	assert.deepEqual(JSON.parse(JSON.stringify(tell(told, new Map([['loup', null]])))), JSON.parse(JSON.stringify(t)));
 });

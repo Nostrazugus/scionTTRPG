@@ -130,6 +130,21 @@ export function takeModel(p: Pnj, m: Modele) {
 	const formes = fresh(m.formes);
 	p.vie = { on: true, active: formes[0].id, formes };
 }
+/* ---------- Ce que les joueurs lisent ---------- */
+/** Son état en un mot, sur les cases de sa Forme et de tous ses exemplaires, sans l'Armure Dure. Vide : il n'a pas de cases. */
+export function stateOf(p: Pnj): string {
+	const n = copies(p);
+	const f = shape(p);
+	const max = f ? f.segments.length * segmentLife(f) : health(p);
+	if (!max) return '';
+	const taken = Array.from({ length: n }, (_, i) =>
+		f ? f.segments.reduce((sum, s) => sum + ticked(f, i, s.id).filter((m) => m.type !== 'Sain').length, 0) : Math.min(max, p.antDegs[i] ?? 0));
+	const all = taken.reduce((a, b) => a + b, 0);
+	if (all >= max * n) return 'Hors combat';
+	const word = !all ? 'Indemne' : all * 2 < max * n ? 'Blessé' : 'Mal en point';
+	return n > 1 ? `${word} · ${taken.filter((x) => x < max).length} debout` : word;
+}
+
 const many = (n: number, one: string) => `${n} ${one}${n > 1 ? 's' : ''}`;
 export const barSummary = (formes: FormePnj[]) =>
 	[many(formes.length, 'Forme'), many(formes.reduce((n, f) => n + f.segments.length, 0), 'Segment'), many(formes.reduce((n, f) => n + f.segments.length * segmentLife(f), 0), 'case')].join(' · ');

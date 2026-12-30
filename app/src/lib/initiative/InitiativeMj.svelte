@@ -4,6 +4,7 @@
 	import Stepper from '#lib/fiche/Stepper.svelte';
 	import { add, back, leave, move, next, position, setScore, show, start, swaps, take, taker, type Entry, type Slot, type Track } from './initiative.ts';
 	import InitiativeList from './InitiativeList.svelte';
+	import StateChoice from './StateChoice.svelte';
 	import NpcForm from './NpcForm.svelte';
 
 	/** Pour le MJ : préparer le combat, puis faire avancer la piste. */
@@ -13,13 +14,15 @@
 		/** Dernier changement pas arrivé chez les joueurs. */
 		error?: string;
 		characters: { id: string; name: string; player: string }[];
+		/** État de chaque PNJ du registre, à montrer ou non aux joueurs. */
+		states: Map<string, string>;
 		onchange: (t: Track | null) => void;
 		onroll: (name: string, dice: Die[], setup: Setup) => void;
 		/** PNJ du registre à faire entrer dans le combat. */
 		waiting?: { id: string; name: string; pool: number }[];
 		onwaited?: (id: string) => void;
 	}
-	let { tableId, track, error = '', characters, onchange, onroll, waiting = [], onwaited }: Props = $props();
+	let { tableId, track, error = '', characters, states, onchange, onroll, waiting = [], onwaited }: Props = $props();
 
 	const uid = $props.id();
 
@@ -78,6 +81,7 @@
 		<Stepper label="Succès" value={s.score} max={99} onpick={(n) => onchange(setScore(t, s.id, n))} />
 		{#if who.side === 'pnj'}
 			<label class="check"><input type="checkbox" checked={who.shown} onchange={(e) => onchange(show(t, who.id, e.currentTarget.checked))} /> Montrer son nom aux joueurs</label>
+			<StateChoice track={t} {states} {who} {onchange} />
 		{/if}
 		<div class="acts">
 			<button type="button" class="btn" disabled={t.slots[0] === s} onclick={() => onchange(move(t, s.id, -1))}>Monter</button>
@@ -124,6 +128,7 @@
 		</div>
 		<div class="acts">
 			<button type="button" class="btn" aria-expanded={adding} onclick={() => (adding = !adding)}>{adding ? 'Fermer l’ajout' : 'Ajouter quelqu’un'}</button>
+			<StateChoice {track} {states} {onchange} />
 			{#if ending}
 				<button type="button" class="btn danger" onclick={end}>Confirmer la fin</button>
 				<button type="button" class="btn" onclick={() => (ending = false)}>Annuler</button>

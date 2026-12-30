@@ -210,6 +210,7 @@
 	$effect(() => c?.editor.watch());
 	$effect(() => c?.follow());
 	$effect(() => c?.group.follow());
+	$effect(() => c?.followStates());
 	$effect(() => c?.initiative.start());
 	const tableId = $derived(c?.table.id);
 	$effect(() => {
@@ -346,7 +347,7 @@
 		{/if}
 		{#if wins.has('initiative')}
 			<FloatPanel title="Initiative" what="l’initiative" top={wins.top} bottom={16} right={wins.right('initiative')} place={tray.prefs.placeInitiative} onplace={(at) => tray.setPref('placeInitiative', at)} onclose={() => wins.close('initiative')}>
-				<InitiativeMj tableId={c.table.id} track={c.initiative.track} error={c.initiative.error} characters={people} onchange={changeTrack} onroll={rollNpc} waiting={c.waiting} onwaited={(x) => { if (c) c.waiting = c.waiting.filter((w) => w.id !== x); }} />
+				<InitiativeMj tableId={c.table.id} track={c.initiative.track} states={c.states} error={c.initiative.error} characters={people} onchange={changeTrack} onroll={rollNpc} waiting={c.waiting} onwaited={(x) => { if (c) c.waiting = c.waiting.filter((w) => w.id !== x); }} />
 			</FloatPanel>
 		{/if}
 	{/if}

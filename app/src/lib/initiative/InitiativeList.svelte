@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { flip } from 'svelte/animate';
+	import StateWord from './StateWord.svelte';
 	import { position, taker, type Slot, type Track } from './initiative.ts';
 
 	/** La piste, du premier au dernier. `mine` : personnages de celui qui regarde ; `detail` : réglages du MJ sous l'emplacement ouvert. */
@@ -20,7 +21,7 @@
 	{const who = $derived(taker(track, s))}
 	<span class="score">{s.score}</span>
 	<span class="who">
-		<span class="name">{who.name}</span>
+		<span class="name">{who.name}{#if who.state}{' · '}<StateWord state={who.state} />{/if}</span>
 		<small>{s.side === 'pj' ? 'Joueurs' : who.name === 'PNJ' ? 'Nom caché' : 'PNJ'}{detail && s.side === 'pnj' && !who.shown ? ' · nom caché aux joueurs' : ''}</small>
 	</span>
 	<span class="state">{i === at ? (mine.includes(s.by) ? 'À toi' : 'En cours') : i < at ? 'A agi' : ''}</span>
