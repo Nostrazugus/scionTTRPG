@@ -7,6 +7,7 @@
 	import Images from './Images.svelte';
 	import Tags from './Tags.svelte';
 	import Txt from './Txt.svelte';
+	import VieForm from './VieForm.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
 	import { applyArchetype, ATTITUDES, ETATS, TYPES_PNJ, type Pnj } from './registre.ts';
 
@@ -15,13 +16,14 @@
 	const full = $derived(c.mySheets.some((s) => s.id === p.fiche));
 	const pantheons = $derived((c.lists.pantheons ?? []).map((x) => String(x.nom)));
 	const archetype = $derived(ARCHETYPES.find((a) => a.nom === p.antArch));
-	/** Il a déjà des chiffres : on ne les remplace pas sans demander. */
-	const filled = $derived([p.antPrim, p.antSec, p.antDes, p.antSante, p.antDef, p.antInit].some((v) => v.trim()));
+	/** Il a déjà des chiffres, ou une barre détaillée : on ne les remplace pas sans demander. */
+	const filled = $derived([p.antPrim, p.antSec, p.antDes, p.antSante, p.antDef, p.antInit].some((v) => v.trim()) || !!p.vie?.on);
 	let replacing = $state(false);
-	function apply() {
+	function apply(simple = false) {
 		if (filled && !replacing) return void (replacing = true);
 		replacing = false;
 		applyArchetype(p, archetype!);
+		if (simple) p.vie!.on = false;
 	}
 	const USES = ['Combat', 'Combat rapproché', 'Tir', 'Athlétisme', 'Discrétion', 'Traque', 'Survie', 'Vigilance', 'Intimidation', 'Persuasion', 'Tromperie', 'Commandement', 'Enquête', 'Occulte', 'Sorcellerie', 'Érudition', 'Technologie', 'Pilotage', 'Médecine', 'Exploits de Force'];
 </script>
@@ -68,11 +70,12 @@
 		<Txt label="Archétype" bind:value={p.antArch} hints={ARCHETYPES.map((a) => a.nom)} />
 		<Txt label="Exemplaires" bind:value={p.antNombre} num ph="1" />
 		<Txt label="Légende" bind:value={p.antLeg} />
-		<Txt label="Santé" bind:value={p.antSante} num />
+		{#if !p.vie?.on}<Txt label="Santé" bind:value={p.antSante} num />{/if}
 	</div>
 	{#if archetype}
 		<div class="row">
-			<button type="button" class={['btn', { primary: replacing }]} onclick={apply}>{replacing ? 'Confirmer : remplacer ses chiffres' : `Prendre les chiffres de ${archetype.nom}`}</button>
+			<button type="button" class={['btn', { primary: replacing }]} onclick={() => apply()}>{replacing ? (p.vie?.on ? 'Remplacer ses chiffres, garder sa barre' : 'Confirmer : remplacer ses chiffres') : `Prendre les chiffres de ${archetype.nom}`}</button>
+			{#if replacing && p.vie?.on}<button type="button" class="btn" onclick={() => apply(true)}>Prendre aussi ses {archetype.sante} cases simples</button>{/if}
 			{#if replacing}<button type="button" class="btn quiet" onclick={() => (replacing = false)}>Annuler</button>{:else}<span class="sub">{archetype.ref}</span>{/if}
 		</div>
 	{/if}
@@ -83,6 +86,7 @@
 		<Txt label="Défense" bind:value={p.antDef} num />
 		<Txt label="Initiative" bind:value={p.antInit} num />
 	</div>
+	<VieForm {c} {p} limit={archetype && archetype.sante * 2} />
 	<div class="two"><Txt label="Réserve primaire, pour quoi ?" bind:value={p.antPrimUse} hints={USES} /><Txt label="Réserve secondaire, pour quoi ?" bind:value={p.antSecUse} hints={USES} /></div>
 	<Txt label="Ce qu’il veut, en une phrase" bind:value={p.antDrive} />
 	<div class="two">{@render powers('antQual', 'qualites', 'Qualités', 'une Qualité')}{@render powers('antEcl', 'eclats', 'Éclats', 'un Éclat')}</div>

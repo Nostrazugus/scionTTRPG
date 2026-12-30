@@ -1,5 +1,6 @@
 import { localDay } from '../time.ts';
 import type { Archetype } from './archetypes.ts';
+import { defenseOf, healVie, initiativeOf, prepareModel, prepareVie, vieText, type Modele, type Vie } from './vie.ts';
 
 /**
  * Le registre du MJ tel qu'il est rangé dans Supabase (registres_mj.data). Même forme que l'ancien site :
@@ -55,6 +56,8 @@ export interface Pnj extends Base {
 	antNotes: string;
 	/** Cases de santé cochées, exemplaire par exemplaire. */
 	antDegs: number[];
+	/** Barre de vie détaillée, comme celle des fiches ; la barre simple reste de côté pendant qu'elle sert. */
+	vie?: Vie;
 	/** Fiche de personnage du MJ qui lui sert de feuille. */
 	fiche?: string;
 	/** Chemins de ses images ; la première est son portrait. */
@@ -168,6 +171,8 @@ export interface Registre {
 			/** Tension dépensée dans le combat en cours. */
 			depensee: number;
 			tables: Tirage[];
+			/** Barres de vie à reprendre d'un PNJ à l'autre. */
+			barres: Modele[];
 			/** Places choisies sur la Toile. */
 			toile: Record<string, { x: number; y: number }>;
 			/** Vue de départ de la carte des lieux. */
@@ -270,6 +275,9 @@ function prepareEntity<K extends EntityKind>(kind: K, raw: Obj): Entities[K] {
 		const degs = (o.antDegs as unknown[]).length || raw.antDeg === undefined ? (o.antDegs as unknown[]) : [raw.antDeg];
 		o.antDegs = degs.map((n) => Math.max(0, Math.floor(num(n))));
 		delete o.antDeg;
+		const vie = prepareVie(raw.vie);
+		if (vie) o.vie = vie;
+		else delete o.vie;
 		if (o.type === 'Lieu mythique (Terra Incognita)') o.type = 'Autre';
 	}
 	if (kind === 'lieux' && (o.type === 'Lieu mythique (Terra Incognita)' || o.type === 'Monde mythique')) o.type = 'Terra Incognita';
@@ -304,6 +312,7 @@ export function prepareRegistre(source: RawRegistre | Registre | null): Registre
 				// Une séance supprimée ne garde pas ses notes avec elle.
 				rapides: objects(v2.rapides).map((n) => fill({ id: '', at: '', texte: '', seance: '' }, n)).map((n) => (played.has(n.seance) ? n : { ...n, seance: '' })),
 				tables: objects(v2.tables).map((t) => fill({ id: '', nom: '', entrees: '' }, t)),
+				barres: objects(v2.barres).map(prepareModel),
 				toile: Object.fromEntries(Object.entries(isObject(v2.toile) ? v2.toile : {}).filter(([, p]) => isObject(p) && Number.isFinite(p.x) && Number.isFinite(p.y))) as Registre['meta']['v2']['toile'],
 				carte: viewOf(v2.carte, 11),
 				cartePlan: viewOf(v2.cartePlan, 3),
@@ -435,7 +444,10 @@ export function nested<T extends { id: string }>(items: T[], parentOf: (item: T)
 /** Une copie, avec sa propre identité et une santé intacte. */
 export function copyEntity<K extends EntityKind>(e: Entities[K], kind: K, name: string): Entities[K] {
 	const copy = { ...structuredClone(e), id: newId(kind) };
-	if (kind === 'pnj') (copy as Pnj).antDegs = [];
+	if (kind === 'pnj') {
+		(copy as Pnj).antDegs = [];
+		if ((copy as Pnj).vie) healVie((copy as Pnj).vie!);
+	}
 	if (kind === 'scenes') (copy as Scene).faite = false;
 	// Deux frontières identiques se cacheraient l'une l'autre.
 	if (kind === 'lieux') Object.assign(copy, { contour: '', planContour: '' });
@@ -500,12 +512,18 @@ export const health = (p: Pnj) => Math.max(0, Math.min(60, Math.floor(num(p.antS
 export const POOLS = [['antPrim', 'Primaire'], ['antSec', 'Secondaire'], ['antDes', 'Désespoir']] as const;
 /** Nombre de dés écrit au début d'une réserve : « 9 », « 7 dés »… */
 export const poolSize = (v: string) => parseInt(v, 10) || 0;
-export const hasCombat = (p: Pnj) => !!(p.antArch || p.antDrive || p.antPrim || p.antSec || p.antDes || p.antSante || p.antDef || p.antInit || p.antNotes || p.antQual.length || p.antEcl.length);
+export const hasCombat = (p: Pnj) => !!(p.antArch || p.antDrive || p.antPrim || p.antSec || p.antDes || p.antSante || p.antDef || p.antInit || p.antNotes || p.vie?.on || p.antQual.length || p.antEcl.length);
 /** Un clic coche jusqu'à cette case ; sur la dernière cochée, il la décoche. */
 export function hit(p: Pnj, copy: number, box: number) {
 	const degs = Array.from({ length: copies(p) }, (_, i) => p.antDegs[i] ?? 0);
 	degs[copy] = degs[copy] === box + 1 ? box : box + 1;
 	p.antDegs = degs;
+}
+/** Une case de plus ou de moins. Les cases vides partent d'abord, et il en reste toujours une. */
+export function resize(p: Pnj, by: 1 | -1) {
+	const max = Math.max(1, Math.min(60, health(p) + by));
+	p.antDegs = p.antDegs.map((n) => Math.min(n, health(p), max));
+	p.antSante = `${max}`;
 }
 export const fighterName = (p: Pnj) => `${p.nom.trim() || 'PNJ'}${copies(p) > 1 ? ` ×${copies(p)}` : ''}`;
 export function applyArchetype(p: Pnj, a: Archetype) {
@@ -520,7 +538,8 @@ export function combatText(p: Pnj): string {
 		p.antPrim && `Réserve primaire (${p.antPrim})${p.antPrimUse && ` : ${p.antPrimUse}`}`,
 		p.antSec && `Réserve secondaire (${p.antSec})${p.antSecUse && ` : ${p.antSecUse}`}`,
 		p.antDes && `Réserve de désespoir : ${p.antDes}`,
-		[p.antSante && `Santé : ${p.antSante}`, p.antDef && `Défense : ${p.antDef}`, p.antInit && `Initiative : ${p.antInit}`].filter(Boolean).join(' · '),
+		[!p.vie?.on && p.antSante && `Santé : ${p.antSante}`, defenseOf(p) && `Défense : ${defenseOf(p)}`, initiativeOf(p) && `Initiative : ${initiativeOf(p)}`].filter(Boolean).join(' · '),
+		p.vie?.on && vieText(p.vie),
 		p.antQual.length && `Qualités : ${p.antQual.join(', ')}`,
 		p.antEcl.length && `Éclats : ${p.antEcl.join(', ')}`,
 		p.antNotes
@@ -551,7 +570,7 @@ export function textOf(e: object): string {
 	const walk = (v: unknown) => {
 		if (typeof v === 'string') parts.push(v);
 		else if (Array.isArray(v)) v.forEach(walk);
-		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'dans', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images', 'planLat', 'planLng', 'contour', 'planContour'].includes(k)) walk(x);
+		else if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!['id', 'lieu', 'dans', 'qui', 'quetes', 'scenes', 'xp', 'fiche', 'images', 'planLat', 'planLng', 'contour', 'planContour', 'active'].includes(k)) walk(x);
 	};
 	walk(e);
 	return plain(parts.join(' '));

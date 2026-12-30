@@ -2,7 +2,9 @@
 	import Health from './Health.svelte';
 	import Pools from './Pools.svelte';
 	import type { Campaign } from './campaign.svelte.ts';
+	import { removing } from '#lib/undoing.svelte.ts';
 	import { combatText, copies, plain, type Pnj } from './registre.ts';
+	import { defenseOf, detail, healVie, initiativeOf, isHurt } from './vie.ts';
 
 	/** Bloc de combat d'un PNJ, avec le texte des Qualités et des Éclats du Codex. */
 	let { c, p }: { c: Campaign; p: Pnj } = $props();
@@ -16,7 +18,14 @@
 		const at = (n: string) => [c.lists[list], c.lists.talents].flatMap((l) => l ?? []).find((r) => plain(r.nom) === plain(n));
 		return at(name) ?? at(name.replace(/\s*\([^)]*\)\s*$/, ''));
 	};
-	const FIGURES = [['antDef', 'Défense'], ['antInit', 'Initiative']] as const;
+	const figures = $derived([['Défense', defenseOf(p)], ['Initiative', initiativeOf(p)]]);
+	const hurt = $derived(p.vie?.on ? isHurt(p.vie) : p.antDegs.some(Boolean));
+	function heal() {
+		removing(c.editor, `les blessures de ${p.nom || 'ce PNJ'}`, () => {
+			if (p.vie?.on) healVie(p.vie);
+			else p.antDegs = [];
+		}, undefined, 'Soigné');
+	}
 	const text = (v: unknown) => (typeof v === 'string' && v !== '—' ? v : '');
 </script>
 
@@ -47,16 +56,17 @@
 		</div>
 	</div>
 	<p class="sub">{[p.antArch, copies(p) > 1 && `${copies(p)} exemplaires`, p.antLeg && `Légende ${p.antLeg}`, p.antDrive && `« ${p.antDrive} »`].filter(Boolean).join(' · ')}</p>
-	<div class="small"><Pools {c} {p} />{#each FIGURES as [key, label] (key)}{#if p[key]}<div class="stat">{label} <b>{p[key]}</b></div>{/if}{/each}</div>
+	<div class="small"><Pools {c} {p} />{#each figures as [label, value] (label)}{#if value}<div class="stat">{label} <b>{value}</b></div>{/if}{/each}</div>
 	{#if p.antPrimUse || p.antSecUse}<p class="sub">{[p.antPrimUse && `Primaire : ${p.antPrimUse}.`, p.antSecUse && `Secondaire : ${p.antSecUse}.`].filter(Boolean).join(' ')}</p>{/if}
 	<Health {p} title locked={c.archived} />
-	{#if p.antDegs.some(Boolean) && !c.archived}<button type="button" class="btn quiet heal" onclick={() => (p.antDegs = [])}>Tout soigner</button>{/if}
+	{#if !c.archived}
+		<div class="row">
+			{#if p.vie?.on}<button type="button" class="btn quiet" onclick={() => (p.vie!.on = false)}>Revenir à la barre simple</button>
+			{:else}<button type="button" class="btn" onclick={() => detail(p)}>Barre détaillée</button>{/if}
+			{#if hurt}<button type="button" class="btn quiet" onclick={heal}>Tout soigner</button>{/if}
+		</div>
+		{#if p.vie?.on}<p class="sub">Formes, Segments et cases se règlent avec « Modifier ».</p>{/if}
+	{/if}
 	{#if p.antQual.length || p.antEcl.length}<div class="two">{@render powers('Qualités', 'qualites', p.antQual)}{@render powers('Éclats', 'eclats', p.antEcl)}</div>{/if}
 	{#if p.antNotes}<p class="prose">{p.antNotes}</p>{/if}
 </section>
-
-<style>
-	.heal {
-		align-self: flex-start;
-	}
-</style>

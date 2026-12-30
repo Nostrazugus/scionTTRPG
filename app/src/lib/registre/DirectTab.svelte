@@ -11,6 +11,7 @@
 	import type { Campaign } from './campaign.svelte.ts';
 	import { conditions, levelText, wounds } from './pj.ts';
 	import { newId, titleOf } from './registre.ts';
+	import { defenseOf } from './vie.ts';
 
 	/** L'écran de la partie : combat, scène, groupe et notes. */
 	let { c, feed, sheetHref }: { c: Campaign; feed: RollFeed | null; sheetHref: (id: string) => string } = $props();
@@ -52,24 +53,25 @@
 					{#each track.slots as s (s.id)}
 						{const who = $derived(taker(track, s))}
 						{const npc = $derived(c.get('pnj', who.id))}
-						{const def = $derived(npc ? npc.antDef : c.pjs.find((p) => p.id === who.id)?.sheet.defense)}
+						{const def = $derived(npc ? defenseOf(npc) : c.pjs.find((p) => p.id === who.id)?.sheet.defense)}
 						<li class={[s.side, { on: s.id === track.current }]} aria-current={s.id === track.current || undefined}>
 							<b class="score">{s.score}</b>
 							{#if c.pictured}<Picture path={c.portrait(who.id)} name={who.name} size={48} />{/if}
 							<div class="stack">
 								{#if npc}<button type="button" class="go" onclick={() => c.go('pnj', npc.id)}>{who.name}</button>{:else}<span>{who.name}</span>{/if}
 								<span class="sub">{[s.side === 'pj' ? 'Joueur' : 'PNJ', npc?.antArch, def && `Défense ${def}`].filter(Boolean).join(' · ')}</span>
-								{#if npc}<Health p={npc} locked={c.archived} />{/if}
+								{#if npc && !npc.vie?.on}<Health p={npc} locked={c.archived} />{/if}
 							</div>
 							{#if npc}<div class="row pools"><Pools {c} p={npc} small /></div>{/if}
 							{#if s.id === track.current}<span class="chip gold">En cours</span>{/if}
+							{#if npc?.vie?.on}<div class="bar"><Health p={npc} locked={c.archived} /></div>{/if}
 						</li>
 					{/each}
 				</ol>
 				{#if !c.archived}
 					<p class="sub">Tension dépensée dans ce combat : {c.v2.depensee}. <button type="button" class="ask" aria-label="Comment marquer une blessure" aria-expanded={help} onclick={() => (help = !help)}>?</button></p>
 					<button type="button" class="btn quiet manage" onclick={() => c.openInitiative()}>Modifier la piste ou finir le combat</button>
-					{#if help}<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. Touche une réserve pour la lancer aux dés.</p>{/if}
+					{#if help}<p class="sub">Clique sur une case pour marquer une blessure : toi seul vois la santé des adversaires. « + » et « − » changent son nombre de cases. En barre détaillée, le bleu est l’Armure Dure, puis les blessures vont de la plus légère à la plus grave. Touche une réserve pour la lancer aux dés.</p>{/if}
 				{/if}
 			{:else}
 				<div class="head"><h2>Combat</h2>{#if !c.archived}<button type="button" class="btn" onclick={() => c.openInitiative()}>Préparer un combat</button>{/if}</div>
@@ -235,6 +237,12 @@
 			order: 1;
 			flex-basis: 100%;
 		}
+	}
+	/* Une barre détaillée prend toute la largeur, sous le nom. */
+	.bar {
+		order: 2;
+		flex: 1 0 100%;
+		min-width: 0;
 	}
 	.score {
 		min-width: 26px;
