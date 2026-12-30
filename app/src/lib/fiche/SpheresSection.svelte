@@ -9,6 +9,7 @@
 	import NameList from './NameList.svelte';
 	import { countDons, freeSpheres, powerKey, realmDons, sphereItems, spherePowers, str } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
+	import { removeAnswers } from './xp.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -46,7 +47,6 @@
 {#each items as item (item.key)}
 	{const info = $derived(lists.spheres?.find((s) => s.nom === item.name))}
 	{const view = $derived(spherePowers(d, lists, item.name))}
-	{const active = $derived(view.powers.find((p) => p.id === view.active))}
 	{const manual = $derived(item.kind === 'manual' ? d.spheres[item.index] : undefined)}
 	{#snippet pick()}
 		{#if manual}
@@ -78,11 +78,16 @@
 			{#if view.choice}
 				<div class="powers" role="group" aria-label="Pouvoir actif, {item.name}">
 					{#each view.powers as p (p.id)}
-						<button type="button" class={{ on: p.id === view.active }} aria-pressed={p.id === view.active} onclick={() => (d.sphereActivePower[item.name] = p.id)}>{p.label}</button>
+						<button type="button" class={{ on: view.actives.includes(p) }} aria-pressed={view.actives.includes(p)} onclick={() => (d.sphereActivePower[item.name] = p.id)}>{p.label}</button>
 					{/each}
 				</div>
 			{/if}
-			{#if active}<Entry closed name={active.label} power={powerKey('Sphère', item.name, active.label)} texts={[['', active.text], ['À propos de la Sphère', info?.description]]} />{/if}
+			{#each view.actives as active, i (active.id)}
+				{const drop = () => (d.spheresDeuxPouvoirs = d.spheresDeuxPouvoirs.filter((s) => s !== item.name))}
+				<Entry closed name={active.label} power={powerKey('Sphère', item.name, active.label)} texts={[['', active.text], ...(i ? [] : [['À propos de la Sphère', info?.description] as [string, unknown]])]}
+					what="le second pouvoir de {item.name}" onremove={i && d.spheresDeuxPouvoirs.includes(item.name) ? drop : undefined}
+					answers={() => removeAnswers(d, (e) => e.kind === 'pouvoirs' && e.sphere === item.name, drop)} />
+			{/each}
 			<div class="dons">
 				<NameList
 					bind:items={() => d.sphereDons[item.name] ?? [], (v) => (d.sphereDons[item.name] = v)}
@@ -91,6 +96,7 @@
 					codex={['dons', 'sphere']}
 					label={(r) => `${r.nom}${MARK[str(r.corrompu)] ?? ''}`}
 					facts={FACTS}
+					answers={(nom, act) => removeAnswers(d, (e) => e.kind === 'don' && e.sphere === item.name && e.nom === nom, act)}
 				/>
 			</div>
 		{/if}

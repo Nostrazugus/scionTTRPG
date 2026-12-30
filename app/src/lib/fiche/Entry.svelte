@@ -5,6 +5,7 @@
 	import { str } from './powers.ts';
 	import RemoveButton from './RemoveButton.svelte';
 	import Star from './Star.svelte';
+	import type { Answer } from './xp.ts';
 
 	/** Une ligne de pouvoir : nom (ou liste de choix), coût et durée toujours visibles, description dépliable. */
 	interface Props {
@@ -25,10 +26,12 @@
 		/** Ce que le bouton supprime ; sans lui, pas de bouton. */
 		what?: string;
 		onremove?: () => void;
+		/** Plusieurs façons de le supprimer (voir RemoveButton). */
+		answers?: () => Answer[] | undefined;
 		/** Description repliée au départ (textes de référence). */
 		closed?: boolean;
 	}
-	let { name, tag, head, facts = [], texts = [], children, codex, power, what = name, onremove, closed = false }: Props = $props();
+	let { name, tag, head, facts = [], texts = [], children, codex, power, what = name, onremove, answers, closed = false }: Props = $props();
 
 	const line = $derived(facts.filter(([, v]) => str(v)));
 	const body = $derived(texts.filter(([, v]) => str(v)));
@@ -43,7 +46,7 @@
 		{#if head}<div class="choose">{@render head()}</div>{:else}<h3>{name}{#if tag}<span>{tag}</span>{/if}</h3>{/if}
 		{#if codex}<CodexLink tab={codex[0]} within={codex[1]} {name} />{/if}
 		{#if power}<Star {power} {name} />{/if}
-		{#if onremove}<RemoveButton {what} {onremove} />{/if}
+		{#if onremove}<RemoveButton {what} {onremove} {answers} />{/if}
 	</div>
 	{@render children?.()}
 	{#if body.length}

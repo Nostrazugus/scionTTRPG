@@ -43,6 +43,7 @@ export function ownedEntries(codex: Codex, d: FicheData): Set<string> {
 		addTalents(v);
 	}
 	for (const g of rows<{ vocation?: Vocation }>(d.guides)) addTalents(g.vocation);
+	for (const t of rows<{ vocation?: string; nom?: string }>(d.talentsAchetes)) add('talents', t, t.vocation);
 	for (const t of rows<Named>(d.talentsEchelle)) add('talents', t);
 	for (const t of rows<{ voie?: string; nom?: string }>(d.talentsSurnatAjoutes)) add('surnat', t, t.voie);
 

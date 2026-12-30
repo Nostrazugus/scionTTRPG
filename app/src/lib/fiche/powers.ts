@@ -102,7 +102,7 @@ export interface PowerView {
 	text: string;
 }
 /** Pouvoirs d'une Sphère et celui qui est actif. Un seul pouvoir possible : rien à choisir. */
-export function spherePowers(d: Sheet, lists: Lists, name: string): { powers: PowerView[]; active: SpherePower; choice: boolean } {
+export function spherePowers(d: Sheet, lists: Lists, name: string): { powers: PowerView[]; active: SpherePower; actives: PowerView[]; choice: boolean } {
 	const s = lists.spheres?.find((x) => x.nom === name);
 	const all: PowerView[] = [
 		{ id: 'inne', label: 'Pouvoir Inné', text: str(s?.pouvoirInne) },
@@ -114,7 +114,10 @@ export function spherePowers(d: Sheet, lists: Lists, name: string): { powers: Po
 	const choice = powers.length > 1 && !s?.pantheon && !name.startsWith('Denizen');
 	const wanted = d.sphereActivePower[name];
 	const active = choice && powers.some((p) => p.id === wanted) ? wanted : (powers[0]?.id ?? 'inne');
-	return { powers, active, choice };
+	// Le second pouvoir, débloqué avec de l'XP, s'ajoute au premier.
+	const both = choice && d.spheresDeuxPouvoirs.includes(name);
+	const actives = powers.filter((p) => p.id === active || (both && p.id !== 'conscient'));
+	return { powers, active, actives, choice: choice && actives.length < powers.length };
 }
 
 const chosen = (dons: unknown) => rows(dons).filter((x) => x.nom).length;
@@ -168,7 +171,7 @@ export const immortalOf = (lists: Lists, vocation: string) => (nom: string) => !
 /** Talents des emplacements ouverts d'une Vocation. */
 export const openTalents = (v: Vocation, lists: Lists) => (v.name ? openTalentSlots(v, immortalOf(lists, v.name)).map((i) => v.talents[i]).filter(Boolean) : []);
 
-/** Talents apportés par les Vocations (celles du personnage, puis celles de ses Guides) et par les Royaumes. */
+/** Talents apportés par les Vocations (celles du personnage, puis celles de ses Guides), par l'XP et par les Royaumes. */
 export function linkedTalents(d: Sheet, lists: Lists): { nom: string; group: string; from: string; section: string; surnat: boolean }[] {
 	const own = d.vocations.flatMap((v) => openTalents(v, lists).map((nom) => ({ nom, group: v.name, from: '', section: 'chemins-vocations', surnat: false })));
 	const guides = d.guides.flatMap((g, i) => openTalents(g.vocation, lists).map((nom) => ({ nom, group: g.vocation.name, from: numbered('Guide', i, g.nom), section: 'guides', surnat: false })));
@@ -177,7 +180,8 @@ export function linkedTalents(d: Sheet, lists: Lists): { nom: string; group: str
 			? [{ nom: str(r.talentNom), group: str(r.talentGroupe), from: numbered('Royaume', i, r.nom), section: 'royaumes', surnat: r.talentType === 'voie' }]
 			: []
 	);
-	return [...own, ...guides, ...royaumes];
+	const bought = d.talentsAchetes.map((t) => ({ nom: t.nom, group: t.vocation, from: '', section: 'achat', surnat: false }));
+	return [...own, ...bought, ...guides, ...royaumes];
 }
 /** Dons apportés par les Royaumes. */
 export const realmDons = (d: Sheet) =>
@@ -216,8 +220,7 @@ export function allPowers(d: Sheet, lists: Lists): Power[] {
 	for (const { name } of sphereItems(d, lists)) {
 		if (!name) continue;
 		const view = spherePowers(d, lists, name);
-		const active = view.powers.find((p) => p.id === view.active);
-		if (active) add('Sphère', name, active.label, undefined, [active.text]);
+		for (const active of view.actives) add('Sphère', name, active.label, undefined, [active.text]);
 		for (const { nom } of d.sphereDons[name] ?? []) add('Don', name, nom, find('dons', nom, 'sphere', name));
 	}
 	for (const r of realmDons(d)) add('Don', r.sphere, r.nom, find('dons', r.nom, 'sphere', r.sphere));

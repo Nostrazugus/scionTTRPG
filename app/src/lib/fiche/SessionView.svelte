@@ -6,6 +6,7 @@
 	import { DEED_STATES, deeds, virtueAxes } from './deeds.ts';
 	import { TRAITS, traitName, traitValue, type Trait } from './dice.ts';
 	import { tray } from './dice.svelte.ts';
+	import { specsOf } from './effects.ts';
 	import type { SheetEditor } from './editor.svelte.ts';
 	import HealthTrack from './HealthTrack.svelte';
 	import { allPowers } from './powers.ts';
@@ -47,7 +48,7 @@
 		{#each TRAITS[kind] as t (t.key)}
 			{const v = $derived(traitValue(d, t))}
 			<button type="button" class={{ on: chosen(t), zero: !v }} onclick={() => tray.pick(t)}>
-				<span>{traitName(t)}{#if t.kind === 'comp' && d.comp[t.key].spec}<small>{d.comp[t.key].spec}</small>{/if}</span><b>{v}</b>
+				<span>{traitName(t)}{#if t.kind === 'comp' && specsOf(d.comp[t.key]).length}<small>{specsOf(d.comp[t.key]).join(', ')}</small>{/if}</span><b>{v}</b>
 			</button>
 		{/each}
 	</div>

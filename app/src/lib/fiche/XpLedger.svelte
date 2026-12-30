@@ -5,8 +5,8 @@
 	import type { SheetEditor } from './editor.svelte.ts';
 	import { blocs } from './folds.svelte.ts';
 	import RemoveButton from './RemoveButton.svelte';
-	import { APPROCHES, ATTR_NAMES, COMPETENCES } from './sheet.ts';
-	import { canRaise, changeApproche, gain, prices, raise, refund, removeGain, spend, traitLevel, undetailed, undetailedGains, xpLeft, type Raised } from './xp.ts';
+	import { buy, complete, explain, form, natureLabel, offers, OTHER, type Form } from './purchases.ts';
+	import { gain, refund, refundAnswers, removeGain, undetailed, undetailedGains, xpLeft } from './xp.ts';
 
 	/** Gains et dépenses d'XP, chacun repliable, et de quoi en ajouter. */
 	interface Props {
@@ -16,33 +16,41 @@
 	let { editor, lists }: Props = $props();
 	const d = $derived(editor.data);
 
-	const list = $derived(prices(lists));
-	let nature = $state('');
-	let target = $state('');
-	let detail = $state('');
-	const price = $derived(list.find((p) => p.nature === nature));
+	const list = $derived(offers(d, lists));
+	const blank = { nature: '', first: '', second: '', text: '', pourquoi: '' };
+	const pick = $state({ ...blank });
+	/** Coût saisi : dépense « Autre », ou XP déjà dépensée à détailler. */
+	let typed = $state<number | null>(null);
+	/** Le formulaire détaille de l'XP déjà dépensée, sans rien acheter. */
+	let detailing = $state(false);
+	const price = $derived(list.find((p) => p.nature === pick.nature));
 	const left = $derived(xpLeft(d));
 	const rest = $derived(undetailed(d));
+	const free = $derived(detailing || pick.nature === OTHER);
+	const cost = $derived(free ? Math.floor(typed ?? 0) : (price?.cost ?? 0));
+	const asked = $derived<Form>(detailing ? { text: { label: 'Quoi ?', placeholder: 'Ce que tu avais acheté', required: false } } : form(d, lists, pick.nature, pick.first));
+	const ready = $derived(!!pick.nature && (detailing ? cost >= 1 && cost <= rest : cost >= 0 && cost <= left && (!free || typed !== null)) && complete(asked, { ...pick, cost }));
 
-	const kind = $derived(({ Attribut: 'attr', Compétence: 'comp' } as Record<string, Raised['kind']>)[nature]);
-	const traits = $derived((kind === 'attr' ? Object.entries(ATTR_NAMES) : kind === 'comp' ? COMPETENCES : []).map(([key, name]) => {
-		const t = { kind, key };
-		const level = traitLevel(d, t);
-		return { value: key, label: canRaise(d, t) ? `${name}, de ${level} à ${level + 1}` : `${name}, au maximum`, disabled: !canRaise(d, t) };
-	}));
-	const targets = $derived(kind ? traits : nature === 'Approche Favorite' ? APPROCHES.map((a) => ({ value: a.key, label: a.name, disabled: a.key === d.approche })) : null);
-	const ready = $derived(!!price && price.cost <= left && (!targets || !!target));
-
-	function buy() {
-		if (!price) return;
-		const { cost } = price;
-		if (kind) editor.notice = raise(d, { kind, key: target }, cost);
-		else {
-			if (targets) changeApproche(d, target, cost);
-			else spend(d, { nature, detail: detail.trim(), cout: cost });
-			editor.notice = `${nature} : ${cost} XP dépensés, il en reste ${xpLeft(d)}.`;
+	function choose(nature: string) {
+		Object.assign(pick, { ...blank, nature, pourquoi: pick.pourquoi });
+		const known = list.find((p) => p.nature === nature)?.cost;
+		typed = detailing && known ? Math.min(known, rest) : null;
+	}
+	function mode(on: boolean) {
+		detailing = on;
+		Object.assign(pick, blank);
+		typed = null;
+	}
+	function confirm() {
+		if (!ready) return;
+		if (detailing) {
+			explain(d, { ...pick, cost });
+			editor.notice = `${cost} XP détaillés, ton total n’a pas changé.`;
+			mode(undetailed(d) > 0);
+		} else {
+			editor.notice = buy(d, { ...pick, cost });
+			mode(false);
 		}
-		nature = target = detail = '';
 	}
 	let gainLabel = $state('');
 	let gained = $state<number | null>(null);
@@ -96,36 +104,52 @@
 			{#each d.xpDepenses as x (x.id)}
 				<li>
 					<span class="date">{day(x.date)}</span>
-					<span class="what"><b>{x.nature}</b>{#if x.detail}<span>{x.detail}</span>{/if}</span>
+					<span class="what"><b>{x.nature}</b>{#if x.detail}<span>{x.detail}</span>{/if}{#if x.pourquoi}<em>{x.pourquoi}</em>{/if}</span>
 					<span class="cost">{x.cout} XP</span>
-					<RemoveButton said={x.nature} what="{x.nature} et reprendre {x.cout} XP" onremove={() => refund(d, x)} />
+					<RemoveButton said={x.nature} what="{x.nature} et reprendre {x.cout} XP" onremove={() => refund(d, x)} answers={() => refundAnswers(d, x)} />
 				</li>
 			{/each}
 			{#if rest}
-				<li><span class="date"></span><span class="what"><span>Déjà dépensés, sans détail</span></span><span class="cost">{rest} XP</span></li>
+				<li><span class="date"></span><span class="what"><span>Déjà dépensés, sans détail</span></span><span class="cost">{rest} XP</span>
+					{#if !detailing}<button type="button" class="btn detail edit-only" onclick={() => mode(true)}>Détailler</button>{/if}</li>
 			{/if}
 		</ul>
 	{:else}
 		<p class="hint">Aucune dépense pour l’instant.</p>
 	{/if}
 
-	{#if list.length}
-		<div class="buy edit-only">
-			<div class="field">
-				Nouvelle dépense
-				<Choice label="Nouvelle dépense" value={nature} options={list.map((p) => ({ value: p.nature, label: `${p.nature} — ${p.cost} XP` }))} placeholder="— Améliorer quoi ? —" accent onpick={(v) => { nature = v; target = ''; }} />
-			</div>
-			{#if price}
-				{#if targets}
-					<div class="field">Lequel ? <Choice label="{nature} à améliorer" value={target} options={targets} onpick={(v) => (target = v)} /></div>
-				{:else}
-					<label class="field">Précision <input type="text" bind:value={detail} placeholder="Nom, facultatif" /></label>
-				{/if}
-				<button type="button" class="btn primary" disabled={!ready} onclick={buy}>Dépenser {price.cost} XP</button>
-				<p class="hint">{price.text}. {left >= price.cost ? `Il te restera ${left - price.cost} XP.` : `Il te manque ${price.cost - left} XP.`}</p>
-			{/if}
+	<div class="buy edit-only">
+		<div class="field">
+			{detailing ? 'Dépense déjà payée' : 'Nouvelle dépense'}
+			<Choice label={detailing ? 'Dépense déjà payée' : 'Nouvelle dépense'} value={pick.nature} accent onpick={choose}
+				options={[...list.map((p) => ({ value: p.nature, label: `${natureLabel(p.nature)} — ${p.cost} XP` })), { value: OTHER, label: `${OTHER} — coût libre` }]}
+				placeholder={detailing ? '— À quoi a-t-elle servi ? —' : '— Améliorer quoi ? —'} />
 		</div>
-	{/if}
+		{#if pick.nature}
+			{#if asked.first}
+				<div class="field">
+					{asked.first.label}
+					{#if asked.first.options.length}
+						<Choice label={asked.first.label} value={pick.first} options={asked.first.options} onpick={(v) => { pick.first = v; pick.second = ''; }} />
+					{:else}<span class="hint">{asked.first.empty}</span>{/if}
+				</div>
+			{/if}
+			{#if asked.second}<div class="field">{asked.second.label} <Choice label={asked.second.label} value={pick.second} options={asked.second.options} onpick={(v) => (pick.second = v)} /></div>{/if}
+			{#if asked.text}<label class="field">{asked.text.label} <input type="text" bind:value={pick.text} placeholder={asked.text.placeholder} /></label>{/if}
+			{#if free}<label class="field">Coût en XP <input type="number" min={detailing ? 1 : 0} max={detailing ? rest : left} inputmode="numeric" bind:value={typed} placeholder="0" /></label>{/if}
+			<label class="field">Pourquoi ? <input type="text" bind:value={pick.pourquoi} placeholder="Entraînement, séance, leçon… (facultatif)" /></label>
+		{/if}
+		{#if pick.nature || detailing}
+			<div class="go">
+				{#if pick.nature}<button type="button" class="btn primary" disabled={!ready} onclick={confirm}>{detailing ? 'Ajouter ce détail' : `Dépenser ${cost} XP`}</button>{/if}
+				{#if detailing}<button type="button" class="btn" onclick={() => mode(false)}>Terminer</button>{/if}
+			</div>
+			<p class="hint">
+				{#if detailing}{rest} XP déjà dépensés restent à détailler. Ni ton total ni ta fiche ne changent.
+				{:else}{price ? `${price.text}. ` : ''}{left >= cost ? `Il te restera ${left - cost} XP.` : `Il te manque ${cost - left} XP.`}{/if}
+			</p>
+		{/if}
+	</div>
 {/snippet}
 
 <div>
@@ -199,6 +223,17 @@
 	.what span {
 		color: var(--sub);
 	}
+	em {
+		flex-basis: 100%;
+		font-size: 0.875rem;
+		color: var(--sub);
+	}
+	.go {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
 	b {
 		font-weight: 500;
 		color: var(--text);
@@ -236,6 +271,9 @@
 			padding-block: 6px;
 		}
 		.date {
+			grid-column: 1 / -1;
+		}
+		li :global(.ask) {
 			grid-column: 1 / -1;
 		}
 		.date:empty {

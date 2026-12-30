@@ -1,3 +1,4 @@
+import { specsOf } from './effects.ts';
 import { APPROCHES, ATTR_NAMES, COMPETENCES, type Sheet } from './sheet.ts';
 
 /** Ce qu'on additionne pour former la réserve : une Compétence ou un Attribut. */
@@ -107,8 +108,7 @@ export function specialtiesOf(d: Sheet, slots: (Trait | null)[]): { name: string
 	const used = (key: string) => slots.some((t) => t?.kind === 'comp' && t.key === key);
 	const found = new Map<string, string[]>();
 	for (const { key } of TRAITS.comp.toSorted((a, b) => Number(used(b.key)) - Number(used(a.key)))) {
-		const name = d.comp[key].spec?.trim();
-		if (name) found.set(name, [...(found.get(name) ?? []), traitName({ kind: 'comp', key })]);
+		for (const name of specsOf(d.comp[key])) found.set(name, [...(found.get(name) ?? []), traitName({ kind: 'comp', key })]);
 	}
 	return [...found].map(([name, comps]) => ({ name, comps }));
 }
