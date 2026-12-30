@@ -16,14 +16,14 @@ const TOP: Record<string, string> = {
 	titres: 'Titre Légendaire', attr: '', comp: '', chemins: '', vocations: 'Vocation', conditions: 'Condition', echelles: 'Échelle',
 	xpDepenses: 'Dépense d’XP', xpGains: 'Gain d’XP', jetsFavoris: 'Jet favori', pouvoirsSeance: 'Pouvoirs du Mode séance',
 	formes: 'Forme', armes: 'Arme', armures: 'Armure', contacts: 'Contact', actesPasses: 'Acte passé', notesBlocs: 'Note',
-	talentsSurnatAjoutes: 'Talent surnaturel', talentSkillChoices: 'Compétence du Talent', talentsEchelle: 'Talent d’Échelle', cascades: 'Cascade',
+	talentsSurnatAjoutes: 'Talent surnaturel', talentsAchetes: 'Talent acheté', spheresDeuxPouvoirs: 'Sphères aux deux pouvoirs', talentSkillChoices: 'Compétence du Talent', talentsEchelle: 'Talent d’Échelle', cascades: 'Cascade',
 	spheres: 'Sphère', sphereDons: 'Dons de la Sphère', sphereActivePower: 'Pouvoir actif de la Sphère', dominionSpheres: 'Dominion de la Sphère', miraclesPersonnels: 'Miracle',
 	magieSignatureSorts: 'Sort de signature', magiesDraconiques: 'Magie Draconique', transformationsDraconiques: 'Transformation Draconique',
 	domainesChoisis: 'Domaine', techniquesChoisies: 'Technique', rituels: 'Rituel'
 };
 const PART: Record<string, string> = {
 	nom: 'nom', name: 'nom', effet: 'effet', resolution: 'résolution', check: 'cochée', condCheck: 'Condition cochée', condNom: 'Condition', condDesc: 'effet de la Condition', condResolution: 'résolution de la Condition',
-	v: 'points', spec: 'spécialité', level: 'niveau', niveau: 'niveau', talents: 'Talents', priorite: 'priorité', comp1: 'Compétence 1', comp2: 'Compétence 2', comp3: 'Compétence 3',
+	v: 'points', spec: 'spécialité', specs: 'autres spécialités', pourquoi: 'pourquoi', level: 'niveau', niveau: 'niveau', talents: 'Talents', priorite: 'priorité', comp1: 'Compétence 1', comp2: 'Compétence 2', comp3: 'Compétence 3',
 	equipe: 'équipée', portee: 'portée', etiquettes: 'étiquettes', titre: 'titre', texte: 'texte', type: 'type', cout: 'coût', statut: 'issue', legende: 'Légende', rencontre: 'rencontre',
 	lienType: 'lien', lienNiveau: 'niveau du lien', lienDestin: 'Lien du Destin', lienDestinNiveau: 'niveau du Lien du Destin', lienDestinNom: 'nom du Lien du Destin',
 	checked: 'case', count: 'cases', casesBonus: 'cases en plus', penalite: 'pénalité', theme: 'thème', date: 'date', detail: 'détail', montant: 'montant', etapes: 'étapes', spheres: 'Sphères', sorts: 'sorts'

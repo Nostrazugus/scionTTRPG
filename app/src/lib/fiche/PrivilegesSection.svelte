@@ -14,6 +14,7 @@
 	import { COMPETENCES, NEW_PRIVILEGE, newId, type Privilege, type PrivilegeKind, type Privileges } from './sheet.ts';
 	import SphereSlots from './SphereSlots.svelte';
 	import VocationField from './VocationField.svelte';
+	import { removeAnswers } from './xp.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -222,7 +223,7 @@
 {#each items as p, i (p)}
 	{#snippet head()}
 		<input class="plain name" type="text" bind:value={p.nom} placeholder="Nom {def.one === 'Guide' || def.one === 'Disciple' || def.one === 'Royaume' || def.one === 'Sanctuaire' ? 'du' : 'de la'} {def.one}" aria-label="Nom, {def.one} {i + 1}" />
-		<RemoveButton what={p.nom || def.this} onremove={() => remove(p)} />
+		<RemoveButton what={p.nom || def.this} onremove={() => remove(p)} answers={() => removeAnswers(d, (e) => e.kind === 'privilege' && !!p.id && e.id === p.id, () => remove(p))} />
 	{/snippet}
 	<Bloc id="{kind}-{p.nom || i}" title={p.nom || def.fresh} {head} resume={summary(p)}>
 		<div class="numbers">

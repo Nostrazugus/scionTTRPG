@@ -1,3 +1,4 @@
+import { specsOf } from '../fiche/effects.ts';
 import { ATTR_NAMES, COMPETENCES, prepareSheet, SANTE, type Dot, type Sheet } from '#lib/fiche/sheet.ts';
 import { deedState, segmentSize } from '#lib/fiche/rules.ts';
 import { characterName, levels, parentage, RANG_LABELS } from '#lib/fiche/types.ts';
@@ -71,6 +72,6 @@ export const conditions = (d: Sheet) => d.conditions.filter((c) => c.name && c.c
 
 const dots = (v: Dot[]) => v.filter(Boolean).length;
 export const attributes = (d: Sheet) => Object.entries(ATTR_NAMES).map(([key, name]) => ({ name, dots: dots(d.attr[key]) }));
-export const skills = (d: Sheet) => COMPETENCES.map(([key, name]) => ({ name, dots: dots(d.comp[key].v), spec: d.comp[key].spec })).filter((c) => c.dots || c.spec);
+export const skills = (d: Sheet) => COMPETENCES.map(([key, name]) => ({ name, dots: dots(d.comp[key].v), spec: specsOf(d.comp[key]).join(', ') })).filter((c) => c.dots || c.spec);
 export const playerNotes = (d: Sheet) => d.notesBlocs.filter((n) => n.texte?.trim());
 export const stats = (d: Sheet) => (['defense', 'initiative', 'mouvement'] as const).map((k) => ({ label: { defense: 'Défense', initiative: 'Initiative', mouvement: 'Mouvement' }[k], value: d[k] })).filter((x) => x.value !== '' && x.value !== 0);

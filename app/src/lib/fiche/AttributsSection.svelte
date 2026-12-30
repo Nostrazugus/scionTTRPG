@@ -4,11 +4,13 @@
 	import DotLegend from './DotLegend.svelte';
 	import Dots from './Dots.svelte';
 	import type { SheetEditor } from './editor.svelte.ts';
+	import { specsOf } from './effects.ts';
+	import RemoveButton from './RemoveButton.svelte';
 	import RollName from './RollName.svelte';
 	import { applyChemins, cheminGaps, cheminPoints, cheminSources, nextDot, setApproche } from './rules.ts';
 	import { APPROCHES, ATTR_NAMES, COMPETENCES, type Dot } from './sheet.ts';
 
-	import { canRaise, costOf, raise, xpLeft, type Raised } from './xp.ts';
+	import { canRaise, costOf, raise, removeAnswers, xpLeft, type Raised } from './xp.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -41,7 +43,7 @@
 			const fixed = count(c.cheminLocked.map(Number) as Dot[]);
 			const own = c.v.filter((v, i) => v && !c.cheminLocked[i]).length;
 			if (!fixed && !own) return [];
-			return [{ label: c.spec ? `${name} (${c.spec})` : name, value: fixed + own, strong: true, color: own ? 'var(--acc2)' : 'var(--bad)' }];
+			return [{ label: specsOf(c).length ? `${name} (${specsOf(c).join(', ')})` : name, value: fixed + own, strong: true, color: own ? 'var(--acc2)' : 'var(--bad)' }];
 		})
 	);
 </script>
@@ -123,6 +125,16 @@
 				{:else}
 					<button type="button" class="more edit-only" aria-label="Ajouter une Spécialité en {name}" onclick={() => (writing[(asked = key)] = true)}>+ Spécialité</button>
 				{/if}
+				{#each c.specs ?? [] as spec, i (i)}
+					{const drop = () => c.specs!.splice(i, 1)}
+					<div class="extra">
+						<input class="plain" type="text" bind:value={c.specs![i]} placeholder="Spécialité" aria-label="Spécialité {i + 2}, {name}" />
+						<RemoveButton what={spec || 'cette Spécialité'} onremove={drop} answers={() => removeAnswers(d, (e) => e.kind === 'spec' && e.key === key && e.nom === spec.trim(), drop)} />
+					</div>
+				{/each}
+				{#if c.spec && (c.specs ?? []).every((s) => s.trim())}
+					<button type="button" class="more edit-only" aria-label="Ajouter une autre Spécialité en {name}" onclick={() => (c.specs = [...(c.specs ?? []), ''])}>+ Autre Spécialité</button>
+				{/if}
 				{@render buy({ kind: 'comp', key }, name)}
 			</div>
 		{/each}
@@ -201,6 +213,15 @@
 	}
 	.comp .plain {
 		grid-column: 2 / -1;
+	}
+	.extra {
+		grid-column: 2 / -1;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		margin-top: 6px;
+	}
+	.extra .plain {
+		grid-column: auto;
 	}
 	.more {
 		grid-column: 2;

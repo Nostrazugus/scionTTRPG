@@ -6,6 +6,7 @@
 	import Entry from './Entry.svelte';
 	import { codexOption, powerKey } from './powers.ts';
 	import { COMPETENCES } from './sheet.ts';
+	import { removeAnswers } from './xp.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -29,6 +30,7 @@
 			facts={[['Coût', row?.cout]]}
 			texts={[['', row?.description], ['Transformation', row?.transformation]]}
 			onremove={() => d.transformationsDraconiques.splice(i, 1)}
+			answers={() => removeAnswers(d, (e) => e.kind === 'transformation' && e.nom === t.nom, () => d.transformationsDraconiques.splice(i, 1))}
 		>
 			{#snippet head()}
 				<Choice label="Transformation {i + 1}" value={t.nom} {options} placeholder="— Transformation —" onpick={(nom) => (t.nom = nom)} />

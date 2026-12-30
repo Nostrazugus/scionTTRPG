@@ -8,6 +8,7 @@
 	import NameList from './NameList.svelte';
 	import { byText, codexOption, knownVocations, linkedTalents, powerKey } from './powers.ts';
 	import { COMPETENCES } from './sheet.ts';
+	import { removeAnswers } from './xp.ts';
 
 	interface Props {
 		editor: SheetEditor;
@@ -26,6 +27,8 @@
 	const info = (t: { nom: string; group: string; surnat: boolean }) =>
 		t.surnat ? lists.talentsSurnat?.find((x) => x.nom === t.nom && x.voie === t.group) : lists.talents?.find((x) => x.nom === t.nom && x.vocation === t.group);
 
+	const drop = (t: { nom: string; group: string }) => (d.talentsAchetes = d.talentsAchetes.filter((x) => x.nom !== t.nom || x.vocation !== t.group));
+
 	const voies = $derived([...new Set((lists.talentsSurnat ?? []).map((t) => String(t.voie)))].sort(byText).map((value) => ({ value })));
 	const ofVoie = (voie: string) =>
 		(lists.talentsSurnat ?? []).filter((t) => t.voie === voie).map((t) => codexOption(t));
@@ -43,6 +46,8 @@
 		power={powerKey('Talent', t.group, t.nom)}
 		facts={[['Coût', row?.cout], ['Choc de Volontés', row?.chocVolonte]]}
 		texts={[['', row?.description]]}
+		onremove={t.section === 'achat' ? () => drop(t) : undefined}
+		answers={() => removeAnswers(d, (e) => e.kind === 'talent' && e.vocation === t.group && e.nom === t.nom, () => drop(t))}
 	>
 		{#if row?.competenceTalentueuse === 'Oui' || d.talentSkillChoices[t.nom]}
 			<div class="field skill">

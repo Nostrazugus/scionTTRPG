@@ -12,6 +12,8 @@ export interface Skill {
 	v: Dot[];
 	check: boolean;
 	spec: string;
+	/** Spécialités en plus de la première. */
+	specs?: string[];
 	/** Points donnés par un Chemin : non modifiables. */
 	cheminLocked: boolean[];
 	/** Points du joueur poussés au-delà du cinquième par un Chemin : ils reviennent quand la place se libère. */
@@ -133,6 +135,8 @@ export type SpherePower = 'inne' | 'epicentre' | 'conscient';
 /** Pouvoirs et Sorcellerie : des listes que le joueur allonge à la main. */
 export interface Powers {
 	talentsSurnatAjoutes: { voie: string; nom: string }[];
+	/** Talents de Vocation payés en XP, en plus de ceux des niveaux. */
+	talentsAchetes: { vocation: string; nom: string }[];
 	/** Compétence choisie pour un Talent « Compétence talentueuse », par nom de Talent. */
 	talentSkillChoices: Record<string, string>;
 	talentsEchelle: Named[];
@@ -141,6 +145,8 @@ export interface Powers {
 	/** Dons choisis, par Sphère. */
 	sphereDons: Record<string, Named[]>;
 	sphereActivePower: Record<string, SpherePower>;
+	/** Sphères dont le Pouvoir Inné et l'Épicentre sont actifs ensemble. */
+	spheresDeuxPouvoirs: string[];
 	dominionSpheres: Record<string, { active: boolean; cascadeRefs: (string | null)[] }>;
 	miraclesPersonnels: { nom: string; type: string; effet: string }[];
 	magieSignatureSorts: Named[];
@@ -190,6 +196,15 @@ const DEFAULTS = {
 	vertuAxisDivin: 0, vertuAxisTitan: 0, vertuAxisMythos: 0, rememorationAxis: 0,
 	approche: ''
 };
+/** Ce qu'un achat a posé sur la fiche, hors points et Approche : de quoi le retrouver pour le reprendre. */
+export type Effect =
+	| { kind: 'spec'; key: string; nom: string }
+	| { kind: 'talent'; vocation: string; nom: string }
+	/** `neuf` : l'achat a créé le Privilège ; sinon, il l'a monté d'un niveau. */
+	| { kind: 'privilege'; sorte: PrivilegeKind; id: string; nom: string; neuf?: boolean }
+	| { kind: 'transformation'; nom: string }
+	| { kind: 'don'; sphere: string; nom: string }
+	| { kind: 'pouvoirs'; sphere: string };
 /** Une amélioration payée en XP ; `trait` : l'Attribut ou la Compétence qui a gagné un point. */
 export interface XpExpense {
 	id: string;
@@ -201,6 +216,10 @@ export interface XpExpense {
 	trait?: { kind: 'attr' | 'comp'; key: string };
 	/** Changement d'Approche : l'ancienne et la nouvelle. */
 	approche?: { de: string; vers: string };
+	effet?: Effect;
+	pourquoi?: string;
+	/** Détaille de l'XP déjà comptée dans le total dépensé. */
+	deja?: boolean;
 }
 /** De l'XP gagnée ; `label` : « Séance 12 ». */
 export interface XpGain {
@@ -358,6 +377,8 @@ export function prepareSheet(raw: FicheData | null | undefined, fallbackName?: s
 	for (const key of maps) if (!isObject(out[key])) (out as Record<string, unknown>)[key] = {};
 	const named = () => ({ nom: '' });
 	out.talentsSurnatAjoutes = complete(d.talentsSurnatAjoutes, () => ({ voie: '', nom: '' }));
+	out.talentsAchetes = complete(d.talentsAchetes, () => ({ vocation: '', nom: '' }));
+	out.spheresDeuxPouvoirs = (Array.isArray(d.spheresDeuxPouvoirs) ? d.spheresDeuxPouvoirs : []).filter((x) => typeof x === 'string');
 	out.talentsEchelle = complete(d.talentsEchelle, named);
 	out.cascades = complete<Cascade>(d.cascades, () => ({ id: newId('casc'), nom: '', type: '', cout: '', effet: '' }));
 	out.spheres = complete(d.spheres, () => ({ name: '', theme: '', source: '' }));

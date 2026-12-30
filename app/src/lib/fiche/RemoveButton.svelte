@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getRemover } from '#lib/undoing.svelte.ts';
+	import type { Answer } from './xp.ts';
 
 	/** Suppression en deux temps, sans fenêtre : le bouton demande confirmation sur place. */
 	interface Props {
@@ -7,15 +8,19 @@
 		/** Pour le message « Supprimé : … », si « what » dit plus que le nom. */
 		said?: string;
 		onremove: () => void;
+		/** Plusieurs réponses possibles, au lieu du seul « Supprimer » ; lues quand on touche ✕. */
+		answers?: () => Answer[] | undefined;
 	}
-	let { what, said = what, onremove }: Props = $props();
+	let { what, said = what, onremove, answers }: Props = $props();
 	const remove = getRemover();
 	let asking = $state(false);
 </script>
 
 {#if asking}
 	<span class="ask">
-		<button type="button" class="yes" onclick={() => remove(said, onremove)}>Supprimer</button>
+		{#each answers?.() ?? [{ label: 'Supprimer', act: onremove } as Answer] as a (a.label)}
+			<button type="button" class="yes" onclick={() => { asking = false; remove(said, a.act, a.said); }}>{a.label}</button>
+		{/each}
 		<button type="button" onclick={() => (asking = false)}>Garder</button>
 	</span>
 {:else}
@@ -25,6 +30,8 @@
 <style>
 	.ask {
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		gap: 6px;
 	}
 	button {

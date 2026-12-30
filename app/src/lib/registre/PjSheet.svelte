@@ -39,11 +39,12 @@
 	<div class="traits">{#each attributes(s) as a (a.name)}<div><span>{a.name}</span>{@render pips(a.dots)}</div>{/each}</div>
 	<div class="traits">{#each skills(s) as a (a.name)}<div><span>{a.name}{#if a.spec}<span class="sub">{` (${a.spec})`}</span>{/if}</span>{@render pips(a.dots)}</div>{/each}</div>
 </details>
-{#if vocations.length || spheres.length || privileges(s).length}
+{#if vocations.length || s.talentsAchetes.length || spheres.length || privileges(s).length}
 	<details>
 		<summary>Pouvoirs et Privilèges</summary>
 		<div class="stack">
 			{#each vocations as v, i (i)}<p>{v.name} {v.level || ''} <span class="sub">{openTalents(v, c.lists).join(', ')}</span></p>{/each}
+			{#if s.talentsAchetes.length}<p>Talents achetés <span class="sub">{s.talentsAchetes.map((t) => t.nom).join(', ')}</span></p>{/if}
 			{#if spheres.length}<p>Sphères <span class="sub">{spheres.join(', ')}</span></p>{/if}
 			{#each privileges(s) as x, i (i)}<p>{x.kind} {x.level || ''} <span class="sub">{x.name}</span></p>{/each}
 		</div>
