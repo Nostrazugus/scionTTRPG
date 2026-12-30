@@ -190,5 +190,5 @@ export function takeHurt(d: Sheet, mark: HealthMark, h: Hurt) {
 }
 
 /** Nombre de cases d'un type de santé, bonus compris, et types qui en ont au moins une. */
-export const segmentSize = (f: Forme, type: string) => f.segmentDefinition[type].count + f.segmentDefinition[type].casesBonus;
-export const segmentTypes = (f: Forme) => SANTE.filter((t) => segmentSize(f, t) > 0);
+export const segmentSize = (f: Pick<Forme, 'segmentDefinition'>, type: string) => f.segmentDefinition[type].count + f.segmentDefinition[type].casesBonus;
+export const segmentTypes = (f: Pick<Forme, 'segmentDefinition'>) => SANTE.filter((t) => segmentSize(f, t) > 0);

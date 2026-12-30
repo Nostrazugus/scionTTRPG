@@ -20,6 +20,7 @@ import {
 	above, bySession, copyEntity, dateText, fighterName, imagesOf, isComing, keepImages, listOf, MAX_IMAGES, momentumMax, newId, nextName, num, place, plain, prepareRegistre, removeEntity, textOf, titleOf, upcoming, BLANK,
 	type Entities, type EntityKind, type Kind, type Lien, type Lieu, type PjNote, type Pnj, type RawRegistre, type Registre, type Seance
 } from './registre.ts';
+import { initiativeOf } from './vie.ts';
 
 export const KINDS: Record<Kind, { one: string; many: string }> = {
 	pj: { one: 'PJ', many: 'PJ' },
@@ -498,7 +499,7 @@ export class Campaign {
 	/** Ces PNJ attendent leur initiative dans la fenêtre du combat. */
 	enter(npcs: Pnj[]) {
 		const known = new Set([...this.waiting.map((w) => w.id), ...(this.initiative.track?.fighters ?? []).map((f) => f.id)]);
-		this.waiting.push(...npcs.filter((p) => !known.has(p.id)).map((p) => ({ id: p.id, name: fighterName(p), pool: Math.max(0, Math.floor(num(p.antInit))) })));
+		this.waiting.push(...npcs.filter((p) => !known.has(p.id)).map((p) => ({ id: p.id, name: fighterName(p), pool: Math.max(0, Math.floor(num(initiativeOf(p)))) })));
 		this.openInitiative();
 	}
 }
