@@ -55,6 +55,11 @@ export function edges(kinds: Map<string, Kind>, links: Link[]): Edge[] {
 	});
 }
 export const linkOf = (from: string, l: Lien): Link => ({ from, to: l.id, note: l.note, fate: !!l.destin, destin: l.destin ?? 0, secret: l.secret });
+/** « Fait partie de » : un lieu tient à celui qui le contient, sauf si un lien écrit à la main les relie déjà. */
+export function parts(lieux: { id: string; dans: string }[], links: Link[]): Link[] {
+	const tied = (a: string, b: string) => links.some((l) => (l.from === a && l.to === b) || (l.from === b && l.to === a));
+	return lieux.filter((l) => l.dans && !tied(l.id, l.dans)).map((l) => ({ from: l.id, to: l.dans, note: '', fate: false, destin: 0, secret: false }));
+}
 
 /** Même disposition à chaque ouverture : le départ dépend du nom de l'élément, pas du hasard. */
 function hash(s: string): number {

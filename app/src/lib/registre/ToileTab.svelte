@@ -9,14 +9,14 @@
 	import { KINDS, type Campaign } from './campaign.svelte.ts';
 	import { bonds } from './pj.ts';
 	import type { Kind } from './registre.ts';
-	import { edges, layout, linkOf, NODE, segment, type Edge, type Link, type Point } from './toile.ts';
+	import { edges, layout, linkOf, NODE, parts, segment, type Edge, type Link, type Point } from './toile.ts';
 
 	let { c }: { c: Campaign } = $props();
 	const SHOWN: Kind[] = ['pj', 'pnj', 'lieux', 'quetes', 'seances'];
 	let on = $state<Record<string, boolean>>({ pj: true, pnj: true, lieux: true, quetes: true, seances: false });
 
 	const items = $derived(c.items.filter((i) => on[i.kind]));
-	const links: Link[] = $derived([
+	const written: Link[] = $derived([
 		...c.items.flatMap((i) => c.liensOf(i.id).map((l) => linkOf(i.id, l))),
 		// Ce que les joueurs ont noté sur leur fiche, quand le nom est celui d'un élément du registre.
 		...c.pjs.flatMap((p) => bonds(p.sheet).flatMap((b) => {
@@ -24,6 +24,7 @@
 			return to ? [{ from: p.id, to: to.id, note: b.role, fate: b.destiny, destin: b.destiny ? b.strength : 0, secret: false }] : [];
 		}))
 	]);
+	const links = $derived([...written, ...parts(c.data.lieux, written)]);
 	const lines: Edge[] = $derived(edges(new Map(items.map((i) => [i.id, i.kind])), links));
 
 	/** Places calculées pendant cette visite, pour que rien ne saute quand un élément arrive. */
@@ -170,7 +171,7 @@
 			<button type="button" class="btn quiet" onclick={() => (wanted = Math.min(1, (width || 1000) / frame.w))}>Tout voir</button>
 			{#if !c.archived}<button type="button" class="btn quiet" onclick={tidy}>Réorganiser</button>{/if}
 		</div>
-		<p class="sub">Une flèche : le lien va dans un seul sens. Deux pointes : il est réciproque. Deux flèches côte à côte : chacun voit l’autre à sa façon. Trait violet : Lien du Destin, le nombre donne sa puissance. Trait fin sans flèche : simple rattachement (lieu, quête). Pointillés : inconnu des PJ.</p>
+		<p class="sub">Une flèche : le lien va dans un seul sens. Deux pointes : il est réciproque. Deux flèches côte à côte : chacun voit l’autre à sa façon. Trait violet : Lien du Destin, le nombre donne sa puissance. Trait fin sans flèche : simple rattachement (lieu, quête) ; un lieu est relié à celui dont il fait partie. Pointillés : inconnu des PJ.</p>
 		<p class="sub">Cadre bleu : PJ. Rouge : PNJ. Vert : lieux. Or : quêtes. Un clic ouvre la fiche{c.archived ? '.' : ', un glisser déplace. Les liens s’ajoutent depuis chaque fiche.'}</p>
 	{:else}
 		<p class="info">Rien à relier pour l’instant.</p>
