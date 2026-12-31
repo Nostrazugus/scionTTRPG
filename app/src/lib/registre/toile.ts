@@ -10,6 +10,8 @@ export interface Link {
 	/** Sa puissance, 0 si elle n'est pas donnée. */
 	destin: number;
 	secret: boolean;
+	/** « Fait partie de » : `from` contient `to`. */
+	holds?: boolean;
 }
 export interface Edge extends Link {
 	key: string;
@@ -46,7 +48,11 @@ export function edges(kinds: Map<string, Kind>, links: Link[]): Edge[] {
 		const one = (out ?? back)!;
 		// Lieu, quête ou séance : simple rattachement, sauf Lien du Destin.
 		if (!someone(one.from) || !someone(one.to)) {
-			const l = join(all)!;
+			const holds = all.find((l) => l.holds);
+			// Un lien écrit à la main entre les deux garde son texte et ses pointillés.
+			const own = all.filter((l) => !l.holds);
+			const l = join(own.length ? own : all)!;
+			if (holds && !l.fate) return [{ ...l, from: holds.from, to: holds.to, key, heads: 1, paired: false }];
 			return [{ ...one, note: l.note, fate: l.fate, destin: l.destin, secret: l.secret, key, heads: l.fate && !(out && back) ? 1 : 0, paired: false }];
 		}
 		if (!out || !back) return [{ ...one, key, heads: 1, paired: false }];
@@ -55,11 +61,8 @@ export function edges(kinds: Map<string, Kind>, links: Link[]): Edge[] {
 	});
 }
 export const linkOf = (from: string, l: Lien): Link => ({ from, to: l.id, note: l.note, fate: !!l.destin, destin: l.destin ?? 0, secret: l.secret });
-/** « Fait partie de » : un lieu tient à celui qui le contient, sauf si un lien écrit à la main les relie déjà. */
-export function parts(lieux: { id: string; dans: string }[], links: Link[]): Link[] {
-	const tied = (a: string, b: string) => links.some((l) => (l.from === a && l.to === b) || (l.from === b && l.to === a));
-	return lieux.filter((l) => l.dans && !tied(l.id, l.dans)).map((l) => ({ from: l.id, to: l.dans, note: '', fate: false, destin: 0, secret: false }));
-}
+/** « Fait partie de » : une flèche va du lieu qui contient à celui qu'il contient. */
+export const parts = (lieux: { id: string; dans: string }[]): Link[] => lieux.filter((l) => l.dans).map((l) => ({ from: l.dans, to: l.id, note: '', fate: false, destin: 0, secret: false, holds: true }));
 
 /** Même disposition à chaque ouverture : le départ dépend du nom de l'élément, pas du hasard. */
 function hash(s: string): number {
@@ -67,50 +70,125 @@ function hash(s: string): number {
 	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
 	return h >>> 0;
 }
-/** De quel côté de la droite ab se trouve p. */
-const side = (a: Point, b: Point, p: Point) => Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
 /** Un trait passe sous ce cadre. */
 function crosses(a: Point, b: Point, p: Point): boolean {
 	const [w, h] = [NODE.w / 2 + 8, NODE.h / 2 + 8];
-	// Partie du trait comprise entre les bords du cadre, sur chaque axe.
-	let [from, to] = [0, 1];
-	for (const [start, move, near, far] of [[a.x, b.x - a.x, p.x - w, p.x + w], [a.y, b.y - a.y, p.y - h, p.y + h]]) {
-		if (!move) {
-			if (start < near || start > far) return false;
-			continue;
-		}
-		const [t1, t2] = [(near - start) / move, (far - start) / move];
-		from = Math.max(from, Math.min(t1, t2));
-		to = Math.min(to, Math.max(t1, t2));
-	}
-	return from <= to;
+	const [ax, ay, bx, by] = [a.x - p.x, a.y - p.y, b.x - p.x, b.y - p.y];
+	if ((ax < -w && bx < -w) || (ax > w && bx > w) || (ay < -h && by < -h) || (ay > h && by > h)) return false;
+	// Le trait touche le cadre, sauf si les quatre coins sont du même côté de lui.
+	return Math.abs(ax * by - ay * bx) <= w * Math.abs(by - ay) + h * Math.abs(bx - ax);
 }
-/** Défauts d'une disposition : traits cachés par un cadre surtout, puis traits qui se croisent. */
+/** De quel côté de la droite ab se trouve p. */
+const side = (a: Point, b: Point, p: Point) => Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
+/** Les traits ab et cd se croisent. */
+const cut = (a: Point, b: Point, c: Point, d: Point) => side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+/** Deux cadres liés si proches que le trait, sa pointe ou son texte ne se voient plus. */
+function tight(a: Point, b: Point): boolean {
+	const [dx, dy] = [Math.abs(b.x - a.x), Math.abs(b.y - a.y)];
+	return Math.hypot(dx, dy) * (1 - 2 * Math.min((NODE.w / 2 + 5) / dx, (NODE.h / 2 + 5) / dy)) < 70;
+}
+/** Défauts d'une disposition : traits cachés par un cadre surtout, puis trop courts, puis qui se croisent. */
 function mess(at: Record<string, Point>, ids: string[], links: { from: string; to: string }[]): number {
 	let n = 0;
 	links.forEach((l, i) => {
 		const [a, b] = [at[l.from], at[l.to]];
+		if (tight(a, b)) n += 2;
 		for (const id of ids) if (id !== l.from && id !== l.to && crosses(a, b, at[id])) n += 4;
 		for (const m of links.slice(i + 1)) {
+			// Deux traits qui partent du même cadre ne se croisent pas.
 			if ([m.from, m.to].some((x) => x === l.from || x === l.to)) continue;
-			const [c, d] = [at[m.from], at[m.to]];
-			if (side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) n += 1;
+			if (cut(a, b, at[m.from], at[m.to])) n += 1;
 		}
 	});
 	return n;
 }
-/** Essaie plusieurs départs et garde la disposition la plus lisible. */
+/** Vérifications de traits permises par disposition : même dessin à chaque fois, sans figer la page. */
+const EFFORT = 12_000_000;
+/** Essaie plusieurs départs, démêle chacun, et garde la disposition la plus lisible. */
 export function layout(ids: string[], links: { from: string; to: string }[], fixed: Record<string, Point>): Record<string, Point> {
-	const free = ids.some((id) => !fixed[id]);
-	const tries = !free ? 1 : ids.length <= 30 ? 24 : ids.length <= 70 ? 6 : 1;
-	let best = arrange(ids, links, fixed, 0);
-	let least = tries > 1 ? mess(best, ids, links) : 0;
-	for (let n = 1; n < tries && least; n++) {
+	const loose = ids.filter((id) => !fixed[id]);
+	const tries = !loose.length ? 1 : ids.length <= 30 ? 12 : ids.length <= 70 ? 4 : 1;
+	let best: Record<string, Point> = {};
+	let [least, widest] = [Infinity, Infinity];
+	for (let n = 0; n < tries; n++) {
 		const next = arrange(ids, links, fixed, n);
-		const score = mess(next, ids, links);
-		if (score < least) [best, least] = [next, score];
+		if (loose.length) untangle(next, ids, links, loose, EFFORT / tries);
+		const score = tries > 1 ? mess(next, ids, links) : 0;
+		// À lisibilité égale, la plus étroite : elle tient mieux à l'écran.
+		const xs = ids.map((id) => next[id].x);
+		const width = Math.max(...xs) - Math.min(...xs);
+		if (score < least || (score === least && width < widest)) [best, least, widest] = [next, score, width];
 	}
 	return best;
+}
+/** Déplace un cadre libre, ou en échange deux, tant que cela retire des croisements. */
+function untangle(at: Record<string, Point>, ids: string[], links: { from: string; to: string }[], loose: string[], effort: number) {
+	const index = new Map(ids.map((id, i) => [id, i]));
+	const spots = ids.map((id) => at[id]);
+	const from = links.map((l) => index.get(l.from)!);
+	const to = links.map((l) => index.get(l.to)!);
+	const ties: number[][] = ids.map((_, i) => links.flatMap((_l, k) => (from[k] === i || to[k] === i ? [k] : [])));
+	/** Défauts où ces cadres ont une part, et longueur gênante de leurs traits pour départager. */
+	let [faults, length] = [0, 0];
+	function measure(i: number, j = -1) {
+		[faults, length] = [0, 0];
+		const mine = j < 0 ? ties[i] : [...ties[i], ...ties[j].filter((k) => !ties[i].includes(k))];
+		effort -= links.length + mine.length * (ids.length + links.length);
+		for (let k = 0; k < links.length; k++) {
+			if (from[k] === i || to[k] === i || from[k] === j || to[k] === j) continue;
+			const [a, b] = [spots[from[k]], spots[to[k]]];
+			if (crosses(a, b, spots[i])) faults += 4;
+			if (j >= 0 && crosses(a, b, spots[j])) faults += 4;
+		}
+		for (let n = 0; n < mine.length; n++) {
+			const k = mine[n];
+			const [a, b] = [spots[from[k]], spots[to[k]]];
+			if (tight(a, b)) faults += 2;
+			// L'écart à une longueur confortable : ni collés, ni aux deux bouts de la toile.
+			length += Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - 280);
+			for (let o = 0; o < ids.length; o++) if (o !== from[k] && o !== to[k] && crosses(a, b, spots[o])) faults += 4;
+			for (let m = 0; m < links.length; m++) {
+				if (from[m] === from[k] || from[m] === to[k] || to[m] === from[k] || to[m] === to[k]) continue;
+				// Deux traits déplacés ensemble ne se comptent qu'une fois.
+				const both = from[m] === i || to[m] === i || from[m] === j || to[m] === j;
+				if ((!both || m > k) && cut(a, b, spots[from[m]], spots[to[m]])) faults += 1;
+			}
+		}
+	}
+	const clear = (i: number, p: Point) => spots.every((o, k) => k === i || Math.abs(o.x - p.x) >= NODE.w + 24 || Math.abs(o.y - p.y) >= NODE.h + 24);
+	const free = loose.map((id) => index.get(id)!);
+	for (let round = 0; round < 6; round++) {
+		let changed = false;
+		for (const i of free) {
+			measure(i);
+			if (!faults) continue;
+			let [least, shortest] = [faults, length];
+			// Des places autour des éléments liés, de plus en plus loin ; à défaut, autour de lui-même.
+			const near = ties[i].map((k) => spots[from[k] === i ? to[k] : from[k]]);
+			for (const c of near.length ? near : [spots[i]])
+				for (const far of [1, 1.6, 2.4])
+					for (let k = 0; k < 12; k++) {
+						const p = { x: Math.round(c.x + Math.cos((k * Math.PI) / 6) * 230 * far), y: Math.round(c.y + Math.sin((k * Math.PI) / 6) * 130 * far) };
+						if (effort <= 0 || !clear(i, p)) continue;
+						const was = spots[i];
+						spots[i] = p;
+						measure(i);
+						if (faults < least || (faults === least && length < shortest - 1)) [least, shortest, changed] = [faults, length, true];
+						else spots[i] = was;
+					}
+			for (const j of free) {
+				if (j === i || effort <= 0) continue;
+				measure(i, j);
+				[least, shortest] = [faults, length];
+				[spots[i], spots[j]] = [spots[j], spots[i]];
+				measure(i, j);
+				if (faults < least || (faults === least && length < shortest - 1)) changed = true;
+				else [spots[i], spots[j]] = [spots[j], spots[i]];
+			}
+		}
+		if (!changed || effort <= 0) break;
+	}
+	ids.forEach((id, i) => (at[id] = spots[i]));
 }
 /**
  * Place les cadres sans les superposer, les éléments liés proches les uns des autres.
